@@ -183,7 +183,7 @@ public partial class SetupPanel : UserControl
             return;
         }
 
-        var folder = System.IO.Path.GetDirectoryName(editor.SeedPath);
+        var folder = editor.SeedPath.Length > 0 ? System.IO.Path.GetDirectoryName(editor.SeedPath) : editor.SuggestedSeedsFolder;
         var dialog = new OpenFileDialog
         {
             Title = $"Database seed of {editor.Id}",

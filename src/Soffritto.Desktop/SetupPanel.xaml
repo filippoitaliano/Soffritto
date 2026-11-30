@@ -584,7 +584,7 @@
                             <DockPanel>
                               <Button DockPanel.Dock="Right" Content="Suggest" Command="{Binding ProposeSourceCloneCommand}" Style="{StaticResource TextButton}" Margin="8,0,0,0"
                                       IsEnabled="{Binding IsDockerEditable}"
-                                      ToolTip="Writes &lt;worktree folder&gt;\sorgenti\&lt;repository name&gt;.git (the worktree folder is in the Docker tab)" />
+                                      ToolTip="Writes &lt;clones folder&gt;\SoffrittoData\bare-repos\&lt;repository name&gt;.git" />
                               <TextBox Text="{Binding SourceClone, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding IsDockerLocked}" />
                             </DockPanel>
                           </StackPanel>
@@ -886,7 +886,7 @@
                   </Grid.ColumnDefinitions>
                   <StackPanel Style="{StaticResource FormField}" Margin="0,0,14,0">
                     <local:FieldLabel Text="Worktree folder" LockText="{Binding DockerGlobalToolTip}"
-                                      Info="Contains the Docker environments' worktrees and the source clones (sorgenti\&lt;repository&gt;.git). Full path." />
+                                      Info="Contains the Docker environments' worktrees. Full path." />
                     <TextBox Text="{Binding Draft.Docker.WorktreeRoot, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding HasDockerEnvironments}" />
                     <TextBlock Text="{Binding WorktreeRootHint}" Style="{StaticResource PreferenceHint}" Margin="2,3,0,0" />
                   </StackPanel>

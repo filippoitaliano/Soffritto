@@ -361,7 +361,7 @@ public sealed partial class SetupViewModel : ObservableObject
             Refresh,
             editor => editor.Type != RepositoryType.Generic && Repositories.FirstOrDefault(r => r.Type == editor.Type) == editor,
             draft.DockerEnvironments.Any(e => e.Repositories.Contains(repository.Id, StringComparer.OrdinalIgnoreCase)),
-            () => draft.DockerWorktreeRoot,
+            () => draft.Root,
             VerifySeedAsync,
             PreviewEnv);
 
@@ -850,24 +850,24 @@ public sealed class RepositoryCardEditor : ObservableObject
     private readonly Action changed;
     private readonly Func<RepositoryCardEditor, bool> isPrimary;
     private readonly Dictionary<RepositoryType, RepositoryConfiguration> cache = [];
-    private readonly Func<string> worktreeRoot;
+    private readonly Func<string> root;
     private string portsText;
     private string appSettingsText = string.Empty;
 
     /// <param name="isDockerLocked">The repository is in a Docker environment: folder, source clone, compose, service and ports are read-only.</param>
-    /// <param name="worktreeRoot">The draft's Docker worktree folder, used to suggest the source clone.</param>
+    /// <param name="root">The draft's clones folder, used to suggest the source clone and the seeds folder.</param>
     public RepositoryCardEditor(
         RepositoryConfiguration repository,
         Action changed,
         Func<RepositoryCardEditor, bool> isPrimary,
         bool isDockerLocked = false,
-        Func<string>? worktreeRoot = null,
+        Func<string>? root = null,
         Func<RepositoryCardEditor, Task>? verifySeed = null,
         Func<RepositoryCardEditor, string>? previewEnv = null)
     {
         this.changed = changed;
         this.isPrimary = isPrimary;
-        this.worktreeRoot = worktreeRoot ?? (() => string.Empty);
+        this.root = root ?? (() => string.Empty);
         IsDockerLocked = isDockerLocked;
         Current = repository;
         cache[repository.Type] = repository;
@@ -898,9 +898,9 @@ public sealed class RepositoryCardEditor : ObservableObject
 
         ProposeSourceCloneCommand = new RelayCommand(_ =>
         {
-            if (!IsDockerLocked && Current.RepositoryName.Length > 0 && this.worktreeRoot() is { Length: > 0 } folder)
+            if (!IsDockerLocked && Current.RepositoryName.Length > 0 && this.root() is { Length: > 0 } folder)
             {
-                SourceClone = Path.Combine(folder, "sorgenti", $"{Current.RepositoryName}.git");
+                SourceClone = DockerDefaults.BareRepository(folder, Current.RepositoryName);
                 OnPropertyChanged(nameof(SourceClone));
             }
         });
@@ -1098,6 +1098,9 @@ public sealed class RepositoryCardEditor : ObservableObject
         get => Current.Seed?.Kind ?? SeedKind.SqlServer;
         set => EditSeed(s => s.Kind = value);
     }
+
+    /// <summary>The suggested folder for seed files; empty without a clones folder.</summary>
+    public string SuggestedSeedsFolder => root() is { Length: > 0 } folder ? DockerDefaults.SeedsFolder(folder) : string.Empty;
 
     public string SeedPath
     {

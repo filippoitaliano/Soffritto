@@ -3,7 +3,7 @@ namespace Soffritto.Core.Configuration;
 /// <summary>Settings shared by Docker environments: where worktrees are created, database ports, the template environment.</summary>
 public sealed class DockerConfiguration
 {
-    /// <summary>The folder for worktrees and source clones; empty = &lt;root&gt;\ambienti-docker.</summary>
+    /// <summary>The folder for the Docker environments' worktrees; empty = &lt;root&gt;\SoffrittoData\worktrees.</summary>
     public string WorktreeRoot { get; set; } = string.Empty;
 
     /// <summary>Base of the databases' host ports: slot N uses base + N, the seed container uses the base itself.</summary>
@@ -68,9 +68,14 @@ public static class DockerDefaults
 {
     public const int DatabasePortBase = 14000;
 
-    public const string WorktreeFolder = "ambienti-docker";
+    /// <summary>The folder under the root that holds what Soffritto creates there: worktrees, bare repositories, seeds.</summary>
+    public const string DataFolder = "SoffrittoData";
 
-    public static string WorktreeRoot(string root) => Path.Combine(root, WorktreeFolder);
+    public static string WorktreeRoot(string root) => Path.Combine(root, DataFolder, "worktrees");
+
+    public static string BareRepository(string root, string repositoryName) => Path.Combine(root, DataFolder, "bare-repos", $"{repositoryName}.git");
+
+    public static string SeedsFolder(string root) => Path.Combine(root, DataFolder, "seeds");
 
     public static string Compose(RepositoryType type) => type == RepositoryType.Backend ? "compose.yaml" : string.Empty;
 

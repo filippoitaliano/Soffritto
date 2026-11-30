@@ -731,9 +731,11 @@ first environment needs these steps, all in the setup except the first and the l
 
 1. Docker Desktop running.
 2. Backend card, “Repositories” tab of the setup: in the “Docker” group, “Source clone” with
-   “Suggest”, which asks for the clone URL, and “Fallback Docker files” until the branches you
+   “Suggest” (`<clones folder>\SoffrittoData\bare-repos\<repository>.git`), which asks for the
+   clone URL, and “Fallback Docker files” until the branches you
    use have the Docker files (see “Docker files in the repositories”); in the “Env” group,
-   “Suggested values”; in the “Database seed” group, the seed file, the database name and the SQL
+   “Suggested values”; in the “Database seed” group, the seed file (the browse dialog opens in
+   `<clones folder>\SoffrittoData\seeds` when no file is set yet), the database name and the SQL
    Server password, which is suggested automatically at the first seed field you edit.
 3. Frontend card: “Source clone”, “Fallback Docker files” if needed, “Suggested values” in “Env”,
    and by hand, in “Per-environment values”, the per-slot variables your project needs on top,
@@ -742,7 +744,7 @@ first environment needs these steps, all in the setup except the first and the l
    hand in “Local files from the template environment” the git-ignored files the build needs,
    for example the local configuration of an SDK: the worktree does not have them because git
    does not version them.
-5. Section “4 · Docker environments”: worktree folder (empty = `<clones folder>\ambienti-docker`),
+5. Section “4 · Docker environments”: worktree folder (empty = `<clones folder>\SoffrittoData\worktrees`),
    database port base (14000) and template environment (empty = the first local environment).
 6. Save: creates the missing source clones (`git init --bare`, `remote add origin`, `fetch`).
    Then “Verify seed” on the backend card checks the seed.
@@ -1469,8 +1471,8 @@ Catalog entry fields related to tunnels and Docker:
 - `seed`, backend only: `kind` (`sqlServer`), `path` and `sqlServer` with `image`,
   `databaseName`, `password`, `memoryLimitMb` and `service`.
 
-The shared `docker` section has `worktreeRoot` (empty = `<root>\ambienti-docker`, which also holds
-the source clones, in `sorgenti\<repository>.git`), `databasePortBase` (14000) and
+The shared `docker` section has `worktreeRoot` (empty = `<root>\SoffrittoData\worktrees`),
+`databasePortBase` (14000) and
 `templateEnvironment`, the local environment from which constants, secrets and local files are
 read (empty = the first local environment). `tunnelPool.tunnels` lists the pool tunnels with
 `description` and `label`.
@@ -1481,7 +1483,7 @@ read (empty = the first local environment). `tunnelPool.tunnels` lists the pool 
     { "type": "generic", "id": "docs", "folder": "docs-{n}",
       "devTunnel": { "ports": [ { "number": 3000, "protocol": "http" } ] } },
     { "type": "frontend", "id": "frontend", "folder": "frontend-{n}",
-      "sourceClone": "C:\\Dev\\ambienti-docker\\sorgenti\\frontend.git",
+      "sourceClone": "C:\\Dev\\SoffrittoData\\bare-repos\\frontend.git",
       "devTunnel": {},
       "env": { "adapter": "bat", "target": "env\\dev.bat",
         "secrets": { "adapter": "bat", "source": "env\\secrets.bat" },
