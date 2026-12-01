@@ -1328,6 +1328,16 @@ new one to GitHub as a draft, to publish from the website; with `-Upload -Publis
 right away. The token comes from `GITHUB_TOKEN` or from `gh auth token`. Updates and the anonymous
 download of the Setup.exe work only if the release repository is public.
 
+### Automatic release from GitHub Actions
+
+`.github/workflows/release.yml` runs on every push to `main` (and by hand, “Run workflow”) on a
+`windows-latest` runner. It reads `<Version>` from `Directory.Build.props` and, if the tag
+`v<version>` is not on the remote yet, runs `release.ps1 -Upload -Publish` with the workflow's
+`GITHUB_TOKEN` (`contents: write`): the release is published right away and the installed apps
+update at their next start. A push that does not change the version (documentation, rules)
+releases nothing. To keep the release as a draft to publish from the website, remove `-Publish`
+from the workflow.
+
 The packaged exe is not a single file: self-contained, WPF cannot load
 `DirectWriteForwarder.dll` (C++/CLI) from the bundle and the exe exits with
 `BadImageFormatException`. The Velopack package is an archive anyway, and the deltas stay small.

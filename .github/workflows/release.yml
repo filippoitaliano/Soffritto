@@ -1,0 +1,50 @@
+name: Release
+
+# Every code change bumps <Version> in Directory.Build.props: a push that changes it publishes that
+# version, a push that leaves it as it is (documentation, rules) publishes nothing.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version to release
+        id: version
+        # pwsh, not powershell: Windows PowerShell 5.1 would append to GITHUB_OUTPUT in UTF-16.
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version |
+              Where-Object { $_ } | Select-Object -First 1
+          if (-not $version) { throw 'Version not found in Directory.Build.props.' }
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" | Out-Null
+          $exists = $LASTEXITCODE -eq 0
+          Write-Host "Version $version, already released: $exists"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "release=$(-not $exists)".ToLower() >> $env:GITHUB_OUTPUT
+          exit 0
+
+      - uses: actions/setup-dotnet@v4
+        if: steps.version.outputs.release == 'true'
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Package and publish
+        if: steps.version.outputs.release == 'true'
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: .\release.ps1 -Upload -Publish
