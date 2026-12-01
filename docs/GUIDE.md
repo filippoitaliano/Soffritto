@@ -1189,6 +1189,11 @@ Work items:
 - `environments_work` — for every environment the work items (or PRs without one) whose branches
   it sits on, like the blue tag of the PR panel and its mirror on the environment card: it reads
   the PRs from Azure DevOps once and the current branch of every clone or worktree.
+- `pull_requests` — the whole PR panel: the PRs the user opened (`mine`) and those to review
+  (`toReview`), drafts included, grouped by work item, ordered like the panel. Each PR has author,
+  branch, draft, reviewers with their votes, status and to-dos computed with the panel's rule
+  (`PullRequestTodos`, in Presentation); each group lists the environments on its branches. It
+  reads Azure DevOps on every call.
 - `environment_status` and `docker_environment_status` have the same answer in the `work` section
   (`work: false` skips it). The PR read runs in parallel with the others and stops after 10 s:
   without Azure DevOps, or with a PAT this Windows user cannot decrypt, the section says why and

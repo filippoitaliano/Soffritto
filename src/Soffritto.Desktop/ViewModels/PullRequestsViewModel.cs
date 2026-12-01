@@ -570,86 +570,24 @@ public sealed class PullRequestsViewModel : ObservableObject
     private static string Summary(int count, int todo)
         => todo == 0 ? $"{count} open, nothing to do" : $"{todo} to do · {count} open";
 
-    // On the user's own PRs there is work only while they are drafts: the reviewer puts them back
-    // into draft when handing the PR back to the author, mirroring other people's PRs, where a
-    // draft asks for nothing. While the PR is published, votes and comments stay in the details but
-    // are not to-dos. In draft there is something to do when a reviewer asks for changes or a
-    // comment awaits a reply (the last word in the thread is not the user's). Threads opened by the
-    // user themselves always count: they are reminders to resolve, like other people's comments.
     private PullRequestRow MineRow(PullRequestSummary pr, string? myId)
-    {
-        var people = pr.Reviewers.Where(r => !r.IsGroup).ToList();
-        var detail = people.Count == 0
-            ? "No reviewers"
-            : string.Join(Environment.NewLine, people.Select(r => $"{r.Name}: {VoteName(r.Vote)}{(r.IsRequired ? " (required)" : string.Empty)}"));
+        => Row(pr, PullRequestTodos.Mine(pr, myId), showAuthor: false);
 
-        var todos = new List<string>();
-        var alerts = new List<PullRequestAlert>();
-        if (pr.IsDraft)
-        {
-            foreach (var reviewer in people.Where(r => r.Vote < 0))
-            {
-                var todo = reviewer.Vote == -10 ? $"rework: rejected by {reviewer.Name}" : $"changes requested by {reviewer.Name}";
-                todos.Add(todo);
-                alerts.Add(new PullRequestAlert($"vote|{pr.Id}|{reviewer.Id}|{reviewer.Vote}", 1, $"Your PR !{pr.Id}: {todo}.", pr.Title, pr.WebUrl, pr.Id));
-            }
-
-            var replies = pr.ActiveThreads.Count(t => !IsMe(t.LastAuthorId, myId) || IsMe(t.AuthorIds[0], myId));
-            if (replies > 0)
-            {
-                var todo = replies == 1 ? "reply to 1 comment" : $"reply to {replies} comments";
-                todos.Add(todo);
-                alerts.Add(new PullRequestAlert($"replies|{pr.Id}", replies, $"Your PR !{pr.Id}: {todo}.", pr.Title, pr.WebUrl, pr.Id));
-            }
-        }
-
-        var approved = people.Count(r => r.Vote > 0);
-        var (status, dot) = people.Count == 0 ? ("no reviewers", Neutral)
-            : people.Any(r => r.Vote < 0) ? ("changes requested", Changes)
-            : approved == people.Count ? ("approved", Approved)
-            : ($"{approved}/{people.Count} approvals", Neutral);
-
-        return new PullRequestRow(pr, showAuthor: false, todos, alerts, status, dot, detail, open, typeOf);
-    }
-
-    // On other people's PRs the to-dos are the vote and the replies to the user's own comments. A
-    // draft asks for nothing: when the author publishes it again, the work reappears and becomes a notification.
     private PullRequestRow ReviewRow(PullRequestSummary pr, string? myId)
+        => Row(pr, PullRequestTodos.ToReview(pr, myId), showAuthor: true);
+
+    private PullRequestRow Row(PullRequestSummary pr, PullRequestState state, bool showAuthor)
     {
-        var vote = pr.Reviewers.FirstOrDefault(r => IsMe(r.Id, myId))?.Vote ?? 0;
-        var detail = string.Join(Environment.NewLine, pr.Reviewers.Where(r => !r.IsGroup).Select(r => $"{r.Name}: {VoteName(r.Vote)}"));
-
-        var todos = new List<string>();
-        var alerts = new List<PullRequestAlert>();
-        if (vote == 0 && !pr.IsDraft)
+        var alerts = state.Todos.Select(t => new PullRequestAlert(t.Key, t.Count, t.Alert, pr.Title, pr.WebUrl, pr.Id)).ToList();
+        var dot = state.Tone switch
         {
-            todos.Add("to review and vote");
-            alerts.Add(new PullRequestAlert($"review|{pr.Id}", 1, $"PR !{pr.Id} by {pr.Author}: to review and vote.", pr.Title, pr.WebUrl, pr.Id));
-        }
+            PullRequestTone.Approved => Approved,
+            PullRequestTone.Changes => Changes,
+            _ => Neutral,
+        };
 
-        var replies = pr.IsDraft ? 0 : pr.ActiveThreads.Count(t => t.AuthorIds.Any(a => IsMe(a, myId)) && !IsMe(t.LastAuthorId, myId));
-        if (replies > 0)
-        {
-            var todo = replies == 1 ? "1 reply to your comments" : $"{replies} replies to your comments";
-            todos.Add(todo);
-            alerts.Add(new PullRequestAlert($"replies|{pr.Id}", replies, $"PR !{pr.Id} by {pr.Author}: {todo}.", pr.Title, pr.WebUrl, pr.Id));
-        }
-
-        var status = vote == 0 ? "you have not voted" : $"you voted: {VoteName(vote)}";
-        var dot = vote > 0 ? Approved : vote < 0 ? Changes : Neutral;
-        return new PullRequestRow(pr, showAuthor: true, todos, alerts, status, dot, detail, open, typeOf);
+        return new PullRequestRow(pr, showAuthor, state.Todos.Select(t => t.Text).ToList(), alerts, state.Status, dot, state.Detail, open, typeOf);
     }
-
-    private static bool IsMe(string id, string? myId) => string.Equals(id, myId, StringComparison.OrdinalIgnoreCase);
-
-    private static string VoteName(int vote) => vote switch
-    {
-        10 => "approved",
-        5 => "approved with suggestions",
-        -5 => "waiting for author",
-        -10 => "rejected",
-        _ => "no vote",
-    };
 }
 
 internal static class Browser

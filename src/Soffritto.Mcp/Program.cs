@@ -44,6 +44,8 @@ builder.Services
         + "enable_tunnel / disable_tunnel turn the environment's tunnel on and off, set_environment_note writes its note. "
         + "environments_work, and the 'work' section of environment_status and docker_environment_status, say which work items "
         + "(from the user's active PRs on Azure DevOps) an environment sits on: like the environment tag of the app's PR panel. "
+        + "pull_requests returns the whole PR panel: the user's PRs and those to review, by work item, with votes, status, "
+        + "to-dos and the environments on their branches. "
         + "Long operations (create, start, migrations, git, extra command) run in a worker process of their own: the response "
         + "contains an id to follow with operation_status, and the operation goes on even if this server or the session ends. "
         + "One operation at a time runs on an environment. A Docker environment can only be destroyed from the app: a "
