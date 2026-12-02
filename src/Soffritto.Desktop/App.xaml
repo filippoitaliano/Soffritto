@@ -1478,17 +1478,17 @@
         <Setter.Value>
           <ControlTemplate TargetType="ScrollBar">
             <Grid Background="{TemplateBinding Background}">
-              <Track x:Name="PART_Track" IsDirectionReversed="True" Opacity="0">
-                <Track.DecreaseRepeatButton>
+              <local:MinThumbTrack x:Name="PART_Track" IsDirectionReversed="True" Opacity="0">
+                <local:MinThumbTrack.DecreaseRepeatButton>
                   <RepeatButton Style="{StaticResource ScrollBarPage}" Command="ScrollBar.PageUpCommand" />
-                </Track.DecreaseRepeatButton>
-                <Track.Thumb>
+                </local:MinThumbTrack.DecreaseRepeatButton>
+                <local:MinThumbTrack.Thumb>
                   <Thumb Style="{StaticResource ScrollBarThumb}" MinHeight="40" />
-                </Track.Thumb>
-                <Track.IncreaseRepeatButton>
+                </local:MinThumbTrack.Thumb>
+                <local:MinThumbTrack.IncreaseRepeatButton>
                   <RepeatButton Style="{StaticResource ScrollBarPage}" Command="ScrollBar.PageDownCommand" />
-                </Track.IncreaseRepeatButton>
-              </Track>
+                </local:MinThumbTrack.IncreaseRepeatButton>
+              </local:MinThumbTrack>
             </Grid>
           </ControlTemplate>
         </Setter.Value>
@@ -1503,17 +1503,17 @@
             <Setter.Value>
               <ControlTemplate TargetType="ScrollBar">
                 <Grid Background="{TemplateBinding Background}">
-                  <Track x:Name="PART_Track" Opacity="0">
-                    <Track.DecreaseRepeatButton>
+                  <local:MinThumbTrack x:Name="PART_Track" Opacity="0">
+                    <local:MinThumbTrack.DecreaseRepeatButton>
                       <RepeatButton Style="{StaticResource ScrollBarPage}" Command="ScrollBar.PageLeftCommand" />
-                    </Track.DecreaseRepeatButton>
-                    <Track.Thumb>
+                    </local:MinThumbTrack.DecreaseRepeatButton>
+                    <local:MinThumbTrack.Thumb>
                       <Thumb Style="{StaticResource ScrollBarThumb}" MinWidth="40" />
-                    </Track.Thumb>
-                    <Track.IncreaseRepeatButton>
+                    </local:MinThumbTrack.Thumb>
+                    <local:MinThumbTrack.IncreaseRepeatButton>
                       <RepeatButton Style="{StaticResource ScrollBarPage}" Command="ScrollBar.PageRightCommand" />
-                    </Track.IncreaseRepeatButton>
-                  </Track>
+                    </local:MinThumbTrack.IncreaseRepeatButton>
+                  </local:MinThumbTrack>
                 </Grid>
               </ControlTemplate>
             </Setter.Value>
