@@ -39,8 +39,9 @@ public class MinThumbTrack : Track
         }
 
         var offset = Math.Clamp(Value - Minimum, 0, range);
-        var decrease = travel * offset / range;
-        var increase = travel - decrease;
+        // At Value == Maximum, travel * range / range can round above travel: a negative slot makes Rect throw.
+        var decrease = Math.Min(travel, travel * offset / range);
+        var increase = Math.Max(0.0, travel - decrease);
         density = range / travel;
 
         // Same placement as Track: reversed (vertical bars) puts the decrease button first.
