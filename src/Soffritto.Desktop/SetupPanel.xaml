@@ -14,6 +14,26 @@
              xmlns:core="clr-namespace:Soffritto.Core;assembly=Soffritto.Core"
              Background="Transparent">
   <UserControl.Resources>
+    <!-- The blue count of the header's badge (same blue as AppButton.Badge in App.xaml), repeated
+         on the tab and on the section that need attention. -->
+    <Style x:Key="CountBadge" TargetType="Border">
+      <Setter Property="MinWidth" Value="18" />
+      <Setter Property="Height" Value="18" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Background" Value="#1D63ED" />
+      <Setter Property="Padding" Value="5,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+
+    <Style x:Key="CountBadgeText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
     <!-- A setup tab: a pill, filled when it is the open one. -->
     <Style x:Key="SetupTab" TargetType="RadioButton">
       <Setter Property="Cursor" Value="Hand" />
@@ -25,9 +45,22 @@
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
             <Border x:Name="Pill" CornerRadius="13" Padding="14,5" Background="Transparent">
-              <ContentPresenter />
+              <StackPanel Orientation="Horizontal">
+                <ContentPresenter VerticalAlignment="Center" />
+                <!-- AppButton.Badge: the count behind the badge of the header's “Setup” button,
+                     so the tab it comes from can be told apart. -->
+                <Border x:Name="Count" Style="{StaticResource CountBadge}" Margin="7,0,0,0">
+                  <TextBlock Text="{Binding (local:AppButton.Badge), RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource CountBadgeText}" />
+                </Border>
+              </StackPanel>
             </Border>
             <ControlTemplate.Triggers>
+              <Trigger Property="local:AppButton.Badge" Value="">
+                <Setter TargetName="Count" Property="Visibility" Value="Collapsed" />
+              </Trigger>
+              <Trigger Property="local:AppButton.Badge" Value="{x:Null}">
+                <Setter TargetName="Count" Property="Visibility" Value="Collapsed" />
+              </Trigger>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Pill" Property="Background" Value="{DynamicResource Theme.Hover}" />
               </Trigger>
@@ -207,7 +240,8 @@
       <StackPanel x:Name="Tabs" DockPanel.Dock="Top" Orientation="Horizontal" Margin="22,0,22,12">
         <RadioButton x:Name="FirstTab" Content="Repositories" Tag="Repository" Checked="Tab_Checked" Style="{StaticResource SetupTab}" />
         <RadioButton Content="Local environments" Tag="Ambienti" Checked="Tab_Checked" Style="{StaticResource SetupTab}" />
-        <RadioButton Content="Docker" Tag="Docker" Checked="Tab_Checked" Style="{StaticResource SetupTab}" />
+        <RadioButton Content="Docker" Tag="Docker" Checked="Tab_Checked" Style="{StaticResource SetupTab}"
+                     local:AppButton.Badge="{Binding Pool.MissingBadge}" />
         <RadioButton Content="Tunnels" Tag="Tunnel" Checked="Tab_Checked" Style="{StaticResource SetupTab}" />
         <RadioButton Content="DevOps" Tag="DevOps" Checked="Tab_Checked" Style="{StaticResource SetupTab}" />
         <RadioButton x:Name="ComponentsTab" Content="Components" Tag="Componenti" Checked="Tab_Checked" Style="{StaticResource SetupTab}" />
@@ -916,13 +950,40 @@
                       Content="&#xE72C;" />
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="Database seed" Style="{StaticResource SectionTitle}" />
+                <Border Margin="10,1,0,0" ToolTip="Migrations of the development branch missing from the seed: “Align seed” adds them.">
+                  <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource CountBadge}">
+                      <Setter Property="IsHitTestVisible" Value="True" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding MissingBadge}" Value="">
+                          <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Border.Style>
+                  <TextBlock Text="{Binding MissingBadge}" Style="{StaticResource CountBadgeText}" />
+                </Border>
               </StackPanel>
             </DockPanel>
             <TextBlock Text="The backup every Docker environment's database starts from. It is configured in the “Database seed” group of the backend card (Repositories tab). “Align seed” acts right away, without Save." Style="{StaticResource SectionHint}" />
             <Border Style="{StaticResource FormCard}">
               <StackPanel>
                 <TextBlock Text="{Binding SeedText}" TextWrapping="Wrap" FontSize="13" />
-                <TextBlock Text="{Binding MissingText}" TextWrapping="Wrap" FontSize="13" Opacity="0.75" Margin="0,4,0,0" />
+                <TextBlock Text="{Binding MissingText}" TextWrapping="Wrap" FontSize="13" Margin="0,4,0,0">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Setter Property="Foreground" Value="#1D63ED" />
+                      <Setter Property="FontWeight" Value="SemiBold" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding MissingBadge}" Value="">
+                          <Setter Property="Foreground" Value="{DynamicResource Theme.TextStrong}" />
+                          <Setter Property="FontWeight" Value="Normal" />
+                          <Setter Property="Opacity" Value="0.75" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
                 <Button HorizontalAlignment="Left"
                         Margin="0,10,0,0"
                         Command="{Binding AlignCommand}"
