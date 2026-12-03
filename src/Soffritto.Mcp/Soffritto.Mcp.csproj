@@ -4,6 +4,9 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
     <RollForward>LatestMajor</RollForward>
+    <!-- The same icon as the Desktop exe, so its processes are recognisable in Task Manager. -->
+    <ApplicationIcon>../Soffritto.Desktop/app.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(Configuration)' == 'Debug'">../Soffritto.Desktop/app-debug.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
