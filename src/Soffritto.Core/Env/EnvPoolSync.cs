@@ -19,6 +19,9 @@ public sealed record EnvSyncChange(string Repository, string File, string Name, 
 {
     /// <summary>Why the line is not written (pool warning, manual value, missing file); null otherwise.</summary>
     public string? Detail { get; init; }
+
+    /// <summary>The first placeholder that could not be resolved, braces included; null when the value resolved.</summary>
+    public string? Missing { get; init; }
 }
 
 /// <summary>
@@ -177,7 +180,7 @@ public static class EnvPoolSync
                     : SubstituteLocal(variable.Local, entry, number, poolUrls, apiHostUrl);
                 var old = current[variable.Name]?.Value;
                 var change = value is null
-                    ? new EnvSyncChange(entry.Id, target, variable.Name, null, null, Unresolvable) { Detail = UnresolvableText(variable, entry, missing, number) }
+                    ? new EnvSyncChange(entry.Id, target, variable.Name, null, null, Unresolvable) { Detail = UnresolvableText(variable, entry, missing, number), Missing = missing }
                     : !IsManaged(old)
                         ? new EnvSyncChange(entry.Id, target, variable.Name, null, null, ByHand) { Detail = $"{variable.Name} of {entry.Id} has a hand-written value ({HostOf(old!)}): left alone" }
                         : new EnvSyncChange(entry.Id, target, variable.Name, old, value, old == value ? Unchanged : Written);

@@ -11,7 +11,6 @@ namespace Soffritto.Desktop.ViewModels;
 public sealed class DockerEnvironmentViewModel : ObservableObject
 {
     private string unreachableText = string.Empty;
-    private string envWarningText = string.Empty;
     private string phaseText = string.Empty;
     private bool isWarmingUp;
     private bool hasFailure;
@@ -42,21 +41,6 @@ public sealed class DockerEnvironmentViewModel : ObservableObject
     }
 
     public string UnreachableVisibility => unreachableText.Length > 0 ? "Visible" : "Collapsed";
-
-    /// <summary>Warnings about the slot's env files (for example a {poolUrl:&lt;id&gt;} variable without a pool port): names only, never values.</summary>
-    public string EnvWarningText
-    {
-        get => envWarningText;
-        set
-        {
-            if (SetProperty(ref envWarningText, value))
-            {
-                OnPropertyChanged(nameof(EnvWarningVisibility));
-            }
-        }
-    }
-
-    public string EnvWarningVisibility => envWarningText.Length > 0 ? "Visible" : "Collapsed";
 
     /// <summary>Container phase in words: “ready”, “off: ▷ to start”, “starting: db ready · api starting · web starting”.</summary>
     public string PhaseText { get => phaseText; private set => SetProperty(ref phaseText, value); }

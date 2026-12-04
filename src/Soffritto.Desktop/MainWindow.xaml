@@ -1104,15 +1104,15 @@
                       <ContentControl Panel.ZIndex="1" DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource EnvironmentTags}" Focusable="False" IsTabStop="False" VerticalAlignment="Center" />
                     </DockPanel>
                     <ContentControl Content="{Binding}" ContentTemplate="{StaticResource MatchedWorkList}" Focusable="False" IsTabStop="False" />
-                    <!-- Only in Docker environments: docker not responding and warnings about the slot's env files (names, never values). -->
+                    <!-- Docker not responding (Docker environments only) and warnings about the env files (names, never values). -->
                     <local:Reveal Shown="{Binding Docker.UnreachableVisibility, FallbackValue=Collapsed}">
                       <local:FlashCard Kind="Error"
                                        Content="{Binding Docker.UnreachableText}"
                                        Margin="0,6,0,0" />
                     </local:Reveal>
-                    <local:Reveal Shown="{Binding Docker.EnvWarningVisibility, FallbackValue=Collapsed}">
+                    <local:Reveal Shown="{Binding EnvWarningVisibility}">
                       <local:FlashCard Kind="Warning"
-                                       Content="{Binding Docker.EnvWarningText}"
+                                       Content="{Binding EnvWarningText}"
                                        Margin="0,6,0,0" />
                     </local:Reveal>
                     <!-- Free-form environment note, shared with the VSIX: typed here, it saves

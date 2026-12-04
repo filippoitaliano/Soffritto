@@ -76,7 +76,7 @@ public static class EnvironmentTools
     }
 
     [McpServerTool(Name = "environment_status", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Full status of a local environment N: the database the primary backend points to (server, name, file the connection string comes from), EF migrations per context (pending, out of order, unknown), git and dev tunnels of all the environment's repositories, running services (Kestrel, tunnel hosts, dev server, app, Metro) and a list of problems. With protectedDatabase=true pending migrations are reported but not applied: the schema of a protected database is never touched. The backend, frontend and app keys describe the primary repositories; the repository list contains all of them. Read-only; takes a few seconds.")]
+    [Description("Full status of a local environment N: the database the primary backend points to (server, name, file the connection string comes from), EF migrations per context (pending, out of order, unknown), git and dev tunnels of all the environment's repositories, running services (Kestrel, tunnel hosts, dev server, app, Metro), a list of problems and the warnings about the env files (envWarnings, the same as the environment's column in the app; a variable that needs the tunnel is reported only while the environment holds pool ports, because with the tunnel off it is a choice). With protectedDatabase=true pending migrations are reported but not applied: the schema of a protected database is never touched. The backend, frontend and app keys describe the primary repositories; the repository list contains all of them. Read-only; takes a few seconds.")]
     public static async Task<string> EnvironmentStatus(
         [Description("Environment number; if missing, it is derived from 'folder'.")] int? number = null,
         [Description("Folder of a repository in the environment, used when 'number' is missing; empty = the server's current folder.")] string? folder = null,
@@ -126,6 +126,7 @@ public static class EnvironmentTools
         var apiProcesses = repositories.Select(r => r.Repository).OfType<BackendConfiguration>().Select(b => b.ApiProcess).ToList();
         var scanTask = Task.Run(() => ProcessTable.Read(apiProcesses), cancellationToken);
         var workTask = work ? WorkTools.ReadAsync(configuration, cancellationToken) : null;
+        var envWarningsTask = Soffritto.Core.Env.EnvWarnings.ReadAsync(configuration, n, cancellationToken);
 
         var migrations = migrationsTask is null ? null : await migrationsTask.ConfigureAwait(false);
         var tunnels = tunnelsTask is null ? new Dictionary<EnvironmentRepository, DevTunnelStatus>() : await tunnelsTask.ConfigureAwait(false);
@@ -187,6 +188,7 @@ public static class EnvironmentTools
             protectedDatabase = environment.SchemaLockReason is not null ? true : (bool?)null,
             protectedDatabaseReason = environment.SchemaLockReason,
             problems,
+            envWarnings = await EnvWarningsSection(envWarningsTask).ConfigureAwait(false),
             runningOperation = Operations.RunningOn(n)?.Snapshot(10),
             work = workSection,
             backend = backendRepo is null
@@ -530,6 +532,20 @@ public static class EnvironmentTools
         exists = false,
         note = $"Environment {number} does not include a repository of type {AppConfiguration.TypeName(type)}.",
     };
+
+    /// <summary>The env warnings for a status response: null when there are none; a read error becomes the only line.</summary>
+    internal static async Task<IReadOnlyList<string>?> EnvWarningsSection(Task<IReadOnlyList<string>> read)
+    {
+        try
+        {
+            var warnings = await read.ConfigureAwait(false);
+            return warnings.Count > 0 ? warnings : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return [$"env file warnings not read: {ex.Message}"];
+        }
+    }
 
     private static (int Number, EnvironmentRepository Repo)? Locate(AppConfiguration configuration, string path)
     {

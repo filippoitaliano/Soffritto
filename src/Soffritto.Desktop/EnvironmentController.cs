@@ -403,37 +403,30 @@ public sealed class EnvironmentController
 
         var reads = existing.Select(session => session.RefreshAsync(full, lifetime)).ToList();
 
-        if (full && vm.Docker is { Slot: not null } docker)
+        // A Docker environment without a valid slot already shows why on its column.
+        if (full && vm.Docker is not { Slot: null })
         {
-            reads.Add(RefreshDockerAsync(docker));
+            reads.Add(RefreshEnvWarningsAsync());
         }
 
         return Task.WhenAll(reads);
     }
 
-    // The warnings of the slot's env files (such as a {poolUrl:<id>} variable without a pool port) and
-    // the assigned pool ports: reads of files and of tunnel-pool.json, no writes.
-    private async Task RefreshDockerAsync(DockerEnvironmentViewModel docker)
+    // Reads of env files and of tunnel-pool.json, no writes.
+    private async Task RefreshEnvWarningsAsync()
     {
         try
         {
             var configuration = ActiveConfiguration.Current;
-            var slot = docker.Slot!;
-            var poolUrls = await Soffritto.Core.Docker.DockerEnvironmentProvisioner.PoolUrlsAsync(vm.Number, lifetime).ConfigureAwait(false);
-            var warnings = await Task.Run(
-                () => slot.Repositories
-                    .SelectMany(entry => Soffritto.Core.Env.EnvResolver.Resolve(configuration, entry, slot, poolUrls, targetIsNew: false).Warnings)
-                    .ToList(),
-                lifetime).ConfigureAwait(false);
-
-            UiThread.Run(() => docker.EnvWarningText = string.Join(Environment.NewLine, warnings));
+            var warnings = await Task.Run(() => Soffritto.Core.Env.EnvWarnings.ReadAsync(configuration, vm.Number, lifetime), lifetime).ConfigureAwait(false);
+            UiThread.Run(() => vm.EnvWarningText = string.Join(Environment.NewLine, warnings));
         }
         catch (OperationCanceledException)
         {
         }
         catch (Exception ex)
         {
-            UiThread.Run(() => docker.EnvWarningText = $"env file warnings not read: {ex.Message}");
+            UiThread.Run(() => vm.EnvWarningText = $"env file warnings not read: {ex.Message}");
         }
     }
 }

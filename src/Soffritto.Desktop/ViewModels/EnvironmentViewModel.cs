@@ -14,6 +14,7 @@ public sealed class EnvironmentViewModel : ObservableObject
     private readonly EnvironmentNote? note;
     private string noteText;
     private string activityLine = "starting…";
+    private string envWarningText = string.Empty;
     private bool isNotBusy = true;
     private bool isLoading;
     private int activeOperations;
@@ -287,6 +288,24 @@ public sealed class EnvironmentViewModel : ObservableObject
     /// Progress of an action, the title of its failure, or "ready". One line per environment:
     /// write actions on the three repos go through the same gate.
     /// </summary>
+    /// <summary>
+    /// Warnings about the environment's env files, the same as the MCP (see <c>EnvWarnings</c>): for example a
+    /// {poolUrl:&lt;id&gt;} variable without a pool port. Names only, never values.
+    /// </summary>
+    public string EnvWarningText
+    {
+        get => envWarningText;
+        set
+        {
+            if (SetProperty(ref envWarningText, value))
+            {
+                OnPropertyChanged(nameof(EnvWarningVisibility));
+            }
+        }
+    }
+
+    public string EnvWarningVisibility => envWarningText.Length > 0 ? "Visible" : "Collapsed";
+
     public string ActivityLine
     {
         get => activityLine;

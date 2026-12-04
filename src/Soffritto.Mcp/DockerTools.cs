@@ -18,7 +18,7 @@ public static class DockerTools
     private const string WaitDescription = "Seconds to wait for completion before responding (0-110): if the operation takes longer, the response contains the id to follow with operation_status.";
 
     [McpServerTool(Name = "docker_environment_status", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Status of Docker environment N: for each repository the worktree (the folder to work in), the branch and the git status; for each compose service (database, api, web) the container and whether it responds; local addresses and pool URLs; the web's Compose Watch console; EF migrations of the slot database against the worktree's branch; the environment note; the running operation. Read-only; takes a few seconds.")]
+    [Description("Status of Docker environment N: for each repository the worktree (the folder to work in), the branch and the git status; for each compose service (database, api, web) the container and whether it responds; local addresses and pool URLs; the web's Compose Watch console; EF migrations of the slot database against the worktree's branch; the warnings about the env files (envWarnings, the same as the environment's column in the app: for example a variable that needs the tunnel while the environment has no pool port); the environment note; the running operation. Read-only; takes a few seconds.")]
     public static async Task<string> DockerEnvironmentStatus(
         [Description("Docker environment number.")] int number,
         [Description("Reads from Azure DevOps the work items whose PR branches the environment sits on (section 'work', like the environment tag of the app's PR panel); at most 10 seconds, in parallel with the other reads.")] bool work = true,
@@ -30,6 +30,7 @@ public static class DockerTools
         }
 
         var workTask = work ? WorkTools.ReadAsync(configuration, cancellationToken) : null;
+        var envWarningsTask = EnvWarnings.ReadAsync(configuration, number, cancellationToken);
         var docker = await DockerStatusReader.ReadAsync(cancellationToken).ConfigureAwait(false);
         var containers = docker.OfProject(slot.Project).ToList();
         var databaseReady = docker.IsReachable && await DockerReadinessProbe.DatabaseAsync(slot, cancellationToken).ConfigureAwait(false);
@@ -91,6 +92,7 @@ public static class DockerTools
             poolUrls = poolUrls.Count > 0 ? poolUrls : null,
             repository = repositories,
             database,
+            envWarnings = await EnvironmentTools.EnvWarningsSection(envWarningsTask).ConfigureAwait(false),
             note = ReadNote(number),
             runningOperation = Operations.RunningOn(number)?.Snapshot(10),
             work = workTask is null ? null : WorkTools.Section(await workTask.ConfigureAwait(false), workRepositories),
