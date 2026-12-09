@@ -89,6 +89,11 @@ public sealed record ProcessOutcome(
 
 public static class ProcessRunner
 {
+    // Without core.longpaths git for Windows fails on paths of 260 characters or more, which build
+    // output reaches in worktrees nested under the data folder; `worktree remove` then stops halfway,
+    // after deleting .git and the registration, and leaves a folder that no git command recognizes.
+    private const string GitLongPaths = "-c core.longpaths=true ";
+
     public static async Task<ProcessOutcome> RunAsync(
         string fileName,
         string arguments,
@@ -98,7 +103,8 @@ public static class ProcessRunner
         Action<string>? onOutputLine = null,
         CancellationToken cancellationToken = default)
     {
-        var startInfo = new ProcessStartInfo(fileName, arguments)
+        var isGit = string.Equals(Path.GetFileNameWithoutExtension(fileName), "git", StringComparison.OrdinalIgnoreCase);
+        var startInfo = new ProcessStartInfo(fileName, isGit ? GitLongPaths + arguments : arguments)
         {
             WorkingDirectory = workingDirectory,
             // A stdin of its own, closed immediately: inherited from a host that is reading it (the MCP
