@@ -755,6 +755,8 @@ public sealed partial class SetupViewModel : ObservableObject
                     log.Add($"seed.path of {repository.Id}: the setup value wins ({inDraft}); config.json had {inFile}, written while the setup was open.");
                 }
             }
+
+            result.TunnelPool.Tunnels = MergePoolTunnels(file.TunnelPool.Tunnels, result.TunnelPool.Tunnels, log);
         }
 
         file.SchemaVersion = result.SchemaVersion;
@@ -765,6 +767,26 @@ public sealed partial class SetupViewModel : ObservableObject
         file.Docker = result.Docker;
         file.TunnelPool = result.TunnelPool;
         return result;
+    }
+
+    // Pool tunnels are added and deleted only by the pool actions, which write config.json at once:
+    // the file decides which tunnels are in the pool, the draft only their labels. A stale or empty
+    // draft list must neither empty the pool nor bring back a tunnel deleted meanwhile.
+    private static List<PoolTunnelConfiguration> MergePoolTunnels(List<PoolTunnelConfiguration> inFile, List<PoolTunnelConfiguration> inDraft, List<string> log)
+    {
+        var merged = new List<PoolTunnelConfiguration>();
+        foreach (var tunnel in inFile)
+        {
+            var edited = inDraft.FirstOrDefault(t => t.Description == tunnel.Description);
+            merged.Add(new PoolTunnelConfiguration { Description = tunnel.Description, Label = edited?.Label ?? tunnel.Label });
+        }
+
+        if (inFile.Where(f => inDraft.All(t => t.Description != f.Description)).Select(f => f.Description).ToList() is { Count: > 0 } kept)
+        {
+            log.Add($"pool tunnels kept from config.json, missing in the setup: {string.Join(", ", kept)}. A pool tunnel is removed only with its delete button.");
+        }
+
+        return merged;
     }
 
     // A configured source clone that is missing is created bare with a fetch of origin: the Docker
