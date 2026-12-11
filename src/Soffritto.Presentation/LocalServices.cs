@@ -91,7 +91,7 @@ public sealed class LocalServices
             throw new InvalidOperationException($"{Repository.Id} is a generic repository: it has no service to start");
         }
 
-        return Started(ConsoleServices.StartConsole(Repository.Path, ServiceMarker, StartCommand), $"{StartCommand} started");
+        return Started(ConsoleServices.StartConsole(Repository.Path, ServiceMarker, Prepared(StartCommand)), $"{StartCommand} started");
     }
 
     public string StartBundler()
@@ -101,8 +101,11 @@ public sealed class LocalServices
             throw new InvalidOperationException($"{Repository.Id} has no bundler command");
         }
 
-        return Started(ConsoleServices.StartConsole(Repository.Path, MetroMarker, BundlerCommand), $"{BundlerCommand} (bundler) started");
+        return Started(ConsoleServices.StartConsole(Repository.Path, MetroMarker, Prepared(BundlerCommand)), $"{BundlerCommand} (bundler) started");
     }
+
+    // In a Docker worktree the setup (e.g. the dependencies) runs first if the checkout lacks it.
+    private string Prepared(string command) => RepositorySetup.CommandLine(Repository.Repository, command, Repository.Environment.Kind);
 
     /// <summary>Stops the service (for the app also its bundler), from the given process snapshot.</summary>
     public string Stop(IReadOnlyList<ProcessRow> scan)

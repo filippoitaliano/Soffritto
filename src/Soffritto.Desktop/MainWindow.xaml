@@ -444,6 +444,13 @@
                       ToolTip="{Binding Tool.OpenToolTip}"
                       Style="{StaticResource IconButton}"
                       Content="&#xE943;" />
+              <!-- The setup (e.g. installing the dependencies), between the editor and start: only when configured. -->
+              <Button DockPanel.Dock="Right"
+                      Command="{Binding Tool.SetupCommand}"
+                      Visibility="{Binding Tool.SetupVisibility}"
+                      ToolTip="{Binding Tool.SetupToolTip}"
+                      Style="{StaticResource IconButton}"
+                      Content="&#xE7B8;" />
               <!-- Start and stop are the same button: the glyph says what it will do, red if it stops. -->
               <Button DockPanel.Dock="Right"
                       Command="{Binding Tool.ToggleCommand}"

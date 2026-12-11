@@ -77,7 +77,7 @@ public static class ExtraCommandTools
         // The server inherits NoDefaultCurrentDirectoryInExePath from Claude Code: with that variable cmd
         // does not look for commands in the current folder, so scripts that call a local .bat
         // (e.g. "cd envs && dev") fail, while they work from the app's button.
-        var commandLine = $"set \"NoDefaultCurrentDirectoryInExePath=\" && {ExtraCommand.CommandLine(command, environment.Kind)}";
+        var commandLine = $"set \"NoDefaultCurrentDirectoryInExePath=\" && {RepositorySetup.CommandLine(target.Repository, command, environment.Kind)}";
         log($"{commandLine} in {target.Path}");
         var outcome = await ProcessRunner.RunAsync(
             "cmd.exe",

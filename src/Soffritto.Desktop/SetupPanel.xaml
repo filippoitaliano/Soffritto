@@ -586,6 +586,20 @@
                         </UniformGrid>
                       </Expander>
 
+                      <!-- Setup -->
+                      <Expander Style="{StaticResource Group}" Header="Setup" Tag="prepare a checkout, e.g. install its dependencies">
+                        <UniformGrid Columns="3">
+                          <StackPanel Style="{StaticResource FormField}">
+                            <local:FieldLabel Text="Setup command" Info="Optional. Adds a button to the card, next to the editor one, that runs this command in a console in the checkout folder. In a Docker worktree it also runs on its own before start, bundler and extra command when the marker is missing. Empty = no setup." />
+                            <TextBox Text="{Binding SetupCommand, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
+                          </StackPanel>
+                          <StackPanel Style="{StaticResource FormField}">
+                            <local:FieldLabel Text="Setup marker" Info="A path relative to the checkout that exists once it is prepared (e.g. node_modules). Empty = the setup runs only from the card's button." />
+                            <TextBox Text="{Binding SetupMarker, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
+                          </StackPanel>
+                        </UniformGrid>
+                      </Expander>
+
                       <!-- Dev tunnel -->
                       <Expander Style="{StaticResource Group}" Header="Dev tunnel" Tag="share the repository outside the PC">
                         <StackPanel>

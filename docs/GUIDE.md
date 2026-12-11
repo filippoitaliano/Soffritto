@@ -446,6 +446,9 @@ Next to the name of every repository, in its card:
   that command in the clone folder; the button takes its name from the last word of the command
   (for example `npm run codegen` becomes “Codegen”). The console stays open when the command
   ends, so the outcome can be read.
+- The **setup** button (only if the repository has a setup command, see below) opens a console
+  with that command in the checkout folder, for example to install the dependencies. It sits
+  between the editor and Start, in local and Docker environments alike.
 - **Start**: for the backend it opens a console with `dotnet run --launch-profile Kestrel
   --no-launch-browser` from the `apiProject` folder (for example `src\Project.Api`); for the
   frontend and the app their `startCommand` (for the frontend `npm run start` by default).
@@ -455,6 +458,12 @@ Next to the name of every repository, in its card:
 - The **dot** shows the state: green running, orange console open but process not (yet) active
   (build, install, or ended with an error readable in the console), grey stopped. The tunnel
   host dot sits in the card's tunnel section and is described in “Dev tunnel pool”.
+
+The setup command and its marker are set per repository in `setup` (`command`, `marker`), from
+the “Setup” group of the repository's setup. A missing field takes the type's default: `npm ci`
+with `node_modules` for frontend and app, nothing for the others; an empty field turns it off. In a
+Docker worktree without the marker, Start, the bundler and the accessory command run the setup
+command first; local clones are left as they are.
 
 In the cards of a Docker environment the default backend and frontend run in a container, and
 Start, Stop, the dot and the “Logs” button act on the container (see “Docker environments”).
@@ -1090,8 +1099,8 @@ disabled because of the risk of data corruption (`wsl --manage <distro> --set-sp
 - Git checks out a branch in only one worktree: a branch already checked out by another worktree
   of the same source clone cannot be chosen.
 - Every start rebuilds the images (`up --build`).
-- The frontend's accessory command (`extraCommand`), in a worktree without `node_modules`, runs
-  `npm ci` first.
+- A worktree is created without dependencies: Start, the bundler and the accessory command
+  install them on first use through the repository's setup command (see “Repository tools”).
 - An environment's note is tied to its number and goes away with the environment: an environment
   recreated with the number of a destroyed one starts without a note.
 - The CLI does not see Docker environments; the VSIX recognises them from the open solution, and

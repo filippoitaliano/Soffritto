@@ -121,6 +121,14 @@ public sealed class DevToolsController
         // on and off for the whole environment, from the header (ToggleTunnel).
         tools.IsPoolTunnel = card.Tunnel is not null;
 
+        // On every card, container ones included: the worktree is where VS Code and the local tools read the dependencies.
+        if (RepositorySetup.Of(location.Settings) is { } setup)
+        {
+            tool.SetupToolTip = $"{setup} in a console, in the checkout folder";
+            tool.SetupCommand = new AsyncCommand(() => Run(() =>
+                StartConsole(location.Path, ConsoleServices.Marker("setup", key), setup, $"{setup} (setup) started")));
+        }
+
         // Container cards go through compose before the switch on type: they have no
         // local services, and the backend branch would start Kestrel on the machine.
         if (vm.Docker?.Slot is { } slot && ServiceOf(slot, location) is { } service)
@@ -150,7 +158,7 @@ public sealed class DevToolsController
                     tool.ExtraText = LaneTags.Capitalize(word);
                     tool.ExtraToolTip = $"{extra} in a console";
                     tool.ExtraCommand = new AsyncCommand(() => Run(() =>
-                        StartConsole(location.Path, ConsoleServices.Marker(word, key), ExtraCommand.CommandLine(extra, EnvironmentKind.Local), $"{extra} started")));
+                        StartConsole(location.Path, ConsoleServices.Marker(word, key), RepositorySetup.CommandLine(frontend, extra, EnvironmentKind.Local), $"{extra} started")));
                 }
 
                 if (card.Preview is { } preview)
@@ -249,11 +257,13 @@ public sealed class DevToolsController
         {
             var word = ExtraCommand.Name(extra);
             tool.ExtraText = LaneTags.Capitalize(word);
-            tool.ExtraToolTip = $"{extra} in a console; without node_modules in the worktree, npm ci first";
+            tool.ExtraToolTip = RepositorySetup.Of(frontend) is { } setup && frontend.SetupMarker.Length > 0
+                ? $"{extra} in a console; without {frontend.SetupMarker} in the worktree, {setup} first"
+                : $"{extra} in a console";
             tool.ExtraCommand = new AsyncCommand(() => Run(() => StartConsole(
                 location.Path,
                 ConsoleServices.Marker(word, location.Key),
-                ExtraCommand.CommandLine(extra, EnvironmentKind.Docker),
+                RepositorySetup.CommandLine(frontend, extra, EnvironmentKind.Docker),
                 $"{extra} started")));
         }
 

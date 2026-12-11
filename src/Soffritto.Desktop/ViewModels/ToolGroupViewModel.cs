@@ -48,6 +48,13 @@ public sealed class ToolGroupViewModel : ObservableObject
 
     public string ToggleVisibility => HasToggle ? "Visible" : "Collapsed";
 
+    /// <summary>The repository's setup command (e.g. installing its dependencies): the button is there only when it is set.</summary>
+    public ICommand? SetupCommand { get; set; }
+
+    public string SetupToolTip { get; set; } = string.Empty;
+
+    public string SetupVisibility => SetupCommand is null ? "Collapsed" : "Visible";
+
     /// <summary>An extra command of the repository (genapi in the frontend): the button is there only when it is set.</summary>
     public ICommand? ExtraCommand { get; set; }
 

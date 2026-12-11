@@ -803,6 +803,18 @@ public abstract class RepositoryConfiguration
     [JsonPropertyOrder(-5)]
     public string? SourceClone { get; set; }
 
+    /// <summary>The command that prepares a checkout (e.g. installs its dependencies); null = the type's defaults.</summary>
+    [JsonPropertyOrder(49)]
+    public SetupConfiguration? Setup { get; set; }
+
+    /// <summary>The setup command: the written value or the type's default; empty = the repository has none.</summary>
+    [JsonIgnore]
+    public string SetupCommand => (Setup?.Command ?? SetupConfiguration.DefaultCommand(Type)).Trim();
+
+    /// <summary>The path that exists once the checkout is prepared, relative to it; empty = never checked.</summary>
+    [JsonIgnore]
+    public string SetupMarker => (Setup?.Marker ?? SetupConfiguration.DefaultMarker(Type)).Trim();
+
     /// <summary>The repository's service in Docker environments; null = the type's defaults.</summary>
     [JsonPropertyOrder(50)]
     public DockerServiceConfiguration? Docker { get; set; }
@@ -911,6 +923,28 @@ public sealed class AppRepoConfiguration : RepositoryConfiguration
 
     /// <summary>Bundler command (e.g. Metro); empty = no button.</summary>
     public string BundlerCommand { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// How a checkout is prepared before its commands run. A null field takes the type's default
+/// (frontend and app: npm ci, checked with node_modules); an empty one turns it off.
+/// </summary>
+public sealed class SetupConfiguration
+{
+    /// <summary>The command, run in a console in the checkout folder.</summary>
+    public string? Command { get; set; }
+
+    /// <summary>
+    /// A path relative to the checkout that exists once it is prepared: in a Docker worktree without
+    /// it, the setup command runs before start, bundler and extra command.
+    /// </summary>
+    public string? Marker { get; set; }
+
+    public static string DefaultCommand(RepositoryType type)
+        => type is RepositoryType.Frontend or RepositoryType.App ? "npm ci" : string.Empty;
+
+    public static string DefaultMarker(RepositoryType type)
+        => type is RepositoryType.Frontend or RepositoryType.App ? "node_modules" : string.Empty;
 }
 
 /// <summary>A repository with no fields or actions of its own: git card, VS Code and optional tunnel.</summary>

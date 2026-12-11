@@ -1065,6 +1065,26 @@ public sealed class RepositoryCardEditor : ObservableObject
 
     public string ComposeVisibility => Type == RepositoryType.Backend ? "Visible" : "Collapsed";
 
+    // Like the Docker fields, they show the effective value and write only when changed; unlike
+    // them an emptied field is written as empty, which turns the type's default off.
+    public string SetupCommand
+    {
+        get => Current.SetupCommand;
+        set => EditSetup(s => s.Command = value?.Trim() ?? string.Empty);
+    }
+
+    public string SetupMarker
+    {
+        get => Current.SetupMarker;
+        set => EditSetup(s => s.Marker = value?.Trim() ?? string.Empty);
+    }
+
+    private void EditSetup(Action<SetupConfiguration> edit)
+    {
+        edit(Current.Setup ??= new SetupConfiguration());
+        changed();
+    }
+
     // The Docker section fields show the effective value (the type's default if the field is
     // empty) and write only when changed: a field left as it is stays empty in the file.
     public string DockerCompose

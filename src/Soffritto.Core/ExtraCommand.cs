@@ -14,11 +14,4 @@ public static class ExtraCommand
 
     /// <summary>The last word of the command, which names the button (npm run genapi -> genapi).</summary>
     public static string Name(string command) => command.Split(' ', StringSplitOptions.RemoveEmptyEntries)[^1];
-
-    /// <summary>
-    /// The line to pass to cmd.exe. In a Docker worktree the dependencies live in the container: if the
-    /// worktree has no node_modules, they are installed first.
-    /// </summary>
-    public static string CommandLine(string command, EnvironmentKind kind)
-        => kind == EnvironmentKind.Docker ? $"if exist node_modules\\ ({command}) else (npm ci && {command})" : command;
 }
