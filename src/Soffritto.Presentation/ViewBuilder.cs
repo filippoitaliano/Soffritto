@@ -32,7 +32,8 @@ public static class ViewBuilder
             CloneName: folder,
             Branch: StatusText.BuildBranch(git),
             RepoLine: git.Error is not null ? $"{folder} · git unavailable" : folder,
-            RepoDetail: git.Error ?? StatusText.BuildRepoDetail(git),
+            // The git error is in the card's error FlashCard: the grey detail does not repeat it.
+            RepoDetail: git.Error is not null ? string.Empty : StatusText.BuildRepoDetail(git),
             UpstreamWarning: StatusText.BuildUpstreamWarning(git),
             RepoToolTip: root,
             Stamp: StatusText.Stamp(now),
@@ -44,15 +45,19 @@ public static class ViewBuilder
     }
 
     /// <param name="schemaLock">The reason the schema must not be touched (protected database): no update buttons, and the note says so.</param>
-    public static MigrationsView Migrations(StatusReport report, DateTimeOffset now, string? schemaLock = null)
+    /// <param name="offlineKind">How to present <see cref="StatusReport.DatabaseOffline"/>; null counts as <see cref="DatabaseOfflineKind.Stopped"/>.</param>
+    public static MigrationsView Migrations(StatusReport report, DateTimeOffset now, string? schemaLock = null, DatabaseOfflineKind? offlineKind = null)
     {
         var contexts = new List<ContextView>();
 
         // With the database unreachable the history is empty: every migration would show up as
         // “missing” and the button would offer to apply them all. “not read” is shown instead.
-        // A database known to be stopped or starting is not an error: the reason goes in the note. A
+        // A database known to be starting is a wait, not a problem: a calm note and the dot pulsing.
+        // One stopped is a plain state in the note. Only one that should answer and does not, and a
+        // connection error, are errors: in the card's error FlashCard, not in the grey note. A
         // database reached without the history table really does have everything to apply.
         var unread = (report.DatabaseError is not null && !report.DatabaseReached) || report.DatabaseOffline is not null;
+        var kind = report.DatabaseOffline is null ? (DatabaseOfflineKind?)null : offlineKind ?? DatabaseOfflineKind.Stopped;
 
         foreach (var context in report.Contexts)
         {
@@ -89,9 +94,13 @@ public static class ViewBuilder
 
             if (unread)
             {
-                notes.Add(report.DatabaseOffline is { } offline
-                    ? $"{offline}: migrations not read."
-                    : "Database unreachable: migrations not read.");
+                // The context stays collapsed (see IsUnread): the note is the dot's tooltip, never on view.
+                notes.Add(kind switch
+                {
+                    DatabaseOfflineKind.Waiting => $"{report.DatabaseOffline}: migrations are read as soon as it answers.",
+                    null => "Database unreachable: migrations not read.",
+                    _ => $"{report.DatabaseOffline}: migrations not read.",
+                });
             }
 
             var mismatches = context.FileNameMismatches;
@@ -109,17 +118,26 @@ public static class ViewBuilder
                 Name: context.ContextName,
                 Counters: unread ? $"?/{context.Entries.Count}" : $"{context.AppliedCount}/{context.Entries.Count}",
                 IsUpToDate: !unread && context.IsUpToDate,
-                StatusColor: unread ? StatusBadge.OffColor : context.IsUpToDate ? StatusBadge.OkColor : StatusBadge.WarningColor,
+                // Not read: grey while it waits or is off, red when the database should answer and does not.
+                StatusColor: unread
+                    ? kind is null or DatabaseOfflineKind.Failed ? StatusBadge.ErrorColor : StatusBadge.OffColor
+                    : context.IsUpToDate ? StatusBadge.OkColor : StatusBadge.WarningColor,
                 Note: string.Join(" ", notes),
                 CanApply: schemaLock is null && !unread && context.CanApplyPending,
                 ApplyToolTip: schemaLock is null && !unread && context.CanApplyPending
                     ? StatusText.ApplyToolTip(context.Pending.Count, report.Database)
                     : string.Empty,
                 Rows: rows,
-                Stamp: StatusText.Stamp(now)));
+                Stamp: kind == DatabaseOfflineKind.Waiting ? StatusText.WaitingForDatabase : StatusText.Stamp(now),
+                IsUnread: unread));
         }
 
         var problems = new List<string>();
+
+        if (kind == DatabaseOfflineKind.Failed)
+        {
+            problems.Add($"{report.DatabaseOffline}: migrations not read");
+        }
 
         if (report.ConfigurationError is not null)
         {
@@ -151,7 +169,7 @@ public static class ViewBuilder
             return new TunnelView(
                 "dev tunnel not read",
                 "Refresh to query the devtunnel CLI.",
-                DetailVisible: true,
+                DetailVisible: false,
                 Ports: [],
                 Available: [],
                 Stamp: StatusText.NotRead);
@@ -162,7 +180,7 @@ public static class ViewBuilder
             return new TunnelView(
                 "not shared",
                 tunnel.Error ?? string.Empty,
-                DetailVisible: true,
+                DetailVisible: false,
                 Ports: [],
                 Available: [],
                 Stamp: StatusText.Stamp(now));
@@ -181,10 +199,11 @@ public static class ViewBuilder
                     summary.IsHostConnected ? StatusBadge.OkColor : StatusBadge.ErrorColor))
                 .ToList();
 
+            // The error itself goes to the card's error FlashCard (RepoSession): here only the list.
             return new TunnelView(
                 tunnel.TunnelId ?? "dev tunnel unavailable",
-                tunnel.AllAvailable.Count > 0 ? $"{tunnel.Error} Account tunnels:" : tunnel.Error,
-                DetailVisible: true,
+                string.Empty,
+                DetailVisible: false,
                 Ports: [],
                 Available: available,
                 Stamp: StatusText.Stamp(now));

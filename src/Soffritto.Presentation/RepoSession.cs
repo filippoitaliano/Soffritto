@@ -730,11 +730,12 @@ public sealed class RepoSession
                 return;
             }
 
+            var offline = options.DatabaseOffline?.Invoke();
             var report = await StatusProbe
-                .RunMigrationsAsync(root, options.Probe, lifetime, options.DatabaseOffline?.Invoke())
+                .RunMigrationsAsync(root, options.Probe, lifetime, offline?.Reason)
                 .ConfigureAwait(false);
 
-            var view = ViewBuilder.Migrations(report, DateTimeOffset.Now, options.SchemaLock?.Invoke(root));
+            var view = ViewBuilder.Migrations(report, DateTimeOffset.Now, options.SchemaLock?.Invoke(root), offline?.Kind);
             server = view.Server;
             database = view.Database;
             problems.Migrations = view.Problems;
@@ -838,6 +839,11 @@ public sealed class RepoSession
             }
 
             sink.ApplyTunnel(ViewBuilder.Tunnel(tunnel, DateTimeOffset.Now));
+
+            // A shared repository whose tunnel cannot be read is an error: it goes with the card's
+            // others. “Not shared” is a plain state and stays in the section.
+            problems.Tunnel = tunnel is { Shared: true, Error: { } error } ? $"dev tunnel: {error}" : string.Empty;
+            sink.SetErrorLine(problems.Compose());
         }
         finally
         {

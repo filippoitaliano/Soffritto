@@ -545,7 +545,7 @@ public sealed class DockerPanelViewModel : ObservableObject
             RestartPoolHost);
 
         IsWorking = true;
-        AppendLog($"New Docker environment {number}: starting, details go to “Operations” in its card");
+        AppendLog($"New Docker environment {number}: starting, details go to “Logs” in its card");
         var operations = OperationLogs.Reset(number);
         try
         {
@@ -617,7 +617,7 @@ public sealed class DockerPanelViewModel : ObservableObject
             .ToList();
 
         IsWorking = true;
-        AppendLog($"New Docker environment {number} from PRs: starting, details go to “Operations” in its card");
+        AppendLog($"New Docker environment {number} from PRs: starting, details go to “Logs” in its card");
         var operations = OperationLogs.Reset(number);
         string? error;
         try

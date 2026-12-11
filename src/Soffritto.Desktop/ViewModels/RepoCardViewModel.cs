@@ -163,8 +163,23 @@ public sealed class RepoCardViewModel : ObservableObject
         }
     }
 
+    private bool isEnvironmentBusy;
+
+    /// <summary>An action on the whole environment (reset, “Open in”, tunnel, repair env) is running: every card shows it, for all its length.</summary>
+    public bool IsEnvironmentBusy
+    {
+        get => isEnvironmentBusy;
+        set
+        {
+            if (SetProperty(ref isEnvironmentBusy, value))
+            {
+                OnPropertyChanged(nameof(IsBusyVisual));
+            }
+        }
+    }
+
     /// <summary>Read or action in progress: the card background scrolls in stripes (<see cref="CardBusy"/>).</summary>
-    public bool IsBusyVisual => IsLoading || isWorking;
+    public bool IsBusyVisual => IsLoading || isWorking || isEnvironmentBusy;
 
     /// <summary>Fetch, pull, prune and dropdown: visible from the start, hidden only if git is not available.</summary>
     public string GitActionsVisibility { get => gitActionsVisibility; set => SetProperty(ref gitActionsVisibility, value); }

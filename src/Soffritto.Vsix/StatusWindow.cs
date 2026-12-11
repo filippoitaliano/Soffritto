@@ -300,7 +300,7 @@ internal sealed class StatusWindow : ToolWindow
     // The slot database is stopped or starting: migrations do not attempt the connection. RepoSession
     // asks for the reason synchronously, so the last docker ps is read: it is updated by the process
     // loop every 3 seconds and, before every full refresh, by UpdateDatabaseOfflineAsync.
-    private volatile string? databaseOffline;
+    private volatile DatabaseOfflineState? databaseOffline;
 
     private async Task UpdateDatabaseOfflineAsync(string? root, CancellationToken cancellationToken)
     {
@@ -317,17 +317,17 @@ internal sealed class StatusWindow : ToolWindow
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            databaseOffline = $"database state not read: {ex.Message}";
+            databaseOffline = new($"database state not read: {ex.Message}", DatabaseOfflineKind.Failed);
         }
     }
 
-    private static string? OfflineReason(DockerStatus status, DockerSlot slot) => !status.IsReachable
-        ? status.Error
+    private static DatabaseOfflineState? OfflineReason(DockerStatus status, DockerSlot slot) => !status.IsReachable
+        ? new(status.Error ?? "Docker unreachable", DatabaseOfflineKind.Stopped)
         : status.StateOf(slot.Project, slot.DatabaseService) switch
         {
             ContainerRunState.Running => null,
-            ContainerRunState.Starting => "Database starting",
-            _ => "Database stopped: start the containers from the app",
+            ContainerRunState.Starting => new("Database starting", DatabaseOfflineKind.Waiting),
+            _ => new("Database stopped: start the containers from the app", DatabaseOfflineKind.Stopped),
         };
 
     private async Task RefreshAllAsync(string? root, CancellationToken cancellationToken)

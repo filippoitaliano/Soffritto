@@ -11,6 +11,9 @@ public static class StatusText
     public const string Reading = "reading…";
     public const string Fetching = "git fetch…";
     public const string Queued = "queued…";
+
+    /// <summary>The migrations stamp while the database is starting: ends with “…”, so the dot pulses.</summary>
+    public const string WaitingForDatabase = "waiting for the database…";
     public const string NotRead = "not read";
     public const string NotYetRead = "not read yet";
     public const string WaitingFirstRead = "waiting for the first read";

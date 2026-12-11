@@ -124,8 +124,12 @@ public sealed record PullRequestAlert(string Key, int Count, string Text, string
 /// <summary>A work item (or a PR without one) on the column of an environment that sits on its branches; the click opens it.</summary>
 public sealed record MatchedWork(string Text, string ToolTip, ICommand? Open);
 
-/// <summary>An item of the “Open in” menu: moves the environment onto the branches of the group's PRs.</summary>
-public sealed record CheckoutTarget(string Label, ICommand Command, string? ToolTip = null);
+/// <summary>
+/// An item of the “Open in” menu: moves the environment onto the branches of the group's PRs.
+/// <see cref="Detail"/> is the muted line under the label saying what the environment is on now;
+/// empty when it is free. It informs only: the item stays enabled.
+/// </summary>
+public sealed record CheckoutTarget(string Label, ICommand Command, string? ToolTip = null, string Detail = "", bool IsHere = false);
 
 /// <summary>
 /// The PRs of a section that belong to the same work item, one per repository. “Open in” moves an
@@ -201,11 +205,58 @@ public sealed class PullRequestGroup : ObservableObject
 
     /// <summary>The grid's environments at the time of the click: Docker ones come and go while the app is running.</summary>
     public IReadOnlyList<CheckoutTarget> Targets => environments
-        .Select(env => env.Number)
-        .Select(number => new CheckoutTarget(
-            $"Environment {number}",
-            Run($"Environment {number}", number, "checking the repositories and fetching, then stopping the services…", () => checkout(number, targets))))
+        .Select(env =>
+        {
+            var (detail, toolTip, isHere) = Occupancy(env);
+            return new CheckoutTarget(
+                $"Environment {env.Number}",
+                Run($"Environment {env.Number}", env.Number, "checking the repositories and fetching, then stopping the services…", () => checkout(env.Number, targets)),
+                toolTip,
+                detail,
+                isHere);
+        })
         .ToList();
+
+    // What the environment is on, most telling first: these PRs, another work item of the panel,
+    // otherwise its branches off dev; then whether it is running or busy. The tooltip has every branch.
+    private (string Detail, string? ToolTip, bool IsHere) Occupancy(EnvironmentViewModel env)
+    {
+        var parts = new List<string>();
+        var isHere = CanCheckout && env.IsOnBranches(targets);
+        var offDev = env.ChipBranches
+            .Where(b => b.Branch != "—" && b.Branch != GitConventions.DevelopmentBranch)
+            .ToList();
+
+        if (isHere)
+        {
+            parts.Add("already on these PRs");
+        }
+        else if (env.MatchedWork.Where(w => w.Text != Mirror.Text).ToList() is { Count: > 0 } others)
+        {
+            parts.Add(others.Count == 1 ? Shorten(others[0].Text, 40) : string.Join(", ", others.Select(w => w.Text.Split(' ')[0])));
+        }
+        else if (offDev.Count > 0)
+        {
+            parts.Add(Shorten(offDev[0].Branch, 40) + (offDev.Count > 1 ? $" +{offDev.Count - 1}" : string.Empty));
+        }
+
+        if (env.IsLoading)
+        {
+            parts.Add("busy");
+        }
+        else if (env.Docker is { } docker ? !docker.IsOff : env.Repos.Any(r => r.Tool?.IsStop == true))
+        {
+            parts.Add("running");
+        }
+
+        var toolTip = env.ChipBranches.Count == 0
+            ? null
+            : string.Join(Environment.NewLine, env.ChipBranches.Select(b => $"{b.Repository}: {b.Branch}"));
+
+        return (string.Join(" · ", parts), toolTip, isHere);
+    }
+
+    private static string Shorten(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
 
     /// <summary>
     /// The item that creates a new Docker environment on the branches of the group's PRs; null if
@@ -215,7 +266,7 @@ public sealed class PullRequestGroup : ObservableObject
         && ActiveConfiguration.Current.Repositories.Any(r => r.Type == RepositoryType.Backend && r.DockerCompose.Length > 0 && r.SourceClone is { Length: > 0 })
             ? new CheckoutTarget(
                 "New Docker environment",
-                Run("New Docker environment", null, "fetching the source clones, then creating: details go to “Operations” in the new environment's card…", () => create(targets)),
+                Run("New Docker environment", null, "fetching the source clones, then creating: details go to “Logs” in the new environment's card…", () => create(targets)),
                 $"Creates a Docker environment on the first free number, with worktrees on the branches of these PRs; backend and frontend without PRs on {GitConventions.DevelopmentBranch}")
             : null;
 
@@ -228,6 +279,7 @@ public sealed class PullRequestGroup : ObservableObject
 
         IsNotBusy = false;
         lastCheckout = number;
+        environments.FirstOrDefault(env => env.Number == number)?.Highlight();
         ShowAction($"{subject}: {start}", FlashKind.Progress);
         try
         {

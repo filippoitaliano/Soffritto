@@ -53,7 +53,7 @@ public sealed class EnvironmentViewModel : ObservableObject
             : new DockerEnvironmentViewModel(null, null);
         if (Docker is not null)
         {
-            OperationLog = demoNote is null ? OperationLogs.For(Number) : new LogSectionViewModel("Operations");
+            OperationLog = demoNote is null ? OperationLogs.For(Number) : new LogSectionViewModel("Logs");
             Docker.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(DockerEnvironmentViewModel.IsWarmingUp))
@@ -197,6 +197,26 @@ public sealed class EnvironmentViewModel : ObservableObject
     }
 
     public ICommand ToggleCollapseCommand { get; }
+
+    private bool isHighlighted;
+    private int highlightGeneration;
+
+    /// <summary>Green border lit for a few seconds on the environment card: the one “Open in” is acting on.</summary>
+    public bool IsHighlighted { get => isHighlighted; private set => SetProperty(ref isHighlighted, value); }
+
+    /// <summary>Shows the column if hidden and lights its card's border for a few seconds.</summary>
+    public async void Highlight()
+    {
+        IsCollapsed = false;
+        var generation = ++highlightGeneration;
+        IsHighlighted = false;
+        IsHighlighted = true;
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        if (generation == highlightGeneration)
+        {
+            IsHighlighted = false;
+        }
+    }
 
     /// <summary>After every opening or closing of the column: the grid's minimum width changes.</summary>
     public event Action? CollapsedChanged;
@@ -401,6 +421,38 @@ public sealed class EnvironmentViewModel : ObservableObject
 
     /// <summary>Turns the environment's tunnel on or off: see <see cref="Soffritto.Presentation.EnvironmentTunnel"/>.</summary>
     public ICommand? TunnelCommand { get; set; }
+
+    private int environmentActions;
+
+    /// <summary>
+    /// An action that touches the whole environment begins: the header and every card stay busy
+    /// until <see cref="EndEnvironmentAction"/>, across the short reads it runs in between. Callable from any thread.
+    /// </summary>
+    public void BeginEnvironmentAction() => UiThread.Run(() =>
+    {
+        BeginOperation();
+        if (++environmentActions == 1)
+        {
+            foreach (var card in Repos)
+            {
+                card.IsEnvironmentBusy = true;
+            }
+        }
+    });
+
+    /// <summary>The end of <see cref="BeginEnvironmentAction"/>. Callable from any thread.</summary>
+    public void EndEnvironmentAction() => UiThread.Run(() =>
+    {
+        if (--environmentActions == 0)
+        {
+            foreach (var card in Repos)
+            {
+                card.IsEnvironmentBusy = false;
+            }
+        }
+
+        EndOperation();
+    });
 
     public void BeginOperation()
     {

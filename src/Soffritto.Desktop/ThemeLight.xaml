@@ -56,17 +56,17 @@
   <SolidColorBrush x:Key="Theme.WarningText" Color="#B35C00" />
   <SolidColorBrush x:Key="Theme.SuccessText" Color="#2F6B2F" />
   <!-- FlashCard (App.xaml): background, border and badge for each kind of message. -->
-  <SolidColorBrush x:Key="Theme.FlashInfoFill" Color="#120F6CBD" />
-  <SolidColorBrush x:Key="Theme.FlashInfoBorder" Color="#330F6CBD" />
+  <SolidColorBrush x:Key="Theme.FlashInfoFill" Color="#EEF5F7" />
+  <SolidColorBrush x:Key="Theme.FlashInfoBorder" Color="#CFE2EF" />
   <SolidColorBrush x:Key="Theme.FlashInfoBadge" Color="#5B9BD8" />
-  <SolidColorBrush x:Key="Theme.FlashSuccessFill" Color="#146BB36B" />
-  <SolidColorBrush x:Key="Theme.FlashSuccessBorder" Color="#406BB36B" />
+  <SolidColorBrush x:Key="Theme.FlashSuccessFill" Color="#F3F9F0" />
+  <SolidColorBrush x:Key="Theme.FlashSuccessBorder" Color="#DAECD7" />
   <SolidColorBrush x:Key="Theme.FlashSuccessBadge" Color="#72B072" />
-  <SolidColorBrush x:Key="Theme.FlashWarningFill" Color="#14D9822B" />
-  <SolidColorBrush x:Key="Theme.FlashWarningBorder" Color="#40D9822B" />
+  <SolidColorBrush x:Key="Theme.FlashWarningFill" Color="#FCF5EB" />
+  <SolidColorBrush x:Key="Theme.FlashWarningBorder" Color="#F5E0C7" />
   <SolidColorBrush x:Key="Theme.FlashWarningBadge" Color="#E3A15E" />
-  <SolidColorBrush x:Key="Theme.FlashErrorFill" Color="#14C42B1C" />
-  <SolidColorBrush x:Key="Theme.FlashErrorBorder" Color="#40C42B1C" />
+  <SolidColorBrush x:Key="Theme.FlashErrorFill" Color="#FAEEEA" />
+  <SolidColorBrush x:Key="Theme.FlashErrorBorder" Color="#F0CAC3" />
   <SolidColorBrush x:Key="Theme.FlashErrorBadge" Color="#DB7066" />
   <SolidColorBrush x:Key="Theme.ChipOutline" Color="#26000000" />
   <SolidColorBrush x:Key="Theme.DockerTagText" Color="#6D28D9" />

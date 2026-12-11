@@ -513,7 +513,27 @@ included: every repository goes to the branch of the PR of its repository on the
 others to `dev`, the main development branch (see “Development branch”). If even one card has
 local changes, a git operation half done or lacks the branch, nothing changes: this applies to a
 generic repository too, so a generic repository with work in progress or without `dev` blocks
-Reset and “Open in” for the environment it belongs to.
+Reset and “Open in” for the environment it belongs to. A Reset that succeeds in full hides the
+column, as the eye in its header does: the environment is free again. A partial or failed one
+leaves it in view.
+
+While Reset, “Open in”, the “Tunnel” switch or “Repair env” run, the environment card and every
+repository card show the moving stripes for the whole action, not only during its single reads.
+One rule covers every card: if any status dot inside it is loading (git, migrations, dev tunnel,
+preview), the whole card shows the stripes. The stripes and the dot's pulse fade in and out, and stay half a second after a step ends, so the
+steps of one action read as a single one.
+
+Grey text is for the normal state of the work; errors go in the card's red FlashCard. Migrations
+not read stay collapsed, with no text: the dot is grey and pulses while the database starts, grey
+while it is off, red when it is down or unreachable, and its tooltip says why. A database down, a
+connection error, a git error and a dev tunnel that cannot be read also go in the FlashCard.
+
+The only grey line of a card is the one under the repository, with the git state (“working tree
+clean”, untracked files, the upstream warning): it is read all the time. The other sections have
+no hint text: the migrations' notes (protected database, file names, out-of-order) are in their dot's
+tooltip, why a dev tunnel is not read or not shared is in its dot's tooltip, and a log's line count
+is in its title's tooltip. A section opened with nothing inside shows a small, thin Greek key in
+the middle, in the colour of the card border.
 
 **Work on the environment.** A PR panel card shows in a blue tag (“Env 1”, “Env 1, 3”) the environments that sit exactly on
 its PRs' branches, the other repositories on `dev`: the state “Open in” leaves. The environment
@@ -523,6 +543,14 @@ in Presentation, shared with the MCP server; it is recomputed with no reads of i
 branch read of the environment and every PR read, which the app runs even with the panel closed.
 Only the PRs the panel knows count, the active ones you opened or review, the two sections
 separately: a work item without an open PR, or a colleague's PR you do not review, does not show.
+
+In the “Open in” menu each environment carries, under its name, a muted line with what it is on
+now, read at the click: “already on these PRs” (in blue), otherwise the other work item of the panel
+it sits on, otherwise its first branch off `dev` (“+N” for the others); then “running” if a service
+or its containers are on, or “busy” during an action. A free environment, all on `dev` and off, has
+no line. The tooltip lists every repository's branch. It informs only: every item stays usable.
+Choosing an environment shows its column if it was hidden and lights its card's border green for a
+few seconds, as a notification does with the PR card.
 
 ### Dev tunnel
 
@@ -868,7 +896,7 @@ backend and frontend without a PR on `dev`. It assigns pool ports to backend and
 the pool full the environment is created anyway, without pool ports. First it fetches the source
 clones of the repositories with a PR and rejects a branch that origin does not have; then it runs
 the same steps as “Create”, so it also rejects a branch already checked out by another worktree.
-The outcome appears under the PR group, the details in “Operations” on the environment card.
+The outcome appears under the PR group, the details in “Logs” on the environment card.
 
 ### Start, stop, logs and status
 
@@ -882,10 +910,10 @@ already checked out by another worktree of the same source clone.
 
 The logs sit close to what they describe, in sections closed by default:
 
-- “api logs” and “web logs”, in the body of the backend and frontend cards: the last 200 lines of
+- “Logs”, in the body of the backend and frontend cards: the last 200 lines of
   the container (`docker compose logs --tail 200 <service>`), re-read every 3 seconds only while
   the section is open;
-- “Operations”, on the Docker environment card: the details of creation, start and stop, Reset,
+- “Logs”, on the Docker environment card: the details of creation, start and stop, Reset,
   tunnel, “Repair env” and “Destroy environment” for that environment, last 300 lines. It is
   cleared when a new environment is created with the same number;
 - the log in the setup's “Docker” tab holds the global operations (seed, cleanup, compaction,

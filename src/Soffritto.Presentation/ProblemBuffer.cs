@@ -10,10 +10,13 @@ public sealed class ProblemBuffer
 
     public string Git { get; set; } = string.Empty;
 
+    /// <summary>The dev tunnel of a shared repository that could not be read; cleared by the next tunnel read.</summary>
+    public string Tunnel { get; set; } = string.Empty;
+
     /// <summary>Failure of the last action; cleared by the next refresh.</summary>
     public string Action { get; set; } = string.Empty;
 
     public string Compose() => string.Join(
         Environment.NewLine,
-        new[] { Migrations, Git, Action }.Where(p => p.Length > 0));
+        new[] { Migrations, Git, Tunnel, Action }.Where(p => p.Length > 0));
 }

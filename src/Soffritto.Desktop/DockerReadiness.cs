@@ -1,4 +1,5 @@
 using Soffritto.Core.Docker;
+using Soffritto.Presentation;
 
 namespace Soffritto.Desktop;
 
@@ -52,13 +53,13 @@ internal sealed class DockerReadiness(DockerSlot slot)
         Phase Phase,
         IReadOnlyList<Service> Services,
         string Text,
-        string? DatabaseOffline)
+        DatabaseOfflineState? DatabaseOffline)
     {
         public bool IsWarmingUp => Phase == Phase.Warmup;
     }
 
     /// <summary>Before the first docker ps read: no database connection.</summary>
-    public static Snapshot NotRead { get; } = new(Phase.Off, [], string.Empty, "Container status not read yet");
+    public static Snapshot NotRead { get; } = new(Phase.Off, [], string.Empty, new("Container status not read yet", DatabaseOfflineKind.Waiting));
 
     private IEnumerable<(string Name, bool IsDatabase, int Port)> Services()
     {
@@ -150,12 +151,12 @@ internal sealed class DockerReadiness(DockerSlot slot)
 
         if (!docker.IsReachable)
         {
-            return new Snapshot(Phase.Off, [], string.Empty, "Docker unreachable");
+            return new Snapshot(Phase.Off, [], string.Empty, new("Docker unreachable", DatabaseOfflineKind.Stopped));
         }
 
         if (action == ComposeAction.Stopping)
         {
-            return new Snapshot(Phase.Off, [], "stopping containers…", "Database stopping");
+            return new Snapshot(Phase.Off, [], "stopping containers…", new("Database stopping", DatabaseOfflineKind.Waiting));
         }
 
         var services = Services().Select(service => Observe(docker, service.Name, now)).ToList();
@@ -183,7 +184,7 @@ internal sealed class DockerReadiness(DockerSlot slot)
         var up = services.Where(s => s.State != ServiceState.Off).ToList();
         if (up.Count == 0)
         {
-            return new Snapshot(Phase.Off, services, "off: ▷ to start", "Database off");
+            return new Snapshot(Phase.Off, services, "off: ▷ to start", new("Database off", DatabaseOfflineKind.Stopped));
         }
 
         var db = services[0];
@@ -195,9 +196,9 @@ internal sealed class DockerReadiness(DockerSlot slot)
         var offline = db.State switch
         {
             ServiceState.Ready => null,
-            ServiceState.Off => "Database off",
-            ServiceState.Failed => "Database down",
-            _ => "Database starting",
+            ServiceState.Off => new DatabaseOfflineState("Database off", DatabaseOfflineKind.Stopped),
+            ServiceState.Failed => new DatabaseOfflineState("Database down", DatabaseOfflineKind.Failed),
+            _ => new DatabaseOfflineState("Database starting", DatabaseOfflineKind.Waiting),
         };
 
         var text = phase == Phase.Ready && up.Count == services.Count

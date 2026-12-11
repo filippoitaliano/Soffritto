@@ -33,7 +33,7 @@
 
       <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,4,0">
         <StackPanel Margin="16,0,12,4">
-          <TextBlock Text="Worktrees from the source clones, database from the seed and the slot's containers. Creation details show up under “Operations” in the new environment's card."
+          <TextBlock Text="Worktrees from the source clones, database from the seed and the slot's containers. Creation details show up under “Logs” in the new environment's card."
                      TextWrapping="Wrap"
                      FontSize="13"
                      Opacity="0.7"

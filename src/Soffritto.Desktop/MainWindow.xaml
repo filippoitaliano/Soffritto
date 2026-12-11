@@ -33,6 +33,48 @@
       </Style.Triggers>
     </Style>
 
+    <!-- Separator of the top bar, Animal Crossing style: a vertical row of round dots. -->
+    <Style x:Key="DotSeparator" TargetType="Line">
+      <Setter Property="X1" Value="1.5" />
+      <Setter Property="X2" Value="1.5" />
+      <Setter Property="Y1" Value="1.5" />
+      <Setter Property="Y2" Value="21.3" />
+      <Setter Property="Stroke" Value="{DynamicResource Theme.MeterSeparator}" />
+      <Setter Property="StrokeThickness" Value="3" />
+      <Setter Property="StrokeDashArray" Value="0 2.2" />
+      <Setter Property="StrokeDashCap" Value="Round" />
+      <Setter Property="StrokeStartLineCap" Value="Round" />
+      <Setter Property="StrokeEndLineCap" Value="Round" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="SnapsToDevicePixels" Value="False" />
+    </Style>
+
+    <!-- Caption above a group of the top bar (environment chips): small, soft
+         text aligned with the group's left edge, so the group explains itself without a frame. -->
+    <!-- The area around a dotted separator that answers the mouse as a handle (ShrinkGrip): 5 px on
+         each side of the dots, lit softly under the mouse. -->
+    <Style x:Key="GripArea" TargetType="Border">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="5,0" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="ToolTip" Value="Drag to narrow or widen the section on the left; double click to show it all" />
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+          <Setter Property="Background" Value="{DynamicResource Theme.MeterTrack}" />
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="GroupCaption" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontWeight" Value="ExtraBold" />
+      <Setter Property="Foreground" Value="{DynamicResource Theme.TextSoft}" />
+      <Setter Property="Opacity" Value="0.55" />
+      <Setter Property="Height" Value="13" />
+      <!-- Part of the group: caption and chips are centred together in the bar, as one block. -->
+      <Setter Property="Margin" Value="3,0,0,1" />
+    </Style>
+
     <!-- Machine resources box in the header: label, bar and value. -->
     <Style x:Key="MeterLabel" TargetType="TextBlock">
       <Setter Property="FontSize" Value="11" />
@@ -359,23 +401,27 @@
                   ToolTip="{Binding ConsoleToolTip}"
                   Style="{StaticResource IconButton}"
                   Content="&#xE756;" />
-          <TextBlock DockPanel.Dock="Right"
-                     Text="{Binding State}"
-                     ToolTip="{Binding State}"
-                     Opacity="0.6"
-                     FontSize="11"
-                     MaxWidth="260"
-                     TextTrimming="CharacterEllipsis"
-                     VerticalAlignment="Center"
-                     Margin="8,0,0,0" />
-          <TextBlock DockPanel.Dock="Left" Text="{Binding Header}" Style="{StaticResource CardTitle}" />
+          <!-- How many lines, or why the log cannot be read: in the title's tooltip, not on view. -->
+          <TextBlock DockPanel.Dock="Left" Text="{Binding Header}" ToolTip="{Binding State}" ToolTipService.IsEnabled="{Binding HasState}" Style="{StaticResource CardTitle}" />
         </DockPanel>
         <local:Reveal Shown="{Binding Expander.BodyVisibility}">
-          <TextBox Text="{Binding Text, Mode=OneWay}"
-                   local:LogAutoScroll.IsEnabled="True"
-                   Style="{StaticResource LogBox}"
-                   MinHeight="60"
-                   Margin="0,8,0,0" />
+          <Grid Margin="0,8,0,0">
+            <TextBox Text="{Binding Text, Mode=OneWay}"
+                     local:LogAutoScroll.IsEnabled="True"
+                     Style="{StaticResource LogBox}"
+                     MinHeight="60" />
+            <!-- Empty log: the same placeholder as the Playwright preview with nothing to show. -->
+            <TextBlock Text="{Binding EmptyText}"
+                       Visibility="{Binding EmptyVisibility}"
+                       IsHitTestVisible="False"
+                       Opacity="0.55"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Margin="12" />
+          </Grid>
         </local:Reveal>
       </StackPanel>
     </DataTemplate>
@@ -580,25 +626,33 @@
                     <local:StatusDot.ToolTip>
                       <StackPanel>
                         <TextBlock Text="{Binding Host.StateToolTip}" />
+                        <!-- Why it is not read or not shared: the section shows no text for it. -->
+                        <TextBlock Text="{Binding State.Detail}">
+                          <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                              <Style.Triggers>
+                                <Trigger Property="Text" Value="">
+                                  <Setter Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                              </Style.Triggers>
+                            </Style>
+                          </TextBlock.Style>
+                        </TextBlock>
                         <TextBlock Text="{Binding State.Stamp}" Style="{StaticResource DotStamp}" />
                       </StackPanel>
                     </local:StatusDot.ToolTip>
                   </local:StatusDot>
+                  <!-- A fixed title: the tunnel's name (or “not read”, “not shared”) is in the tooltip. -->
                   <TextBlock DockPanel.Dock="Left"
-                             Text="{Binding State.Line}"
+                             Text="Devtunnel"
                              ToolTip="{Binding State.Line}"
                              Style="{StaticResource CardTitle}" />
                 </DockPanel>
 
                 <local:Reveal DataContext="{Binding State}" Shown="{Binding Expander.BodyVisibility}">
                   <StackPanel>
-                    <TextBlock Text="{Binding Detail}"
-                               Visibility="{Binding DetailVisibility}"
-                               Opacity="0.65"
-                               FontSize="12"
-                               TextWrapping="Wrap"
-                               TextAlignment="Center"
-                               Margin="0,8,0,0" />
+                    <!-- No detail text: a read error is in the card's error FlashCard, the rest in the dot's tooltip.
+                         With no tunnel matching, the account's tunnels are listed below with no label. -->
 
                     <!-- One row per port: number in the badge, host without scheme (public URLs are https),
                          two buttons on the right: copy the URL and open it in the default browser.
@@ -658,10 +712,17 @@
                           ToolTip="Open the page of Claude's browser in the default browser (or the dev server if there is none)"
                           Style="{StaticResource IconButton}"
                           Content="&#xE8A7;" />
+                  <!-- A fixed title: the page title or address, and why the preview is off, are in the tooltip. -->
                   <TextBlock DockPanel.Dock="Left"
-                             Text="{Binding Header}"
-                             ToolTip="{Binding HeaderToolTip}"
-                             Style="{StaticResource CardTitle}" />
+                             Text="Playwright"
+                             Style="{StaticResource CardTitle}">
+                    <TextBlock.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="{Binding Header}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding HeaderToolTip}" />
+                      </StackPanel>
+                    </TextBlock.ToolTip>
+                  </TextBlock>
                 </DockPanel>
 
                 <!-- The Viewbox sets the maximum height: 16:9, or the frame's aspect ratio when it is
@@ -782,13 +843,7 @@
                         <!-- Body: expanded by default only if the context is out of sync. -->
                         <local:Reveal Shown="{Binding Expander.BodyVisibility}">
                           <StackPanel>
-                          <TextBlock Text="{Binding Note}"
-                                     Visibility="{Binding NoteVisibility}"
-                                     Opacity="0.65"
-                                     FontSize="12"
-                                     TextWrapping="Wrap"
-                                     TextAlignment="Center"
-                                     Margin="0,8,0,0" />
+                          <!-- No note on view: it is in the dot's tooltip (StatusToolTip). -->
 
                           <!-- Latest migrations, with the position in the context in the badge: the row's
                                button runs the update up to that migration, with confirmation. The
@@ -877,49 +932,15 @@
             TextElement.Foreground="{DynamicResource Theme.Text}">
       <StackPanel>
         <!-- App row, in the spirit of the Animal Crossing phone: one button per panel (round colored
-             icon and label). On the left the work panels; on the right, from left to right,
-             machine resources, Setup, Refresh all and Notifications: with Dock right the first
-             declared is the rightmost. Reads in progress are shown by the island at the top of
-             the window. -->
-        <!-- Four groups in the same grid: panels on the left, commands on the right, environment
-             chips right after the panels and machine resources right before the commands. If
-             they don't all fit on one row, chips and resources drop to the second, chips on the
-             left and resources on the right; resources go to the third only if there is no
-             room there either (TopBar_SizeChanged). -->
-        <Grid x:Name="TopBar" Margin="12,10,12,10" SizeChanged="TopBar_SizeChanged">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-          <StackPanel x:Name="TopBarLeft" Orientation="Horizontal" HorizontalAlignment="Left" SizeChanged="TopBar_SizeChanged">
-          <Button x:Name="PullRequestsButton"
-                  DockPanel.Dock="Left"
-                  Click="OpenPullRequests_Click"
-                  ToolTip="The pull requests that concern you, grouped by work item"
-                  Style="{StaticResource AppButton}"
-                  Tag="#3FB8A0"
-                  Content="&#xE943;"
-                  local:AppButton.Label="Pull request" />
-          <Button DockPanel.Dock="Left"
-                  Click="OpenMeeting_Click"
-                  ToolTip="A timed, turn-based game to give points to user stories"
-                  Style="{StaticResource AppButton}"
-                  Tag="#E07A9B"
-                  Content="&#xE716;"
-                  local:AppButton.Label="Story points" />
-          <Button x:Name="TomatoButton"
-                  DockPanel.Dock="Left"
-                  Click="OpenTomato_Click"
-                  ToolTip="The garden's tomato timer, in a panel that doesn't stop the timer when closed"
-                  Style="{StaticResource AppButton}"
-                  Tag="#D9544D"
-                  Content="&#xE916;"
-                  local:AppButton.Label="Pomodoro" />
-          </StackPanel>
-          <DockPanel x:Name="TopBarRight" LastChildFill="False" HorizontalAlignment="Right" SizeChanged="TopBar_SizeChanged">
+             icon and label), all on the left, then a dotted separator, the environment chips, another
+             separator and the machine-resources rings. Every element is 10 px from the next. If the
+             window is too narrow the buttons and the chips shrink instead of wrapping (TopBar_SizeChanged). Reads in progress are shown by the island at the
+             top of the window. -->
+        <Grid x:Name="TopBar" Margin="5,9,5,9" SizeChanged="TopBar_SizeChanged">
+          <!-- The buttons and the chips can be narrowed with the dotted handle on their right (ShrinkGrip). -->
+          <local:ShrinkBox x:Name="TopBarLeftBox" SettingsKey="TopBar.Buttons" HorizontalAlignment="Left" SizeChanged="TopBar_SizeChanged">
+          <StackPanel x:Name="TopBarLeft" Orientation="Horizontal">
           <Button x:Name="NotificationsButton"
-                  DockPanel.Dock="Right"
                   Click="OpenNotifications_Click"
                   ToolTip="New work on pull requests, until you read it"
                   Style="{StaticResource AppButton}"
@@ -927,16 +948,34 @@
                   Content="&#xEA8F;"
                   local:AppButton.Label="Notifications"
                   local:AppButton.Badge="{Binding Notifications.BadgeText}" />
-          <Button DockPanel.Dock="Right"
-                  Command="{Binding RefreshAllCommand}"
+          <Button Command="{Binding RefreshAllCommand}"
                   ToolTip="Reload all idle environments: git fetch, migrations and dev tunnels"
                   Style="{StaticResource AppButton}"
                   Tag="#7CC56A"
                   Content="&#xE72C;"
                   local:AppButton.Label="Refresh all" />
+          <Button x:Name="PullRequestsButton"
+                  Click="OpenPullRequests_Click"
+                  ToolTip="The pull requests that concern you, grouped by work item"
+                  Style="{StaticResource AppButton}"
+                  Tag="#3FB8A0"
+                  Content="&#xE943;"
+                  local:AppButton.Label="Pull request" />
+          <Button Click="OpenMeeting_Click"
+                  ToolTip="A timed, turn-based game to give points to user stories"
+                  Style="{StaticResource AppButton}"
+                  Tag="#E07A9B"
+                  Content="&#xE716;"
+                  local:AppButton.Label="Story points" />
+          <Button x:Name="TomatoButton"
+                  Click="OpenTomato_Click"
+                  ToolTip="The garden's tomato timer, in a panel that doesn't stop the timer when closed"
+                  Style="{StaticResource AppButton}"
+                  Tag="#D9544D"
+                  Content="&#xE916;"
+                  local:AppButton.Label="Pomodoro" />
           <!-- The badge counts the dev migrations missing from the seed: sync it from the “Docker” tab. -->
           <Button x:Name="SetupButton"
-                  DockPanel.Dock="Right"
                   Click="OpenSetup_Click"
                   ToolTip="App preferences (theme, kitten, background, demo), environments, repositories, Docker (seed, disk space, logs), tunnels and DevOps"
                   Style="{StaticResource AppButton}"
@@ -944,34 +983,12 @@
                   Content="&#xE713;"
                   local:AppButton.Label="Setup"
                   local:AppButton.Badge="{Binding Docker.MissingBadge}" />
-          </DockPanel>
-          <!-- Machine resources (SystemLoad: system disk and RAM): in the first row to the left of
-               Setup, or on the right in the chips row when the first one is not enough
-               (TopBar_SizeChanged). The shape of the app buttons, but flat, with no lip and a
-               thin border, so it doesn't look clickable. The filled bar is the used part, the
-               empty track the free part; GB values and free percentages are in the tooltip.
-               The source is static: it stays even when the Ctrl+D demo changes the DataContext. -->
-          <Grid x:Name="TopBarMeter"
-                Height="34"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Center"
-                SizeChanged="TopBar_SizeChanged"
-                DataContext="{x:Static local:SystemLoad.Current}"
-                ToolTip="{Binding ToolTip}"
-                ToolTipService.InitialShowDelay="200"
-                TextElement.Foreground="{DynamicResource Theme.TextSoft}">
-            <Border CornerRadius="13" Background="{DynamicResource Theme.MeterTrack}" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1" />
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
-              <TextBlock Text="{Binding DiskLabel}" Style="{StaticResource MeterLabel}" />
-              <ProgressBar Value="{Binding DiskPercent, Mode=OneWay}" Foreground="{Binding DiskBrush}" Style="{StaticResource Meter}" />
-              <TextBlock Text="{Binding DiskText}" Style="{StaticResource MeterValue}" />
-              <Border Width="1" Height="14" Background="{DynamicResource Theme.MeterSeparator}" Margin="10,0" />
-              <TextBlock Text="RAM" Style="{StaticResource MeterLabel}" />
-              <ProgressBar Value="{Binding RamPercent, Mode=OneWay}" Foreground="{Binding RamBrush}" Style="{StaticResource Meter}" />
-              <TextBlock Text="{Binding RamText}" Style="{StaticResource MeterValue}" />
-            </StackPanel>
-          </Grid>
+          </StackPanel>
+          </local:ShrinkBox>
           <StackPanel x:Name="TopBarChips" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" SizeChanged="TopBar_SizeChanged">
+          <Border x:Name="TopBarLeadSeparator" Style="{StaticResource GripArea}" Margin="5,0,10,0" local:ShrinkGrip.Target="{Binding ElementName=TopBarLeftBox}">
+            <Line Style="{StaticResource DotSeparator}" />
+          </Border>
           <!-- One chip per environment, always visible even when scrolling the columns horizontally.
                From the left: number, the environment markers only when they apply (a purple
                layer stack for Docker, a red padlock for the protected database) and, last, the
@@ -981,6 +998,16 @@
                Hovering opens the environment's card (ChipCard, at the bottom of the window). A
                click shows or hides the column, with the chip flipping over like a toggle
                (StatusChip_Click); showing it scrolls it into view. -->
+          <!-- No frame around the chips: a caption above (GroupCaption) says what they are. -->
+          <!-- 1.5 px up: the caption's line box has room above the letters, so the block looks
+               centred in the bar when its box sits that much higher. -->
+          <StackPanel VerticalAlignment="Center" RenderTransform="1,0,0,1,0,-1.5">
+            <TextBlock Text="Envs"
+                       Style="{StaticResource GroupCaption}"
+                       Background="Transparent"
+                       ToolTip="Click a chip to show or hide its column, hover it to see the environment" />
+            <local:ShrinkBox x:Name="EnvsBox" SettingsKey="TopBar.Envs" HorizontalAlignment="Left" SizeChanged="TopBar_SizeChanged">
+            <StackPanel Orientation="Horizontal">
           <ItemsControl ItemsSource="{Binding Environments}" VerticalAlignment="Center">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
@@ -1034,13 +1061,62 @@
                   VerticalAlignment="Center"
                   FontWeight="Bold"
                   Content="+" />
+            </StackPanel>
+            </local:ShrinkBox>
+          </StackPanel>
+          <Border Style="{StaticResource GripArea}" Margin="10,0" local:ShrinkGrip.Target="{Binding ElementName=EnvsBox}">
+            <Line Style="{StaticResource DotSeparator}" />
+          </Border>
+          <!-- Machine resources (SystemLoad: system disk and RAM) as two concentric rings with no
+               text: the outer one is the disk, the inner one the RAM, each filled by how much is
+               used and coloured by how full it is. Hovering shows the two bars with their figures.
+               The source is static: it stays even when the Ctrl+D demo changes the DataContext. -->
+          <StackPanel VerticalAlignment="Center" RenderTransform="1,0,0,1,0,-1.5">
+          <TextBlock Text="Perf" Style="{StaticResource GroupCaption}" HorizontalAlignment="Center" Margin="0,0,0,1" />
+          <!-- As tall as the chips, so caption and rings make a block as tall as “Envs” and its chips. -->
+          <local:LoadRings x:Name="TopBarMeter"
+                           DataContext="{x:Static local:SystemLoad.Current}"
+                           DiskPercent="{Binding DiskPercent}"
+                           RamPercent="{Binding RamPercent}"
+                           DiskBrush="{Binding DiskBrush}"
+                           RamBrush="{Binding RamBrush}"
+                           Track="{DynamicResource Theme.MeterBar}"
+                           Width="26" Height="26"
+                           VerticalAlignment="Center"
+                           ToolTipService.InitialShowDelay="100"
+                           ToolTipService.ShowDuration="60000">
+            <local:LoadRings.ToolTip>
+              <ToolTip TextElement.Foreground="{DynamicResource Theme.TextSoft}">
+                <StackPanel Margin="2,2,2,1">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto" />
+                      <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="{Binding DiskLabel}" Style="{StaticResource MeterLabel}" Margin="0,0,0,6" />
+                    <ProgressBar Grid.Column="1" Value="{Binding DiskPercent, Mode=OneWay}" Foreground="{Binding DiskBrush}" Style="{StaticResource Meter}" Width="110" Margin="10,1,10,6" />
+                    <TextBlock Grid.Column="2" Text="{Binding DiskText}" Style="{StaticResource MeterValue}" Margin="0,0,0,6" />
+                    <TextBlock Grid.Row="1" Text="RAM" Style="{StaticResource MeterLabel}" />
+                    <ProgressBar Grid.Row="1" Grid.Column="1" Value="{Binding RamPercent, Mode=OneWay}" Foreground="{Binding RamBrush}" Style="{StaticResource Meter}" Width="110" Margin="10,1,10,0" />
+                    <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding RamText}" Style="{StaticResource MeterValue}" />
+                  </Grid>
+                </StackPanel>
+              </ToolTip>
+            </local:LoadRings.ToolTip>
+          </local:LoadRings>
+          </StackPanel>
           <TextBlock DockPanel.Dock="Left"
                      Text="{Binding DemoBanner}"
                      Foreground="{DynamicResource Theme.TagText}"
                      FontWeight="Bold"
                      FontSize="13"
                      VerticalAlignment="Center"
-                     Margin="12,0,0,0" />
+                     Margin="10,0,0,0" />
           </StackPanel>
         </Grid>
       </StackPanel>
@@ -1078,7 +1154,12 @@
               </Grid.RowDefinitions>
                 <!-- The environment card, at the top of the column: name, dot, activity, environment
                      actions, eye to hide the column, and note. -->
-                <Border Style="{StaticResource Section}" local:CardBusy.IsBusy="{Binding IsHeaderBusy}">
+                <!-- IsHighlighted (the environment of an “Open in”) lights the border green as on the PR
+                     panel's cards: the thicker border eats into the margin, so the content does not move. -->
+                <Border x:Name="EnvironmentCard"
+                        Style="{StaticResource Section}"
+                        BorderBrush="{DynamicResource Theme.CardBorder}"
+                        local:CardBusy.IsBusy="{Binding IsHeaderBusy}">
                   <StackPanel>
                     <DockPanel Style="{StaticResource CardHeader}" Cursor="Arrow">
                       <!-- Pulsing light blue while the environment reads, runs an action or (Docker) the
@@ -1202,6 +1283,26 @@
                 <!-- The catalog cards the environment includes, in catalog order. -->
                 <ItemsControl Grid.Row="1" ItemsSource="{Binding Repos}" ItemTemplate="{StaticResource RepoCardTemplate}" ItemContainerStyle="{StaticResource EnterSoftly}" />
             </Grid>
+            <DataTemplate.Triggers>
+              <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                <Setter TargetName="EnvironmentCard" Property="BorderThickness" Value="2,2,2,4" />
+                <Setter TargetName="EnvironmentCard" Property="Margin" Value="-1,-1,-1,7" />
+                <DataTrigger.EnterActions>
+                  <BeginStoryboard>
+                    <Storyboard>
+                      <ColorAnimation Storyboard.TargetName="EnvironmentCard" Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)" To="#6BB36B" Duration="0:0:0.2" />
+                    </Storyboard>
+                  </BeginStoryboard>
+                </DataTrigger.EnterActions>
+                <DataTrigger.ExitActions>
+                  <BeginStoryboard>
+                    <Storyboard>
+                      <ColorAnimation Storyboard.TargetName="EnvironmentCard" Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)" Duration="0:0:0.8" />
+                    </Storyboard>
+                  </BeginStoryboard>
+                </DataTrigger.ExitActions>
+              </DataTrigger>
+            </DataTemplate.Triggers>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>

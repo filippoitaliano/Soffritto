@@ -547,28 +547,35 @@ public partial class MainWindow : Window
         }
     }
 
-    // First row: panel buttons, chips, machine resources and commands. If they don't fit,
-    // chips and resources drop together to the second row (chips on the left, resources on the right);
-    // resources go to the third row only if there is no room next to the chips.
+    // One row: app buttons, separator, chips, separator, resource rings. Every element is 10 px from the
+    // next (the app buttons carry 5 px on each side, AppButton). When the window is too narrow the bar
+    // does not wrap: the buttons and the chips give up the missing room, each in proportion to how much
+    // it can still shrink, and what they hide comes into view with the mouse wheel (ShrinkBox).
     private void TopBar_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        const double afterButtons = 12;
-        const double gap = 24;
-        const double meterSide = 5;
-        var width = TopBar.ActualWidth;
-        var chips = TopBarChips.ActualWidth;
-        var meter = TopBarMeter.ActualWidth + 2 * meterSide;
-        var start = TopBarLeft.ActualWidth + afterButtons;
+        const double side = 5;
+        var buttons = TopBarLeftBox.PreferredWidth;
+        var envs = EnvsBox.PreferredWidth;
+        var rest = TopBarChips.ActualWidth - EnvsBox.ActualWidth;
+        var excess = buttons + envs + rest + side - TopBar.ActualWidth;
 
-        var oneRow = start + chips + gap + meter + TopBarRight.ActualWidth <= width;
-        var meterRow = oneRow ? 0 : chips + gap + meter <= width ? 1 : 2;
+        if (excess <= 0)
+        {
+            TopBarLeftBox.SetSqueeze(null);
+            EnvsBox.SetSqueeze(null);
+        }
+        else
+        {
+            var spareButtons = Math.Max(0, buttons - ShrinkBox.MinimumWidth);
+            var spareEnvs = Math.Max(0, envs - ShrinkBox.MinimumWidth);
+            var spare = spareButtons + spareEnvs;
+            var share = spare > 0 ? Math.Min(1, excess / spare) : 0;
+            TopBarLeftBox.SetSqueeze(buttons - spareButtons * share);
+            EnvsBox.SetSqueeze(envs - spareEnvs * share);
+        }
 
-        System.Windows.Controls.Grid.SetRow(TopBarChips, oneRow ? 0 : 1);
-        TopBarChips.Margin = new Thickness(oneRow ? start : 0, oneRow ? 0 : 8, 0, 0);
-        System.Windows.Controls.Grid.SetRow(TopBarMeter, meterRow);
-        TopBarMeter.Margin = new Thickness(0, meterRow == 0 ? 0 : 8, meterRow == 0 ? TopBarRight.ActualWidth + meterSide : meterSide, 0);
+        TopBarChips.Margin = new Thickness(TopBarLeftBox.ActualWidth, 0, 0, 0);
     }
-
     // The environment chip in the header shows or hides the column; showing it scrolls it into view.
     // Scrolling waits for layout: the column just reopened is not measured yet.
     // The chip turns on itself around its vertical axis, like a card flipping over: it closes to

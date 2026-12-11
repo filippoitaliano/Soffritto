@@ -363,7 +363,7 @@ public sealed class MainViewModel : ObservableObject
     /// “Destroy” for a Docker environment: a check for no changes (code that would be lost),
     /// confirmation with the summary, the Compose Watch console and programs open on its folders
     /// closed, then the destruction. The column
-    /// disappears when the entry leaves config.json; the details go to the column's “Operations”, the outcome of the destruction to the log of the setup's “Docker” tab.
+    /// disappears when the entry leaves config.json; the details go to the column's “Logs”, the outcome of the destruction to the log of the setup's “Docker” tab.
     /// </summary>
     public async Task DestroyDockerAsync(int number)
     {
@@ -486,7 +486,7 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
-        environment.BeginOperation();
+        environment.BeginEnvironmentAction();
         try
         {
             environment.Report("repair env: rewriting the env files of the worktrees and containers…");
@@ -511,7 +511,7 @@ public sealed class MainViewModel : ObservableObject
         }
         finally
         {
-            environment.EndOperation();
+            environment.EndEnvironmentAction();
         }
 
         controller.Refresh(full: true);

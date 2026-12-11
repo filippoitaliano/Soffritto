@@ -468,7 +468,9 @@
                        Fill="{TemplateBinding Color}" />
             </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsLoading" Value="True">
+              <!-- IsPulsing is IsLoading held for a moment (see StatusDot): a slow, eased breath, and at
+                   the end the dot comes back to full opacity instead of jumping. -->
+              <Trigger Property="IsPulsing" Value="True">
                 <Setter TargetName="Dot" Property="Fill" Value="#5AA9E6" />
                 <Trigger.EnterActions>
                   <BeginStoryboard x:Name="Pulse">
@@ -476,15 +478,30 @@
                       <DoubleAnimation Storyboard.TargetName="Dot"
                                        Storyboard.TargetProperty="Opacity"
                                        From="1"
-                                       To="0.3"
-                                       Duration="0:0:0.6"
+                                       To="0.4"
+                                       Duration="0:0:0.9"
                                        AutoReverse="True"
-                                       RepeatBehavior="Forever" />
+                                       RepeatBehavior="Forever">
+                        <DoubleAnimation.EasingFunction>
+                          <SineEase EasingMode="EaseInOut" />
+                        </DoubleAnimation.EasingFunction>
+                      </DoubleAnimation>
                     </Storyboard>
                   </BeginStoryboard>
                 </Trigger.EnterActions>
                 <Trigger.ExitActions>
-                  <StopStoryboard BeginStoryboardName="Pulse" />
+                  <BeginStoryboard HandoffBehavior="SnapshotAndReplace">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="Dot"
+                                       Storyboard.TargetProperty="Opacity"
+                                       To="1"
+                                       Duration="0:0:0.35">
+                        <DoubleAnimation.EasingFunction>
+                          <SineEase EasingMode="EaseOut" />
+                        </DoubleAnimation.EasingFunction>
+                      </DoubleAnimation>
+                    </Storyboard>
+                  </BeginStoryboard>
                 </Trigger.ExitActions>
               </Trigger>
             </ControlTemplate.Triggers>
@@ -896,7 +913,8 @@
     </Style>
 
     <!-- The app's single message style (FlashCard.cs), the same size everywhere: the cards do not
-         set their own FontSize. Low-alpha tint so it stands out without
+         set their own FontSize. A soft, opaque tint (the old low-alpha tint
+         blended over Theme.Surface, so stripes or spots behind do not show through) that stands out without
          shouting, a round badge with the kind's symbol, the text on the right. Info notes in the
          setup, errors and warnings in the cards and panels, the progress of an action. -->
     <Style TargetType="local:FlashCard">

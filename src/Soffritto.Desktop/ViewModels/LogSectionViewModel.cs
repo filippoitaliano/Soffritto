@@ -14,19 +14,47 @@ public sealed class LogSectionViewModel : ObservableObject
     private string text = string.Empty;
     private string state = string.Empty;
 
-    public LogSectionViewModel(string header)
+    /// <param name="emptyText">What the empty box says in its centre.</param>
+    public LogSectionViewModel(string header, string emptyText = "Nothing logged yet")
     {
         Header = header;
+        EmptyText = emptyText;
     }
 
     public string Header { get; }
 
     public Expander Expander { get; } = new(isExpanded: false);
 
-    public string Text { get => text; private set => SetProperty(ref text, value); }
+    public string Text
+    {
+        get => text;
+        private set
+        {
+            if (SetProperty(ref text, value))
+            {
+                OnPropertyChanged(nameof(EmptyVisibility));
+            }
+        }
+    }
 
-    /// <summary>Note next to the title: how many lines, or why the log cannot be read.</summary>
-    public string State { get => state; set => SetProperty(ref state, value); }
+    public string EmptyText { get; }
+
+    public string EmptyVisibility => text.Length == 0 ? "Visible" : "Collapsed";
+
+    /// <summary>The title's tooltip: how many lines, or why the log cannot be read.</summary>
+    public string State
+    {
+        get => state;
+        set
+        {
+            if (SetProperty(ref state, value))
+            {
+                OnPropertyChanged(nameof(HasState));
+            }
+        }
+    }
+
+    public bool HasState => state.Length > 0;
 
     /// <summary>The same log followed in a console: the header button is there only when this is set.</summary>
     public System.Windows.Input.ICommand? ConsoleCommand { get; init; }

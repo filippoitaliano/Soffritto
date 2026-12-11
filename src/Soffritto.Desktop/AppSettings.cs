@@ -7,7 +7,7 @@ namespace Soffritto.Desktop;
 /// <summary>
 /// The app's settings (Preferences tab of the setup, Ctrl+G, Ctrl+T, Ctrl+D), kept apart from the
 /// config.json configuration: they apply immediately, without a restart. Kitten, background and its scenes,
-/// theme and hidden columns are saved on every change next to the environment notes; the demo is not:
+/// theme, hidden columns and the widths of the top-bar sections are saved on every change next to the environment notes; the demo is not:
 /// reopening the app on made-up data would be confusing.
 /// </summary>
 public sealed class AppSettings : ObservableObject
@@ -22,6 +22,7 @@ public sealed class AppSettings : ObservableObject
     private IReadOnlyList<string> meetingInitials = DefaultInitials;
     private IReadOnlyList<string> sceneries = AllSceneries;
     private readonly List<int> collapsedEnvironments = [];
+    private readonly Dictionary<string, double> sectionWidths = [];
 
     // Computed, not initialised: Current is created in a static initialiser that runs earlier.
     public static IReadOnlyList<string> DefaultInitials => ["SF", "ML", "LZ", "FI"];
@@ -121,6 +122,26 @@ public sealed class AppSettings : ObservableObject
         Save();
     }
 
+    /// <summary>
+    /// The width a top-bar section was narrowed to with its handle (ShrinkBox.SettingsKey), or null when
+    /// it shows all its content.
+    /// </summary>
+    public double? SectionWidth(string key) => sectionWidths.TryGetValue(key, out var width) ? width : null;
+
+    public void SetSectionWidth(string key, double? width)
+    {
+        if (width is { } value)
+        {
+            sectionWidths[key] = Math.Round(value);
+        }
+        else if (!sectionWidths.Remove(key))
+        {
+            return;
+        }
+
+        Save();
+    }
+
     private void SetAndSave(ref bool field, bool value, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
     {
         if (SetProperty(ref field, value, name))
@@ -151,6 +172,10 @@ public sealed class AppSettings : ObservableObject
                     }
 
                     settings.collapsedEnvironments.AddRange(saved.CollapsedEnvironments ?? []);
+                    foreach (var (key, width) in saved.SectionWidths ?? [])
+                    {
+                        settings.sectionWidths[key] = width;
+                    }
 
                     // Unknown keys (removed scenes) are dropped; if none are left, all scenes apply.
                     var known = AllSceneries.Where(k => saved.Sceneries?.Contains(k) == true).ToArray();
@@ -174,7 +199,7 @@ public sealed class AppSettings : ObservableObject
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(new Saved(showCat, showScenery, [.. meetingInitials], [.. collapsedEnvironments], dockerCleanupOnExit, theme.ToString(), [.. sceneries])));
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(new Saved(showCat, showScenery, [.. meetingInitials], [.. collapsedEnvironments], dockerCleanupOnExit, theme.ToString(), [.. sceneries], new Dictionary<string, double>(sectionWidths))));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -182,7 +207,7 @@ public sealed class AppSettings : ObservableObject
     }
 
     // Fields added over time are missing from files written earlier: the defaults apply.
-    private sealed record Saved(bool ShowCat, bool ShowScenery, string[]? MeetingInitials = null, int[]? CollapsedEnvironments = null, bool? DockerCleanupOnExit = null, string? Theme = null, string[]? Sceneries = null);
+    private sealed record Saved(bool ShowCat, bool ShowScenery, string[]? MeetingInitials = null, int[]? CollapsedEnvironments = null, bool? DockerCleanupOnExit = null, string? Theme = null, string[]? Sceneries = null, Dictionary<string, double>? SectionWidths = null);
 }
 
 public sealed record ThemeOption(ThemeMode Mode, string Label);

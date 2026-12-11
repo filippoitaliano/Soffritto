@@ -65,15 +65,16 @@ public sealed class ContextRowViewModel : ObservableObject
 
     private readonly bool isUpToDate;
 
-    public ContextRowViewModel(string name, bool isUpToDate, string statusColor)
+    public ContextRowViewModel(string name, bool isUpToDate, string statusColor, bool isUnread = false)
     {
         Name = name;
         StatusColor = statusColor;
         this.isUpToDate = isUpToDate;
 
-        // An up-to-date context has nothing to say, so it starts collapsed. Rows are
+        // An up-to-date context has nothing to say, so it starts collapsed; so does one not read
+        // (database off, starting or down): the dot's colour and tooltip say why. Rows are
         // rebuilt on every read, so the state realigns on every refresh.
-        Expander = new Expander(isExpanded: !isUpToDate);
+        Expander = new Expander(isExpanded: !isUpToDate && !isUnread);
 
         // Paging is local to the rows already built: nothing is read again.
         PreviousPageCommand = new AsyncCommand(() =>
@@ -102,12 +103,12 @@ public sealed class ContextRowViewModel : ObservableObject
     {
         get
         {
+            var parts = new List<string>();
             if (isUpToDate)
             {
-                return "Migrations up to date";
+                parts.Add("Migrations up to date");
             }
 
-            var parts = new List<string>();
             if (MissingCount > 0)
             {
                 parts.Add(MissingCount == 1 ? "1 missing migration" : $"{MissingCount} missing migrations");
@@ -118,7 +119,9 @@ public sealed class ContextRowViewModel : ObservableObject
                 parts.Add(OutOfOrderCount == 1 ? "1 migration out of order" : $"{OutOfOrderCount} migrations out of order");
             }
 
-            return parts.Count > 0 ? string.Join(" · ", parts) : Note.Length > 0 ? Note : "Migrations need checking";
+            // The note is not on view (no microtext in the section): it lives here, on its own line.
+            var summary = parts.Count > 0 ? string.Join(" · ", parts) : Note.Length > 0 ? string.Empty : "Migrations need checking";
+            return string.Join(Environment.NewLine, new[] { summary, Note }.Where(s => s.Length > 0));
         }
     }
 
@@ -191,7 +194,6 @@ public sealed class ContextRowViewModel : ObservableObject
 
     public string Note { get; init; } = string.Empty;
 
-    public string NoteVisibility => Note.Length > 0 ? "Visible" : "Collapsed";
 
     /// <summary>All the context's migrations, newest first: one page is shown at a time.</summary>
     public void SetRecent(IReadOnlyList<RecentMigrationRowViewModel> ordered)

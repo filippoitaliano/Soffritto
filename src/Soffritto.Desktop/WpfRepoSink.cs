@@ -68,7 +68,7 @@ public sealed class WpfRepoSink(
 
         foreach (var context in view.Contexts)
         {
-            var row = new ContextRowViewModel(context.Name, context.IsUpToDate, context.StatusColor)
+            var row = new ContextRowViewModel(context.Name, context.IsUpToDate, context.StatusColor, context.IsUnread)
             {
                 Note = context.Note,
                 Stamp = context.Stamp,

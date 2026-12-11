@@ -104,6 +104,13 @@ public sealed class EnvironmentController
             vm.Report("reset: stopping the services, checking the repositories and fetching…");
             var outcome = await CheckoutAsync([], alwaysStop: true).ConfigureAwait(false);
             vm.Report(outcome.Text);
+
+            // The environment is free again: the column steps aside (it reopens from its chip in the
+            // header or from “Open in”). A partial or failed reset leaves it in view.
+            if (outcome.Kind == FlashKind.Success)
+            {
+                UiThread.Run(() => vm.IsCollapsed = true);
+            }
         });
     }
 
@@ -176,7 +183,7 @@ public sealed class EnvironmentController
     public Func<Task<(string Outcome, bool AllStopped)>>? StopServices { get; set; }
 
     /// <summary>Why the slot's database cannot be read right now (see <see cref="DevToolsController.DatabaseOffline"/>); for a local environment, that of the Docker slot it points to, if any.</summary>
-    public Func<string?>? DatabaseOffline { get; set; }
+    public Func<DatabaseOfflineState?>? DatabaseOffline { get; set; }
 
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(120);
 
@@ -210,6 +217,19 @@ public sealed class EnvironmentController
     /// a dirty one or one without the branch blocks the environment like the others.
     /// </summary>
     public async Task<ActionOutcome> CheckoutAsync(IReadOnlyList<(string Repository, string Branch)> targets, bool alwaysStop = false)
+    {
+        vm.BeginEnvironmentAction();
+        try
+        {
+            return await CheckoutCoreAsync(targets, alwaysStop).ConfigureAwait(false);
+        }
+        finally
+        {
+            vm.EndEnvironmentAction();
+        }
+    }
+
+    private async Task<ActionOutcome> CheckoutCoreAsync(IReadOnlyList<(string Repository, string Branch)> targets, bool alwaysStop)
     {
         var problems = new List<string>();
         var stopped = "nothing stopped";

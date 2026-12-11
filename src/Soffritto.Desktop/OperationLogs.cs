@@ -14,7 +14,7 @@ public static class OperationLogs
     {
         if (!logs.TryGetValue(number, out var log))
         {
-            log = new LogSectionViewModel("Operations");
+            log = new LogSectionViewModel("Logs");
             logs[number] = log;
         }
 

@@ -43,7 +43,7 @@ public partial class PullRequestsPanel : UserControl
         var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom, Style = (Style)FindResource("CardMenu") };
         foreach (var target in group.Targets)
         {
-            menu.Items.Add(new MenuItem { Header = target.Label, Command = target.Command, Style = itemStyle });
+            menu.Items.Add(new MenuItem { Header = Header(target), Command = target.Command, ToolTip = target.ToolTip, Style = itemStyle });
         }
 
         if (group.NewDockerTarget is { } docker)
@@ -57,5 +57,34 @@ public partial class PullRequestsPanel : UserControl
         }
 
         menu.IsOpen = true;
+    }
+
+    // The label, and under it the muted line of what the environment is on now (none when free).
+    private static object Header(CheckoutTarget target)
+    {
+        if (target.Detail.Length == 0)
+        {
+            return target.Label;
+        }
+
+        var detail = new TextBlock
+        {
+            Text = target.Detail,
+            FontSize = 11,
+            FontWeight = FontWeights.Normal,
+            Opacity = target.IsHere ? 1 : 0.6,
+            MaxWidth = 300,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 1, 0, 0),
+        };
+        if (target.IsHere)
+        {
+            detail.SetResourceReference(TextBlock.ForegroundProperty, "Theme.InfoText");
+        }
+
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock { Text = target.Label });
+        panel.Children.Add(detail);
+        return panel;
     }
 }

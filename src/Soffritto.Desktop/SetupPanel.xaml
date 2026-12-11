@@ -1049,7 +1049,7 @@
                outcomes. An environment's details live in its card. -->
           <StackPanel Style="{StaticResource PageSection}" Tag="Docker" DataContext="{Binding Pool}">
             <TextBlock Text="Log" Style="{StaticResource SectionTitle}" />
-            <TextBlock Text="Seed, Docker disk space, tunnel pool and one line for each environment created or destroyed. An environment's details are under “Operations” in its card." Style="{StaticResource SectionHint}" />
+            <TextBlock Text="Seed, Docker disk space, tunnel pool and one line for each environment created or destroyed. An environment's details are under “Logs” in its card." Style="{StaticResource SectionHint}" />
             <TextBox Text="{Binding Log, Mode=OneWay}"
                      local:LogAutoScroll.IsEnabled="True"
                      Style="{StaticResource LogBox}"

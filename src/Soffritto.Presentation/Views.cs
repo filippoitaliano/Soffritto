@@ -41,7 +41,8 @@ public sealed record ContextView(
     bool CanApply,
     string ApplyToolTip,
     IReadOnlyList<MigrationRowView> Rows,
-    string Stamp);
+    string Stamp,
+    bool IsUnread = false);
 
 public sealed record MigrationsView(
     string Server,

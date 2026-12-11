@@ -28,7 +28,7 @@ public sealed class DevToolsController
     private int stackRunning;
     private readonly DockerReadiness? readiness;
     private volatile int composeAction;
-    private volatile string? databaseOffline;
+    private volatile DatabaseOfflineState? databaseOffline;
     private DockerReadiness.Phase lastPhase = DockerReadiness.Phase.Off;
     private readonly CancellationToken lifetime;
 
@@ -72,6 +72,7 @@ public sealed class DevToolsController
         }
 
         UiThread.Run(() => vm.TunnelBusy = true);
+        vm.BeginEnvironmentAction();
         try
         {
             Report(on ? "tunnel: releasing the pool ports…" : "tunnel: claiming a pool tunnel…");
@@ -93,6 +94,8 @@ public sealed class DevToolsController
                 vm.SetTunnelOn(now);
                 vm.RefreshCommand?.Execute(null);
             });
+            // After the refresh has started: its reads take over the stripes without a gap (see CardBusy).
+            vm.EndEnvironmentAction();
             requestScan();
         }
     }
@@ -104,7 +107,7 @@ public sealed class DevToolsController
     /// Why the Docker environment's migrations cannot be read (database off, starting, down);
     /// null if the database answers or the environment is local. Read by sessions off the UI thread.
     /// </summary>
-    public string? DatabaseOffline => databaseOffline;
+    public DatabaseOfflineState? DatabaseOffline => databaseOffline;
 
     /// <summary>Probes db, api and web of the running containers: off the UI thread, before <see cref="Apply"/>.</summary>
     public Task ProbeAsync(Soffritto.Core.Docker.DockerStatus? docker, CancellationToken ct)
@@ -230,7 +233,7 @@ public sealed class DevToolsController
         tool.StartCommand = new AsyncCommand(() => RunStack($"starting {service}…", () => ContainerStart(service), DockerReadiness.ComposeAction.Starting, card));
         tool.StopCommand = new AsyncCommand(() => RunStack($"stopping {service}…", () => ContainerStop(service), DockerReadiness.ComposeAction.Stopping, card));
 
-        card.ContainerLog = new LogSectionViewModel($"{service} logs")
+        card.ContainerLog = new LogSectionViewModel("Logs", "No lines: the container does not exist or has not written anything yet")
         {
             ConsoleToolTip = $"docker compose logs -f of the {service} service in a console",
             ConsoleCommand = new AsyncCommand(() => Run(() => StartConsole(
@@ -300,9 +303,8 @@ public sealed class DevToolsController
                 if (outcome.Success)
                 {
                     var text = outcome.StandardOutput.TrimEnd();
-                    log.Replace(
-                        text.Length > 0 ? text : "no lines: the container does not exist or has not written anything yet",
-                        $"last {ContainerLogLines} lines, {DateTime.Now:HH:mm:ss}");
+                    // No lines: the box stays empty and shows its placeholder (EmptyText).
+                    log.Replace(text, $"last {ContainerLogLines} lines, {DateTime.Now:HH:mm:ss}");
                 }
                 else
                 {

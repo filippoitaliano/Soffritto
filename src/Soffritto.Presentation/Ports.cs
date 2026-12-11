@@ -91,5 +91,5 @@ public sealed record RepoSessionOptions(
     string? RootUnavailableMessage,
     Func<string, PoolAssignment?>? PoolAssignmentOf = null,
     Func<string, string?>? DatabaseGuard = null,
-    Func<string?>? DatabaseOffline = null,
+    Func<DatabaseOfflineState?>? DatabaseOffline = null,
     Func<string, string?>? SchemaLock = null);
