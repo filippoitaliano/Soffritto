@@ -20,8 +20,13 @@
   `-c Release`, with output in `bin\Debug\`. It coexists with the installed app, because
   `SingleInstance` derives the mutex name from the exe path as well: at the end of a test close
   only the Debug one.
-- A new version reaches the installed app only through a release: `release.ps1` runs on request,
-  and `-Upload` only on an explicit request to publish.
+- A new version reaches the installed app only through a release, and the release is published by
+  the `Release` workflow (`.github/workflows/release.yml`): a push to `main` that changes
+  `<Version>` publishes that version on its own. After such a push, “make the release” means
+  following the workflow run (`gh run watch`) and checking the release on GitHub.
+- `release.ps1` without `-Upload` builds a package locally, for testing. `release.ps1 -Upload`
+  is the fallback when the workflow is unavailable or has failed, on an explicit request to
+  publish; the script stops if the version's tag is already on GitHub.
 
 ## A version bump for every change
 

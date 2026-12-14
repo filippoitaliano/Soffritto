@@ -69,6 +69,16 @@ if (-not $version) { throw 'Version not found in Directory.Build.props.' }
 Write-Host "Version    : $version"
 Write-Host "Repository : $Repository"
 
+# The Release workflow publishes every version pushed to main: an upload by hand would race it and
+# fail halfway, after the whole build. Checked before building, so the answer comes right away.
+if ($Upload) {
+    $tag = git ls-remote --tags "$Repository.git" "refs/tags/v$version"
+    if ($LASTEXITCODE -ne 0) { throw "Could not read the tags of $Repository (exit code $LASTEXITCODE)." }
+    if ($tag) {
+        throw "v$version is already on GitHub, probably published by the Release workflow: nothing to upload. Bump <Version> for a new release."
+    }
+}
+
 if (Test-Path $pack) { Remove-Item $pack -Recurse -Force }
 New-Item -ItemType Directory -Force $pack, $releases | Out-Null
 

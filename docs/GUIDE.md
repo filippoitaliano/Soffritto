@@ -1362,7 +1362,8 @@ remote, or `-Repository https://github.com/<owner>/<repo>`.
 
 With `-Upload` it first downloads the latest release (for the delta package) and then uploads the
 new one to GitHub as a draft, to publish from the website; with `-Upload -Publish` it publishes it
-right away. The token comes from `GITHUB_TOKEN` or from `gh auth token`. Updates and the anonymous
+right away. If the tag `v<version>` is already on GitHub (usually published by the workflow
+below), `-Upload` stops before building. The token comes from `GITHUB_TOKEN` or from `gh auth token`. Updates and the anonymous
 download of the Setup.exe work only if the release repository is public.
 
 ### Automatic release from GitHub Actions
