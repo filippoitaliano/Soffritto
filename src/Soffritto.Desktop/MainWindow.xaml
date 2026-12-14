@@ -771,14 +771,7 @@
                 </local:Reveal>
               </StackPanel>
 
-              <!-- Container log, only in the backend and frontend cards of a Docker environment:
-                   it is read only while the section is open (DevToolsController.FollowContainerLogAsync). -->
-              <ContentControl Content="{Binding ContainerLog}"
-                              ContentTemplate="{StaticResource LogSectionTemplate}"
-                              Visibility="{Binding ContainerLogVisibility}"
-                              Focusable="False" />
-
-              <!-- Migrations and contexts, only in the backend card: one section each at the bottom
+              <!-- Migrations and contexts, only in the backend card: one section each near the bottom
                    of the body, applied migrations unknown to the code first, because they must
                    be seen before reading the context counters. -->
               <StackPanel DataContext="{Binding Migrations}"
@@ -889,6 +882,14 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </StackPanel>
+
+              <!-- Container log, only in the backend and frontend cards of a Docker environment: always
+                   the last section of the body. It is read only while the section is open
+                   (DevToolsController.FollowContainerLogAsync). -->
+              <ContentControl Content="{Binding ContainerLog}"
+                              ContentTemplate="{StaticResource LogSectionTemplate}"
+                              Visibility="{Binding ContainerLogVisibility}"
+                              Focusable="False" />
               </StackPanel>
             </local:Reveal>
 
