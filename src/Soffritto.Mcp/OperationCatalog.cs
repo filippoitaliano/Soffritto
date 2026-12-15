@@ -90,7 +90,7 @@ internal static class OperationCatalog
     {
         // The backend and frontend parts of an included clone come along, without a branch of their own.
         var branches = new Dictionary<string, string>(args.Branches, StringComparer.OrdinalIgnoreCase);
-        foreach (var part in c.Repositories.Where(r => r.IsPart && r.Type is RepositoryType.Backend or RepositoryType.Frontend))
+        foreach (var part in c.Repositories.Where(r => r.IsPart && (r.Type is RepositoryType.Backend or RepositoryType.Frontend || AppConfiguration.IsGenericService(r))))
         {
             if (c.OwnerOf(part) is { } owner && branches.ContainsKey(owner.Id))
             {

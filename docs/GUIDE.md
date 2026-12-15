@@ -769,7 +769,8 @@ A Docker environment is an environment N with `kind: docker`: the repositories a
 created from the source clones, the default backend and frontend run in the `api` and `web`
 containers of the backend repository's compose, and the database is a SQL Server or a PostgreSQL
 in a `db` container, restored from the seed (see “PostgreSQL, existing compose files and
-migrators” for what changes outside SQL Server).
+migrators” for what changes outside SQL Server, and “Stacks without a .NET backend” for an
+environment whose compose file, services and databases come from another repository).
 Its column has the “Docker” tag and, on the environment card, “Reset vars” and “Destroy”. A Docker environment is created from the “+” next to the environment numbers in the
 header, which opens the “New Docker environment” panel (number, branch per repository, “Tunnel”,
 “Create”), and destroyed with “Destroy” in its column. Seed, Docker disk space and the
@@ -1070,6 +1071,49 @@ files publish fixed ports and names:
 { "type": "frontend", "id": "backoffice", "partOf": "shop", "path": "Shop.Backoffice", "startCommand": "npm run dev",
   "docker": { "service": "shop.backoffice", "publishedPorts": ["18000:80"] } }
 ```
+
+### Stacks without a .NET backend
+
+An environment without the backend runs the compose file of another included repository, the
+one that names it in `docker.compose` (with the backend included, the backend's compose file
+wins, as always). Soffritto keeps what makes the environments parallel — a worktree per branch,
+a compose project per environment, the slot's ports, names and volumes, env files, start and
+stop, logs, tunnel, “Destroy” — and leaves the rest to the compose file:
+
+- **No database of Soffritto's.** The databases (MongoDB, PostgreSQL, a broker…) are plain
+  services of the compose file, with their named volumes, which are per project and so per
+  environment. No seed, no guards, no migrations by `dotnet ef`: they start empty and the
+  application, or `docker.migrator` if the repository names one, builds them. `slot.env` has no
+  `DB_*` variables.
+- **A generic repository in a container.** `docker.service` on a `generic` repository puts it in
+  that compose service (built from `docker.dockerfile`, if given), with its env_file and its card
+  showing the container instead of the local process. Without `docker.service` it stays local,
+  as before. Its `slot.env` variables follow the service name: `<SERVICE>_CONTEXT`,
+  `<SERVICE>_DOCKERFILE`, `<SERVICE>_ENV_FILE`, `<SERVICE>_HOST_PORT` (`my-api` → `MY_API_…`).
+- **The other services' ports.** `docker.publishedPorts` also takes `service=base:port`: the
+  compose service `service` publishes `base + N` on `127.0.0.1` for its container port, and the
+  variable `<SERVICE>_HOST_PORT` carries it. A service without a slot port publishes nothing on
+  the PC: the other containers reach it by name on the project's network. Readiness checks
+  these services by opening a connection on their port, the repository's own service by HTTP.
+
+A Go service with MongoDB (a replica set initialised by a one-shot service) and RabbitMQ, whose
+`compose.soffritto.yaml` lives in the fallback folder and builds the service from
+`ci/Dockerfile`; its configuration for the containers (hosts `mongo` and `rabbitmq`) is a
+git-ignored file copied from the template environment:
+
+```json
+{ "type": "generic", "id": "chat", "cloneUrl": "https://github.com/<owner>/chat.git", "folder": "chat-{n}",
+  "startCommand": "go run .", "sourceClone": "C:\\Dev\\SoffrittoData\\bare-repos\\chat.git",
+  "docker": { "compose": "compose.soffritto.yaml", "dockerfile": "ci/Dockerfile", "service": "chat",
+              "filesFallback": "C:\\Dev\\docker-files\\chat",
+              "publishedPorts": ["16000:8080", "mongo=27100:27017", "rabbitmq=25600:15672"],
+              "localFiles": ["config/docker/config.yaml"] } }
+```
+
+With N = 12 the service answers on `http://127.0.0.1:16012`, MongoDB on `127.0.0.1:27112` and the
+RabbitMQ console on `127.0.0.1:25612`. A MongoDB replica set announces the hosts it was initialised
+with: a client on the PC that follows the set's discovery should connect with
+`directConnection=true`, or run in a container of the project.
 
 ### Env files of Docker environments
 
@@ -1684,7 +1728,7 @@ update them together.
 | ASP.NET Core API with EF Core (SQL Server or PostgreSQL) | `backend` | migrations, Kestrel, VS; Docker environments on either engine |
 | Web frontend with a Node dev server (webpack, Vite, Angular CLI) | `frontend` | `startCommand` e.g. `npm run dev`, `devServerProcessHint` e.g. `vite`, `devServerDefaultPort` e.g. `5173` |
 | React Native or Expo app | `app` | `startCommand` e.g. `npx expo start`; Expo needs no `bundlerCommand` |
-| Server of another stack (Go, Node, Python, Java) | `generic` with `startCommand` | `process` when the server is a built exe (e.g. `go build -o bin\server.exe . && bin\server.exe` with `server.exe`) |
+| Server of another stack (Go, Node, Python, Java) | `generic` with `startCommand` | `process` when the server is a built exe (e.g. `go build -o bin\server.exe . && bin\server.exe` with `server.exe`); Docker environments with `docker.service`, its own compose file and its databases as plain services (see “Stacks without a .NET backend”) |
 | Desktop app (WPF, WinForms, Electron) | `generic` with `startCommand` and `process` | the Debug exe in the clone is recognised, an installed copy elsewhere is not |
 | Static site, library, docs, firmware, CAD, configuration | `generic` | git, VS Code, `extraCommand` for the build or the tests |
 | Several of the above in one repository | one entry for the clone, one with `partOf` and `path` for each part | see “One clone, several entries” |

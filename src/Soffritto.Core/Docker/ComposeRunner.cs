@@ -13,11 +13,11 @@ public static class ComposeRunner
 {
     public const string WebProfile = "web";
 
-    /// <summary>The compose files used with -f, in merge order: the backend's, inside its worktree.</summary>
+    /// <summary>The compose files used with -f, in merge order: the compose owner's (usually the backend), inside its worktree.</summary>
     public static IReadOnlyList<string> ComposePaths(DockerSlot slot)
     {
-        var worktree = slot.BackendWorktree ?? throw new InvalidOperationException("The slot has no backend.");
-        return slot.Backend!.Repository.DockerComposeFiles.Select(f => Path.Combine(worktree, f)).ToList();
+        var owner = slot.ComposeOwner ?? throw new InvalidOperationException("The slot has no compose file.");
+        return owner.Repository.DockerComposeFiles.Select(f => Path.Combine(owner.Path, f)).ToList();
     }
 
     /// <summary>The -f options of the compose files, without the override.</summary>
@@ -98,17 +98,15 @@ public static class ComposeRunner
         return null;
     }
 
-    /// <summary>The Docker files of the slot's worktrees: the backend's compose file and Dockerfile, the containerized frontend's Dockerfile.</summary>
+    /// <summary>
+    /// The Docker files of the slot's worktrees: the compose files of the compose owner, the
+    /// Dockerfile of every repository in a container (backend, frontend, generic with a Dockerfile).
+    /// </summary>
     public static async Task<string?> EnsureSlotFilesAsync(AppConfiguration c, DockerSlot slot, Action<string> log, CancellationToken ct = default)
     {
-        foreach (var entry in new[] { slot.Backend, slot.Frontend })
+        foreach (var entry in SlotFileEntries(slot))
         {
-            if (entry is null)
-            {
-                continue;
-            }
-
-            var (root, files, optional) = DockerFilesOf(entry);
+            var (root, files, optional) = DockerFilesOf(entry, isComposeOwner: SameId(entry, slot.ComposeOwner));
             if (await EnsureDockerFilesAsync(root, FallbackOf(entry), files, log, ct, optional).ConfigureAwait(false) is { } error)
             {
                 return error;
@@ -123,14 +121,17 @@ public static class ComposeRunner
     /// part, with its path in front): the compose files (backend), the Dockerfile and its
     /// &lt;Dockerfile&gt;.dockerignore, which is optional (the build context's .dockerignore applies without it).
     /// </summary>
-    public static (string Root, List<string> Files, IReadOnlySet<string> Optional) DockerFilesOf(EnvironmentRepository entry)
+    public static (string Root, List<string> Files, IReadOnlySet<string> Optional) DockerFilesOf(EnvironmentRepository entry, bool isComposeOwner)
     {
         var repository = entry.Repository;
         var dockerfile = repository.DockerDockerfile;
         var ignore = $"{dockerfile}.dockerignore";
-        List<string> files = repository.Type == RepositoryType.Backend
-            ? [.. repository.DockerComposeFiles, dockerfile, ignore]
-            : [dockerfile, ignore];
+        List<string> files = dockerfile.Length > 0 ? [dockerfile, ignore] : [];
+        if (isComposeOwner)
+        {
+            files.InsertRange(0, repository.DockerComposeFiles);
+        }
+
         if (repository.PartPath is { } part)
         {
             files = files.Select(f => Path.Combine(part, f)).ToList();
@@ -139,6 +140,15 @@ public static class ComposeRunner
 
         return (entry.ClonePath, files, new HashSet<string>([ignore], StringComparer.OrdinalIgnoreCase));
     }
+
+    /// <summary>The repositories whose Docker files the slot checks: the compose owner, then those in a container.</summary>
+    public static IEnumerable<EnvironmentRepository> SlotFileEntries(DockerSlot slot)
+        => (slot.ComposeOwner is { } owner ? [owner] : Array.Empty<EnvironmentRepository>())
+            .Concat(slot.Containerized)
+            .DistinctBy(e => e.Id, StringComparer.OrdinalIgnoreCase);
+
+    private static bool SameId(EnvironmentRepository a, EnvironmentRepository? b)
+        => b is not null && string.Equals(a.Id, b.Id, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The fallback Docker files folder: a part's is a checkout of the whole repository, like its owner's.</summary>
     public static string? FallbackOf(EnvironmentRepository entry) => entry.Repository.Docker?.FilesFallback is { Length: > 0 } folder ? folder : null;
@@ -149,38 +159,74 @@ public static class ComposeRunner
     /// </summary>
     public static string? WriteSlotEnv(AppConfiguration c, DockerSlot slot)
     {
-        if (slot.Backend is not { } backend || slot.PortOf(backend) is not { } apiPort)
+        var database = slot.Database;
+        var values = new List<(string Name, string Value)>();
+        if (slot.Backend is { } backend)
         {
-            return "the slot has no backend with a published port";
+            if (slot.PortOf(backend) is not { } apiPort)
+            {
+                return "the slot's backend has no published port";
+            }
+
+            var web = slot.Frontend;
+            var webPort = web is null ? null : slot.PortOf(web);
+
+            // Compose interpolates the web variables even outside the profile: without a frontend
+            // they point to the backend, and the web service stays stopped because the profile is not activated.
+            values.AddRange(
+            [
+                ("API_CONTEXT", Slash(backend.Path)),
+                ("API_DOCKERFILE", Slash(backend.Repository.DockerDockerfile)),
+                ("API_HOST_PORT", apiPort.Host.ToString()),
+                ("API_ENV_FILE", Slash(EnvResolver.ContainerEnvPath(slot, backend))),
+                ("WEB_CONTEXT", Slash((web ?? backend).Path)),
+                ("WEB_DOCKERFILE", Slash((web ?? backend).Repository.DockerDockerfile)),
+                ("WEB_HOST_PORT", (webPort ?? apiPort).Host.ToString()),
+                ("WEB_ENV_FILE", Slash(EnvResolver.ContainerEnvPath(slot, web ?? backend))),
+            ]);
         }
 
-        var database = slot.Database;
-        var web = slot.Frontend;
-        var webPort = web is null ? null : slot.PortOf(web);
-
-        // Compose interpolates the web variables even outside the profile: without a frontend
-        // they point to the backend, and the web service stays stopped because the profile is not activated.
-        var values = new List<(string Name, string Value)>
+        // Every other repository in a container gets <SERVICE>_CONTEXT, _DOCKERFILE (if it has one) and
+        // _ENV_FILE, and every other published port <SERVICE>_HOST_PORT; the names follow the compose service.
+        foreach (var entry in slot.Containerized.Where(e => slot.Backend is null || !SameId(e, slot.Backend) && !SameId(e, slot.Frontend)))
         {
-            ("API_CONTEXT", Slash(backend.Path)),
-            ("API_DOCKERFILE", Slash(backend.Repository.DockerDockerfile)),
-            ("API_HOST_PORT", apiPort.Host.ToString()),
-            ("API_ENV_FILE", Slash(EnvResolver.ContainerEnvPath(slot, backend))),
-            ("WEB_CONTEXT", Slash((web ?? backend).Path)),
-            ("WEB_DOCKERFILE", Slash((web ?? backend).Repository.DockerDockerfile)),
-            ("WEB_HOST_PORT", (webPort ?? apiPort).Host.ToString()),
-            ("WEB_ENV_FILE", Slash(EnvResolver.ContainerEnvPath(slot, web ?? backend))),
-            ("DB_HOST_PORT", slot.DatabasePort.ToString()),
-            ("DB_IMAGE", database.Image),
-            ("DB_PASSWORD", database.Password),
-            ("DB_MEMORY_LIMIT_MB", database.MemoryLimitMb.ToString()),
-            ("DB_NAME", database.DatabaseName),
-            ("DB_USER", database.User),
-        };
+            var prefix = VariablePrefix(entry.Repository.DockerService);
+            values.Add(($"{prefix}_CONTEXT", Slash(entry.Path)));
+            if (entry.Repository.DockerDockerfile is { Length: > 0 } dockerfile)
+            {
+                values.Add(($"{prefix}_DOCKERFILE", Slash(dockerfile)));
+            }
+
+            values.Add(($"{prefix}_ENV_FILE", Slash(EnvResolver.ContainerEnvPath(slot, entry))));
+        }
+
+        // The api, web and database ports already have their variables: the slot.env of a backend environment does not change.
+        var named = new[] { slot.ApiService, slot.WebService, slot.HasDatabase ? slot.DatabaseService : null };
+        foreach (var port in slot.Ports.Where(p => !named.Contains(p.Service, StringComparer.OrdinalIgnoreCase)).GroupBy(p => p.Service).Select(g => g.First()))
+        {
+            var name = $"{VariablePrefix(port.Service)}_HOST_PORT";
+            if (values.All(v => v.Name != name))
+            {
+                values.Add((name, port.Host.ToString()));
+            }
+        }
+
+        if (slot.HasDatabase)
+        {
+            values.AddRange(
+            [
+                ("DB_HOST_PORT", slot.DatabasePort.ToString()),
+                ("DB_IMAGE", database.Image),
+                ("DB_PASSWORD", database.Password),
+                ("DB_MEMORY_LIMIT_MB", database.MemoryLimitMb.ToString()),
+                ("DB_NAME", database.DatabaseName),
+                ("DB_USER", database.User),
+            ]);
+        }
 
         // The official image's variables: a compose file that interpolates them (with or without a
         // default) gets the slot database's name, user and password.
-        if (database.Provider == DatabaseProvider.PostgreSql)
+        if (slot.HasDatabase && database.Provider == DatabaseProvider.PostgreSql)
         {
             values.Add(("POSTGRES_DB", database.DatabaseName));
             values.Add(("POSTGRES_USER", database.User));
@@ -448,6 +494,10 @@ public static class ComposeRunner
     }
 
     private static string Slash(string path) => path.Replace('\\', '/');
+
+    // The slot.env prefix of a compose service: "my-api.v2" → MY_API_V2.
+    private static string VariablePrefix(string service)
+        => new string(service.Select(ch => char.IsAsciiLetterOrDigit(ch) ? char.ToUpperInvariant(ch) : '_').ToArray());
 
     private static bool NeedsQuotes(string value) => value.Any(ch => char.IsWhiteSpace(ch) || ch is '#' or '$' or '"' or '`');
 

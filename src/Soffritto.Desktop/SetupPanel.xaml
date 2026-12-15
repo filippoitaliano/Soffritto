@@ -656,7 +656,7 @@
                       <Expander Style="{StaticResource Group}" Header="Docker" Tag="Docker environments only · worktrees, compose and containers">
                         <StackPanel>
                           <local:FlashCard Kind="Info" Margin="0,0,14,14">
-                            <TextBlock TextWrapping="Wrap" Text="Compose, Dockerfile, service and ports show the type's default value until you change them; paths are relative to the repository root (for a part, to its path). Only the environment's default backend and frontend run in the containers. A compose file not written for Soffritto works too: fixed container names and ports are replaced by the slot's ones." />
+                            <TextBlock TextWrapping="Wrap" Text="Compose, Dockerfile, service and ports show the type's default value until you change them; paths are relative to the repository root (for a part, to its path). The environment's default backend and frontend run in the containers, and so does a generic repository with a compose service. Without the backend the compose file of another repository runs as it is: its databases are plain services, without seed. A compose file not written for Soffritto works too: fixed container names and ports are replaced by the slot's ones." />
                           </local:FlashCard>
                           <StackPanel Style="{StaticResource FormField}" Visibility="{Binding CloneVisibility}">
                             <local:FieldLabel Text="Source clone" LockText="{Binding DockerLockToolTip}"
@@ -671,7 +671,7 @@
                           <UniformGrid Columns="4">
                             <StackPanel Style="{StaticResource FormField}" Visibility="{Binding ComposeVisibility}">
                               <local:FieldLabel Text="Compose" LockText="{Binding DockerLockToolTip}"
-                                                Info="The Docker environment's compose file, with the api, web and database services. It lives in the backend repository. Several files are separated by ';' and merged in order (e.g. docker-compose.yml;docker-compose.override.yml)." />
+                                                Info="The Docker environment's compose file, with the api, web and database services. It lives in the backend repository; in an environment without the backend, in the repository that names it here (with its own services, databases included). Several files are separated by ';' and merged in order (e.g. docker-compose.yml;docker-compose.override.yml)." />
                               <TextBox Text="{Binding DockerCompose, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding IsDockerLocked}" />
                             </StackPanel>
                             <StackPanel Style="{StaticResource FormField}" Visibility="{Binding ComposeVisibility}">
@@ -686,12 +686,12 @@
                             </StackPanel>
                             <StackPanel Style="{StaticResource FormField}">
                               <local:FieldLabel Text="Compose service" LockText="{Binding DockerLockToolTip}"
-                                                Info="The name of this repository's service in the compose file: api for the backend and web for the frontend by default." />
+                                                Info="The name of this repository's service in the compose file: api for the backend and web for the frontend by default. For a generic repository it puts the repository in a container: empty = it stays out of the containers." />
                               <TextBox Text="{Binding DockerService, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding IsDockerLocked}" />
                             </StackPanel>
                             <StackPanel Style="{StaticResource FormField}">
                               <local:FieldLabel Text="Published ports" LockText="{Binding DockerLockToolTip}"
-                                                Info="Format base:container port, multiple entries comma-separated. Environment N publishes port base + N on the PC: with 15000:8080 environment 11 answers on 15011." />
+                                                Info="Format base:container port, multiple entries comma-separated. Environment N publishes port base + N on the PC: with 15000:8080 environment 11 answers on 15011. service=base:port publishes another service of the compose file, e.g. a database without seed: mongo=27100:27017." />
                               <TextBox Text="{Binding DockerPublishedPortsText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding IsDockerLocked}" />
                             </StackPanel>
                           </UniformGrid>

@@ -82,11 +82,37 @@ public sealed partial class AppConfiguration
     public int? TemplateNumber()
         => Docker.TemplateEnvironment ?? LocalEnvironments.Select(e => (int?)e.Number).FirstOrDefault();
 
-    /// <summary>The repositories of a Docker environment that run in a container: the primary backend and frontend.</summary>
+    /// <summary>
+    /// The repositories of a Docker environment that run in a container: the primary backend and
+    /// frontend, and every generic repository that names its compose service (docker.service).
+    /// </summary>
     public IReadOnlyList<EnvironmentRepository> ContainerizedOf(EnvironmentDefinition environment)
         => environment.Kind == EnvironmentKind.Docker
-            ? RepositoriesOf(environment).Where(r => r.IsPrimary && r.Type is RepositoryType.Backend or RepositoryType.Frontend).ToList()
+            ? RepositoriesOf(environment).Where(r => (r.IsPrimary && r.Type is RepositoryType.Backend or RepositoryType.Frontend) || IsGenericService(r.Repository)).ToList()
             : [];
+
+    /// <summary>A generic repository that runs in a compose service of Docker environments.</summary>
+    public static bool IsGenericService(RepositoryConfiguration repository)
+        => repository is GenericRepoConfiguration && repository.Docker?.Service is { Length: > 0 };
+
+    /// <summary>A generic repository in a container with a port of its own (a mapping without service=): it can get a pool port.</summary>
+    public static bool IsPublishedGenericService(RepositoryConfiguration repository)
+        => IsGenericService(repository) && repository.DockerPublishedPorts.Any(p => PortMapping.TryParse(p, out var m) && m.Service is null);
+
+    /// <summary>
+    /// The repository whose compose file a Docker environment runs: the primary backend, as always,
+    /// or without it the first included repository that names a compose file. Null if none.
+    /// </summary>
+    public EnvironmentRepository? ComposeOwnerOf(EnvironmentDefinition environment)
+    {
+        var included = RepositoriesOf(environment);
+        return included.FirstOrDefault(r => r.IsPrimary && r.Type == RepositoryType.Backend)
+            ?? included.FirstOrDefault(r => r.Repository.Docker?.Compose is { Length: > 0 });
+    }
+
+    /// <summary>A Docker environment has a database managed by Soffritto (seed, guards, migrations) when it includes the primary backend.</summary>
+    public bool HasManagedDatabase(EnvironmentDefinition environment)
+        => RepositoriesOf(environment).Any(r => r.IsPrimary && r.Type == RepositoryType.Backend);
 
     /// <summary>The host ports of a Docker environment: the database and those published by the containerized repositories.</summary>
     public IReadOnlyList<SlotPort> PortsOf(EnvironmentDefinition environment)
@@ -97,15 +123,25 @@ public sealed partial class AppConfiguration
             return ports;
         }
 
-        var database = SlotDatabase();
-        ports.Add(new SlotPort(database.Service, Docker.DatabasePortBase + environment.Number, database.ContainerPort));
-        foreach (var repository in ContainerizedOf(environment))
+        if (HasManagedDatabase(environment))
         {
+            var database = SlotDatabase();
+            ports.Add(new SlotPort(database.Service, Docker.DatabasePortBase + environment.Number, database.ContainerPort));
+        }
+
+        // The compose owner publishes the ports of the services that are no catalog entry (service=base:port).
+        var containerized = ContainerizedOf(environment);
+        var publishers = ComposeOwnerOf(environment) is { } owner && !containerized.Any(r => ReferenceEquals(r.Repository, owner.Repository))
+            ? containerized.Append(owner)
+            : containerized;
+        foreach (var repository in publishers)
+        {
+            var isContainer = containerized.Any(r => ReferenceEquals(r.Repository, repository.Repository));
             foreach (var text in repository.Repository.DockerPublishedPorts)
             {
-                if (PortMapping.TryParse(text, out var mapping))
+                if (PortMapping.TryParse(text, out var mapping) && (mapping.Service is not null || isContainer))
                 {
-                    ports.Add(new SlotPort(repository.Repository.DockerService, mapping.HostPort(environment.Number), mapping.Container));
+                    ports.Add(new SlotPort(mapping.Service ?? repository.Repository.DockerService, mapping.HostPort(environment.Number), mapping.Container));
                 }
             }
         }
@@ -623,9 +659,14 @@ public sealed partial class AppConfiguration
     {
         var number = environment.Number;
         var included = RepositoriesOf(environment);
+        // Without the backend the compose file lives in another repository and the database is a plain
+        // compose service: no seed, no guards, no migrations by Soffritto.
         if (included.FirstOrDefault(r => r.IsPrimary && r.Type == RepositoryType.Backend) is not { Repository: BackendConfiguration backend })
         {
-            errors.Add($"Docker environment {number} does not include a backend: the slot's compose file lives in the backend.");
+            if (ComposeOwnerOf(environment) is null)
+            {
+                errors.Add($"Docker environment {number} has no compose file: include the backend, or a repository with a compose file (docker.compose).");
+            }
         }
         else
         {
@@ -698,9 +739,9 @@ public sealed partial class AppConfiguration
             errors.Add($"The fallback Docker files folder of {name} must be a full path.");
         }
 
-        if (docker.Migrator is not null && repository.Type != RepositoryType.Backend)
+        if (docker.Migrator is not null && repository.Type != RepositoryType.Backend && docker.Compose.Length == 0)
         {
-            errors.Add($"The migrator service belongs only to the backend, not to {name}.");
+            errors.Add($"The migrator service belongs to the repository with the compose file, not to {name}.");
         }
 
         foreach (var port in docker.PublishedPorts.Where(p => !PortMapping.TryParse(p, out _)))

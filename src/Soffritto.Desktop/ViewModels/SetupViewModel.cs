@@ -1102,7 +1102,8 @@ public sealed class RepositoryCardEditor : ObservableObject
 
     public ICommand ProposeSourceCloneCommand { get; }
 
-    public string ComposeVisibility => Type == RepositoryType.Backend ? "Visible" : "Collapsed";
+    // The backend's compose file, or a generic repository's own (a stack without a .NET backend).
+    public string ComposeVisibility => Type is RepositoryType.Backend or RepositoryType.Generic || Current.Docker?.Compose is { Length: > 0 } ? "Visible" : "Collapsed";
 
     // Like the Docker fields, they show the effective value and write only when changed; unlike
     // them an emptied field is written as empty, which turns the type's default off.

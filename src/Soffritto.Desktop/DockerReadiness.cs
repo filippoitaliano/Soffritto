@@ -61,20 +61,7 @@ internal sealed class DockerReadiness(DockerSlot slot)
     /// <summary>Before the first docker ps read: no database connection.</summary>
     public static Snapshot NotRead { get; } = new(Phase.Off, [], string.Empty, new("Container status not read yet", DatabaseOfflineKind.Waiting));
 
-    private IEnumerable<(string Name, bool IsDatabase, int Port)> Services()
-    {
-        yield return (slot.DatabaseService, true, slot.DatabasePort);
-
-        if (slot.Backend is { } backend && slot.ApiService is { } api && slot.PortOf(backend) is { } apiPort)
-        {
-            yield return (api, false, apiPort.Host);
-        }
-
-        if (slot.Frontend is { } frontend && slot.WebService is { } web && slot.PortOf(frontend) is { } webPort)
-        {
-            yield return (web, false, webPort.Host);
-        }
-    }
+    private IEnumerable<SlotService> Services() => slot.Services();
 
     /// <summary>A stop requested from the app: a null <paramref name="service"/> means every service. On the UI thread.</summary>
     public void MarkStopped(string? service)
@@ -129,9 +116,7 @@ internal sealed class DockerReadiness(DockerSlot slot)
                 }
             }
 
-            var ready = service.IsDatabase
-                ? await DockerReadinessProbe.DatabaseAsync(slot, ct).ConfigureAwait(false)
-                : await DockerReadinessProbe.HttpAsync(service.Port, ct).ConfigureAwait(false);
+            var ready = await DockerReadinessProbe.ServiceAsync(slot, service, ct).ConfigureAwait(false);
 
             lock (gate)
             {
@@ -160,6 +145,7 @@ internal sealed class DockerReadiness(DockerSlot slot)
         }
 
         var services = Services().Select(service => Observe(docker, service.Name, now)).ToList();
+        var databaseName = slot.HasDatabase ? slot.DatabaseService : null;
         if (!evaluated)
         {
             evaluated = true;
@@ -184,17 +170,19 @@ internal sealed class DockerReadiness(DockerSlot slot)
         var up = services.Where(s => s.State != ServiceState.Off).ToList();
         if (up.Count == 0)
         {
-            return new Snapshot(Phase.Off, services, "off: ▷ to start", new("Database off", DatabaseOfflineKind.Stopped));
+            return new Snapshot(Phase.Off, services, "off: ▷ to start", databaseName is null ? null : new("Database off", DatabaseOfflineKind.Stopped));
         }
 
-        var db = services[0];
+        // Without a database of Soffritto's there are no migrations to read: no offline state.
+        var db = services.FirstOrDefault(s => string.Equals(s.Name, databaseName, StringComparison.OrdinalIgnoreCase));
         // A service that went down is not a start in progress: no animated stripes, text “error”.
-        var phase = up.Any(s => s.State == ServiceState.Failed) || db.State == ServiceState.Failed
+        var phase = up.Any(s => s.State == ServiceState.Failed) || db?.State == ServiceState.Failed
             ? Phase.Failed
             : up.All(s => s.State == ServiceState.Ready) ? Phase.Ready : Phase.Warmup;
 
-        var offline = db.State switch
+        var offline = db?.State switch
         {
+            null => null,
             ServiceState.Ready => null,
             ServiceState.Off => new DatabaseOfflineState("Database off", DatabaseOfflineKind.Stopped),
             ServiceState.Failed => new DatabaseOfflineState("Database down", DatabaseOfflineKind.Failed),

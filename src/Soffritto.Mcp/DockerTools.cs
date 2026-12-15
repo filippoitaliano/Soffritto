@@ -33,25 +33,26 @@ public static class DockerTools
         var envWarningsTask = EnvWarnings.ReadAsync(configuration, number, cancellationToken);
         var docker = await DockerStatusReader.ReadAsync(cancellationToken).ConfigureAwait(false);
         var containers = docker.OfProject(slot.Project).ToList();
-        var databaseReady = docker.IsReachable && await DockerReadinessProbe.DatabaseAsync(slot, cancellationToken).ConfigureAwait(false);
+        var databaseReady = docker.IsReachable && slot.HasDatabase && await DockerReadinessProbe.DatabaseAsync(slot, cancellationToken).ConfigureAwait(false);
 
         var services = new List<object>();
-        foreach (var (service, port, isDatabase) in Services(slot))
+        foreach (var entry in slot.Services())
         {
+            var service = entry.Name;
             var container = containers.FirstOrDefault(c => string.Equals(c.Service, service, StringComparison.Ordinal));
             var answers = container?.RunState == ContainerRunState.Running
-                && (isDatabase ? databaseReady : await DockerReadinessProbe.HttpAsync(port, cancellationToken).ConfigureAwait(false));
+                && (entry.IsDatabase ? databaseReady : await DockerReadinessProbe.ServiceAsync(slot, entry, cancellationToken).ConfigureAwait(false));
             services.Add(new
             {
                 service,
                 status = container is null ? "missing" : answers ? "ready" : container.RunState == ContainerRunState.Stopped ? "stopped" : "starting",
                 container = container?.Status,
-                address = isDatabase ? slot.Database.Display("127.0.0.1", port) : $"http://localhost:{port}/",
+                address = Address(slot, entry),
             });
         }
 
         // The migrator is a one-shot container: "exited" with code 0 is its normal end.
-        if (slot.Backend?.Repository.Docker?.Migrator is { } migrator)
+        if (slot.ComposeOwner?.Repository.Docker?.Migrator is { } migrator)
         {
             var container = containers.FirstOrDefault(c => string.Equals(c.Service, migrator, StringComparison.Ordinal));
             services.Add(new { service = migrator, status = container is null ? "not run" : container.State, container = container?.Status, address = (string?)null });
@@ -107,11 +108,11 @@ public static class DockerTools
     }
 
     [McpServerTool(Name = "create_docker_environment", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Creates a Docker environment: for each repository a worktree on the given branch (a branch that does not exist on origin is created from the main development branch, without upstream), env files written, slot database (SQL Server or PostgreSQL) restored from the seed, or created empty without one, and migrated to the branch (with dotnet ef, or with the compose's migrator service when the backend names one), database, api and web containers started, the web's Compose Watch opened when the compose file declares it. A part of a monorepo (partOf) lives in its owner's worktree: the backend and frontend parts of an included clone come along by themselves. Work happens in the worktrees: saved code reaches the web container through the watch, the api is rebuilt with start_docker_service. Takes a few minutes: responds with the operation to follow.")]
+    [Description("Creates a Docker environment: for each repository a worktree on the given branch (a branch that does not exist on origin is created from the main development branch, without upstream), env files written, slot database (SQL Server or PostgreSQL) restored from the seed, or created empty without one, and migrated to the branch (with dotnet ef, or with the compose's migrator service when the backend names one), database, api and web containers started, without the backend: the compose file of another repository (docker.compose) started as it is, with its own databases as plain services (no seed, no guard, its migrator if it names one), generic repositories with docker.service in their containers, the web's Compose Watch opened when the compose file declares it. A part of a monorepo (partOf) lives in its owner's worktree: the backend and frontend parts of an included clone come along by themselves. Work happens in the worktrees: saved code reaches the web container through the watch, the api is rebuilt with start_docker_service. Takes a few minutes: responds with the operation to follow.")]
     public static Task<string> CreateDockerEnvironment(
-        [Description("Repositories to include and the branch of each, by catalog id (see list_environments), e.g. { \"backend\": \"feature/123-orders\", \"frontend\": \"feature/123-orders\" }. The backend with the compose file is required.")] Dictionary<string, string> branch,
+        [Description("Repositories to include and the branch of each, by catalog id (see list_environments), e.g. { \"backend\": \"feature/123-orders\", \"frontend\": \"feature/123-orders\" }. The backend, or a repository with its own compose file (docker.compose), is required.")] Dictionary<string, string> branch,
         [Description("Environment number; empty = the lowest free number.")] int? number = null,
-        [Description("Turns on the environment's tunnel: backend and frontend get a port on a pool tunnel, so they can be reached from outside. If the pool is full, creation stops with the error.")] bool enableTunnel = false,
+        [Description("Turns on the environment's tunnel: backend, frontend and generic repositories in a container get a port on a pool tunnel, so they can be reached from outside. If the pool is full, creation stops with the error.")] bool enableTunnel = false,
         [Description("Text of the environment note, shown on the environment's column in the app (e.g. the work it is dedicated to).")] string? note = null,
         [Description(WaitDescription)] int waitSeconds = 20,
         CancellationToken cancellationToken = default)
@@ -131,7 +132,7 @@ public static class DockerTools
             var branches = branch.ToDictionary(p => p.Key, p => p.Value.Trim(), StringComparer.OrdinalIgnoreCase);
             var included = configuration.Repositories.Where(r => branches.ContainsKey(r.Id)).ToList();
             var pool = enableTunnel
-                ? included.Where(r => r.Type is RepositoryType.Backend or RepositoryType.Frontend).Select(r => r.Id).ToList()
+                ? included.Where(r => r.Type is RepositoryType.Backend or RepositoryType.Frontend || AppConfiguration.IsPublishedGenericService(r)).Select(r => r.Id).ToList()
                 : null;
             return await Operations.StartAsync(
                 OperationCatalog.DockerCreate,
@@ -189,9 +190,9 @@ public static class DockerTools
             return EnvironmentTools.Serialize(new { error });
         }
 
-        if (!Services(slot).Any(s => s.Service == service))
+        if (!slot.Services().Any(s => s.Name == service))
         {
-            return EnvironmentTools.Serialize(new { error = $"{service} is not a service of environment {number} ({string.Join(", ", Services(slot).Select(s => s.Service))})" });
+            return EnvironmentTools.Serialize(new { error = $"{service} is not a service of environment {number} ({string.Join(", ", slot.Services().Select(s => s.Name))})" });
         }
 
         var logs = await ComposeRunner.RunAsync(
@@ -292,25 +293,18 @@ public static class DockerTools
         return null;
     }
 
-    private static IEnumerable<(string Service, int Port, bool IsDatabase)> Services(DockerSlot slot)
+    private static string Address(DockerSlot slot, SlotService service) => service.Kind switch
     {
-        yield return (slot.DatabaseService, slot.DatabasePort, true);
-        if (slot.Backend is { } backend && slot.ApiService is { } api && slot.PortOf(backend) is { } apiPort)
-        {
-            yield return (api, apiPort.Host, false);
-        }
-
-        if (slot.Frontend is { } frontend && slot.WebService is { } web && slot.PortOf(frontend) is { } webPort)
-        {
-            yield return (web, webPort.Host, false);
-        }
-    }
+        SlotServiceKind.Database => slot.Database.Display("127.0.0.1", service.Port),
+        SlotServiceKind.Http => $"http://localhost:{service.Port}/",
+        _ => $"127.0.0.1:{service.Port}",
+    };
 
     internal static object Summary(DockerSlot slot) => new
     {
         environment = slot.Number,
         worktree = slot.Repositories.ToDictionary(r => r.Id, r => r.Path),
-        services = Services(slot).Select(s => new { service = s.Service, address = s.IsDatabase ? slot.Database.Display("127.0.0.1", s.Port) : $"http://localhost:{s.Port}/" }),
+        services = slot.Services().Select(s => new { service = s.Name, address = Address(slot, s) }),
         nextStep = "docker_environment_status for the status of containers and migrations",
     };
 

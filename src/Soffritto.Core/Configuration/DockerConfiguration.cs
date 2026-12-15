@@ -16,7 +16,10 @@ public sealed class DockerConfiguration
 /// <summary>A repository's service in a Docker environment; empty fields take the type's defaults (<see cref="DockerDefaults"/>).</summary>
 public sealed class DockerServiceConfiguration
 {
-    /// <summary>Ports as "base:container port": slot N publishes base + N.</summary>
+    /// <summary>
+    /// Ports as "base:container port": slot N publishes base + N. "service=base:container port"
+    /// publishes a port of another compose service (e.g. a database or a broker that is no catalog entry).
+    /// </summary>
     public List<string> PublishedPorts { get; set; } = [];
 
     /// <summary>
@@ -45,16 +48,30 @@ public sealed class DockerServiceConfiguration
 }
 
 /// <summary>A published port: slot N exposes it on the host at <see cref="Base"/> + N.</summary>
-public readonly record struct PortMapping(int Base, int Container)
+/// <param name="Service">The compose service that publishes it; null = the repository's own service.</param>
+public readonly record struct PortMapping(int Base, int Container, string? Service = null)
 {
     public int HostPort(int number) => Base + number;
 
-    public override string ToString() => $"{Base}:{Container}";
+    public override string ToString() => Service is null ? $"{Base}:{Container}" : $"{Service}={Base}:{Container}";
 
     public static bool TryParse(string? text, out PortMapping mapping)
     {
         mapping = default;
-        var parts = (text ?? string.Empty).Split(':');
+        var value = (text ?? string.Empty).Trim();
+        string? service = null;
+        var equals = value.IndexOf('=');
+        if (equals >= 0)
+        {
+            service = value[..equals].Trim();
+            value = value[(equals + 1)..];
+            if (service.Length == 0 || !service.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '.' or '-' or '_'))
+            {
+                return false;
+            }
+        }
+
+        var parts = value.Split(':');
         if (parts.Length != 2
             || !int.TryParse(parts[0].Trim(), out var hostBase)
             || !int.TryParse(parts[1].Trim(), out var container)
@@ -64,7 +81,7 @@ public readonly record struct PortMapping(int Base, int Container)
             return false;
         }
 
-        mapping = new PortMapping(hostBase, container);
+        mapping = new PortMapping(hostBase, container, service);
         return true;
     }
 }

@@ -211,18 +211,11 @@ public sealed class DevToolsController
     }
 
     // The card's compose service: the api for the primary backend, the web for the primary
-    // frontend; null for cards that stay local (app, generic, other repositories).
+    // frontend, its own for a generic repository with docker.service; null for cards that stay local.
     private static string? ServiceOf(Soffritto.Core.Docker.DockerSlot slot, RepoLocation location)
-    {
-        if (slot.Backend is { } backend && string.Equals(backend.Id, location.Id, StringComparison.OrdinalIgnoreCase))
-        {
-            return slot.ApiService;
-        }
-
-        return slot.Frontend is { } frontend && string.Equals(frontend.Id, location.Id, StringComparison.OrdinalIgnoreCase)
-            ? slot.WebService
+        => slot.Containerized.FirstOrDefault(e => string.Equals(e.Id, location.Id, StringComparison.OrdinalIgnoreCase)) is { } entry
+            ? slot.ServiceOf(entry)
             : null;
-    }
 
     private void WireContainer(RepoCardViewModel card, CardTools tools, Soffritto.Core.Docker.DockerSlot slot, string service)
     {
@@ -522,7 +515,7 @@ public sealed class DevToolsController
         if (vm.Docker?.Slot is { } slot && lastDocker is { IsReachable: true } docker)
         {
             var containersUp = cards.Where(t => t.IsContainer).Select(t => t.Service)
-                .Append(slot.DatabaseService)
+                .Concat(slot.Services().Where(s => s.Kind != Soffritto.Core.Docker.SlotServiceKind.Http).Select(s => s.Name))
                 .All(service => ContainerOf(docker, slot, service)?.RunState == Soffritto.Core.Docker.ContainerRunState.Running);
             var containerStarted = containersUp;
             if (!containersUp)

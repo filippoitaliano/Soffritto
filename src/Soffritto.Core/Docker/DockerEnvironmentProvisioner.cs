@@ -80,8 +80,9 @@ public static class DockerEnvironmentProvisioner
 
         var slot = DockerSlot.Of(working, definition);
         var entries = working.RepositoriesOf(definition);
-        var backend = (BackendConfiguration)slot.Backend!.Repository;
-        var seed = working.PrimarySeed()!.Seed!;
+        // Without the backend the database, if any, is a plain compose service: no seed, guards or migrations.
+        var backend = slot.HasDatabase ? (BackendConfiguration)slot.Backend!.Repository : null;
+        var seed = backend is null ? null : working.PrimarySeed()!.Seed!;
 
         // 2. Source clones, free branches, folders, seed, ports and project: all before the entry.
         foreach (var entry in entries.Where(e => !e.IsPart))
@@ -112,7 +113,7 @@ public static class DockerEnvironmentProvisioner
 
         // Without a seed file the slot database starts empty and the migrations build it.
         string? bak = null;
-        if (seed.Path.Length > 0)
+        if (seed is { Path.Length: > 0 })
         {
             (bak, var seedError) = await SeedArchive.PrepareAsync(seed.Path, log, ct).ConfigureAwait(false);
             if (bak is null)
@@ -204,18 +205,40 @@ public static class DockerEnvironmentProvisioner
         }
 
         // 7. The backend worktree points to the slot database.
-        var probe = AppConfiguration.ToProbeOptions(backend);
-        if (DatabaseGuard.Check(slot.BackendWorktree!, probe, slot.DatabasePort, slot.DatabaseName) is { } worktreeGuard)
+        if (backend is not null)
         {
-            return worktreeGuard + leftover;
-        }
+            var probe = AppConfiguration.ToProbeOptions(backend);
+            if (DatabaseGuard.Check(slot.BackendWorktree!, probe, slot.DatabasePort, slot.DatabaseName) is { } worktreeGuard)
+            {
+                return worktreeGuard + leftover;
+            }
 
-        log("backend worktree guard: slot database");
+            log("backend worktree guard: slot database");
+        }
 
         // 8. slot.env, override, config --quiet and the guard on the api environment as resolved by compose.
         if (await PrepareComposeAsync(working, slot, log, ct).ConfigureAwait(false) is { } composeError)
         {
             return composeError + leftover;
+        }
+
+        if (backend is null)
+        {
+            // The compose file's own services, its migrator first if it names one.
+            if (slot.ComposeOwner!.Repository.Docker?.Migrator is { } ownMigrator
+                && await RunMigratorAsync(slot, null, ownMigrator, log, ct).ConfigureAwait(false) is { } ownMigratorError)
+            {
+                return ownMigratorError + leftover;
+            }
+
+            var services = await ComposeRunner.RunAsync(slot, "up -d --build", slot.HasContainerizedFrontend, log, ct: ct).ConfigureAwait(false);
+            if (!services.Success)
+            {
+                return $"docker compose up failed: {services.Tail(4)}{leftover}";
+            }
+
+            log($"environment {number} ready: {ReadySummary(slot)}");
+            return null;
         }
 
         // 9. Database from the seed, then the branch migrations the seed lacks.
@@ -225,7 +248,7 @@ public static class DockerEnvironmentProvisioner
             return $"slot database not started: {db.Tail(3)}{leftover}";
         }
 
-        var provider = SeedProviders.For(seed.Kind);
+        var provider = SeedProviders.For(seed!.Kind);
         if (await provider.WaitReadyAsync(slot.HostConnectionString, ct: ct).ConfigureAwait(false) is { } readyError)
         {
             return readyError + leftover;
@@ -263,7 +286,7 @@ public static class DockerEnvironmentProvisioner
             return $"docker compose up failed: {up.Tail(4)}{leftover}";
         }
 
-        log($"environment {number} ready: api {slot.ApiHostUrl}{(slot.Frontend is { } web && slot.PortOf(web) is { } webPort ? $", web http://127.0.0.1:{webPort.Host}" : string.Empty)}, database {slot.DatabaseDisplay}");
+        log($"environment {number} ready: {ReadySummary(slot)}");
         return null;
     }
 
@@ -496,10 +519,14 @@ public static class DockerEnvironmentProvisioner
 
         var isApi = string.Equals(service, slot.ApiService, StringComparison.OrdinalIgnoreCase);
         var isWeb = slot.HasContainerizedFrontend && string.Equals(service, slot.WebService, StringComparison.OrdinalIgnoreCase);
-        var isDb = string.Equals(service, slot.DatabaseService, StringComparison.OrdinalIgnoreCase);
-        var migrator = slot.Backend?.Repository.Docker?.Migrator;
+        var isDb = slot.HasDatabase && string.Equals(service, slot.DatabaseService, StringComparison.OrdinalIgnoreCase);
+        var migrator = slot.ComposeOwner?.Repository.Docker?.Migrator;
         var isMigrator = migrator is not null && string.Equals(service, migrator, StringComparison.OrdinalIgnoreCase);
-        if (!isApi && !isWeb && !isDb && !isMigrator)
+
+        // A generic repository in a container, or a published service of the compose file (e.g. a database without seed).
+        var owned = isApi || isWeb ? null : slot.Containerized.FirstOrDefault(e => string.Equals(slot.ServiceOf(e), service, StringComparison.OrdinalIgnoreCase));
+        var isPublished = slot.Ports.Any(p => string.Equals(p.Service, service, StringComparison.OrdinalIgnoreCase));
+        if (!isApi && !isWeb && !isDb && !isMigrator && owned is null && !isPublished)
         {
             return $"service {service} does not belong to environment {number}";
         }
@@ -512,10 +539,11 @@ public static class DockerEnvironmentProvisioner
             }
 
             return await PrepareComposeAsync(c, slot, log, ct, checkApi: false).ConfigureAwait(false)
-                ?? await RunMigratorAsync(slot, (BackendConfiguration)slot.Backend!.Repository, migrator!, log, ct).ConfigureAwait(false);
+                ?? await RunMigratorAsync(slot, slot.HasDatabase ? (BackendConfiguration)slot.Backend!.Repository : null, migrator!, log, ct).ConfigureAwait(false);
         }
 
-        if (!isDb && await WriteEnvAsync(c, slot, local: false, log, ct, only: isApi ? slot.Backend : slot.Frontend).ConfigureAwait(false) is { } envError)
+        var builds = isApi || isWeb || owned is not null;
+        if (builds && await WriteEnvAsync(c, slot, local: false, log, ct, only: isApi ? slot.Backend : isWeb ? slot.Frontend : owned).ConfigureAwait(false) is { } envError)
         {
             return envError;
         }
@@ -530,7 +558,7 @@ public static class DockerEnvironmentProvisioner
             return composeError;
         }
 
-        var up = await ComposeRunner.RunAsync(slot, isDb ? $"up -d {service}" : $"up -d --build {service}", isWeb, log, ct: ct).ConfigureAwait(false);
+        var up = await ComposeRunner.RunAsync(slot, builds ? $"up -d --build {service}" : $"up -d {service}", isWeb, log, ct: ct).ConfigureAwait(false);
         return up.Success ? null : $"docker compose up {service} failed: {up.Tail(4)}";
     }
 
@@ -573,8 +601,43 @@ public static class DockerEnvironmentProvisioner
             return envError;
         }
 
+        if (!slot.HasDatabase)
+        {
+            return null;
+        }
+
         var backend = (BackendConfiguration)slot.Backend!.Repository;
         return DatabaseGuard.Check(slot.BackendWorktree!, AppConfiguration.ToProbeOptions(backend), slot.DatabasePort, slot.DatabaseName);
+    }
+
+    /// <summary>The ready line: the api and web URLs, the other published services and the database.</summary>
+    public static string ReadySummary(DockerSlot slot)
+    {
+        var parts = new List<string>();
+        if (slot.ApiHostUrl is { } api)
+        {
+            parts.Add($"api {api}");
+        }
+
+        foreach (var entry in slot.Containerized.Where(e => !SameId(e.Id, slot.Backend?.Id)))
+        {
+            if (slot.PortOf(entry) is { } port)
+            {
+                parts.Add($"{slot.ServiceOf(entry)} http://127.0.0.1:{port.Host}");
+            }
+        }
+
+        foreach (var port in slot.Ports.Where(p => !slot.HasDatabase || p.Service != slot.DatabaseService).Where(p => slot.Containerized.All(e => slot.ServiceOf(e) != p.Service)))
+        {
+            parts.Add($"{port.Service} 127.0.0.1:{port.Host}");
+        }
+
+        if (slot.HasDatabase)
+        {
+            parts.Add($"database {slot.DatabaseDisplay}");
+        }
+
+        return string.Join(", ", parts.Distinct());
     }
 
     /// <summary>The URLs of the pool ports assigned to the environment, for {poolUrl}: repository id → URL.</summary>
@@ -608,7 +671,7 @@ public static class DockerEnvironmentProvisioner
         var poolUrls = await PoolUrlsAsync(slot.Number, ct).ConfigureAwait(false);
         foreach (var entry in slot.Repositories)
         {
-            var containerized = SameId(entry.Id, slot.Backend?.Id) || SameId(entry.Id, slot.Frontend?.Id);
+            var containerized = slot.Containerized.Any(e => SameId(e.Id, entry.Id));
             if ((!local && !containerized) || (only is not null && !SameId(entry.Id, only.Id)))
             {
                 continue;
@@ -657,7 +720,7 @@ public static class DockerEnvironmentProvisioner
             return validateError;
         }
 
-        if (!checkApi)
+        if (!checkApi || !slot.HasDatabase)
         {
             return null;
         }
@@ -693,13 +756,18 @@ public static class DockerEnvironmentProvisioner
     // away with the slot folder.
     private static async Task<string?> PrepareDownAsync(AppConfiguration c, DockerSlot slot, Action<string> log, CancellationToken ct)
     {
-        foreach (var entry in new[] { slot.Backend, slot.Frontend }.OfType<EnvironmentRepository>())
+        foreach (var entry in ComposeRunner.SlotFileEntries(slot))
         {
-            var (root, files, optional) = ComposeRunner.DockerFilesOf(entry);
+            var (root, files, optional) = ComposeRunner.DockerFilesOf(entry, isComposeOwner: SameId(entry.Id, slot.ComposeOwner?.Id));
             var missing = files.Where(f => !File.Exists(Path.Combine(root, f))).ToList();
             if (missing.Count > 0 && await ComposeRunner.EnsureDockerFilesAsync(root, ComposeRunner.FallbackOf(entry), missing, log, ct, optional).ConfigureAwait(false) is { } error)
             {
                 return error;
+            }
+
+            if (!slot.Containerized.Any(e => SameId(e.Id, entry.Id)))
+            {
+                continue;
             }
 
             var envFile = EnvResolver.ContainerEnvPath(slot, entry);
@@ -774,10 +842,18 @@ public static class DockerEnvironmentProvisioner
 
     /// <summary>
     /// Applies the migrations with the compose's migrator service: guard on its connection as compose
-    /// resolves it, then docker compose run --rm --build, which waits for it to exit. Error or null.
+    /// resolves it, then docker compose run --rm --build, which waits for it to exit. Without
+    /// <paramref name="backend"/> (no database of Soffritto's) there is no guard. Error or null.
     /// </summary>
-    public static async Task<string?> RunMigratorAsync(DockerSlot slot, BackendConfiguration backend, string migrator, Action<string> log, CancellationToken ct)
+    public static async Task<string?> RunMigratorAsync(DockerSlot slot, BackendConfiguration? backend, string migrator, Action<string> log, CancellationToken ct)
     {
+        if (backend is null)
+        {
+            log($"migrations: compose service {migrator}");
+            var plain = await ComposeRunner.RunAsync(slot, $"run --rm --build {migrator}", slot.HasContainerizedFrontend, log, ct: ct).ConfigureAwait(false);
+            return plain.Success ? null : $"migrator {migrator} failed: {plain.Tail(4)}";
+        }
+
         var (environment, error) = await ComposeRunner.ResolvedEnvironmentAsync(slot, migrator, ct).ConfigureAwait(false);
         if (environment is null)
         {

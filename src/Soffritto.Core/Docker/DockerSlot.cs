@@ -52,6 +52,22 @@ public sealed class DockerSlot
     /// <summary>The connection as seen from containers: the database service on the project's network.</summary>
     public string ContainerConnectionString { get; private init; } = string.Empty;
 
+    /// <summary>The repository whose compose file the slot runs: the primary backend, or another one that names a compose file.</summary>
+    public EnvironmentRepository? ComposeOwner { get; private init; }
+
+    /// <summary>The repositories in a container: primary backend and frontend, generic repositories with a compose service.</summary>
+    public IReadOnlyList<EnvironmentRepository> Containerized { get; private init; } = [];
+
+    /// <summary>
+    /// The database is Soffritto's (seed, guards, migrations): only with the primary backend. Without it
+    /// the database, if any, is a plain service of the compose file.
+    /// </summary>
+    public bool HasDatabase { get; private init; }
+
+    /// <summary>The compose service of a repository in a container; null if it stays out of the containers.</summary>
+    public string? ServiceOf(EnvironmentRepository repository)
+        => Containerized.Any(r => SameId(r, repository)) ? repository.Repository.DockerService : null;
+
     /// <summary>The primary backend, in the api container; null if the environment does not include it.</summary>
     public EnvironmentRepository? Backend { get; private init; }
 
@@ -80,14 +96,44 @@ public sealed class DockerSlot
     /// <summary>The repository's first published port: host and container; null if it is not in a container.</summary>
     public (int Host, int Container)? PortOf(EnvironmentRepository repository)
     {
-        if (!SameId(repository, Backend) && !SameId(repository, Frontend))
+        if (!Containerized.Any(r => SameId(repository, r)))
         {
             return null;
         }
 
-        return repository.Repository.DockerPublishedPorts.Select(p => PortMapping.TryParse(p, out var m) ? m : (PortMapping?)null).FirstOrDefault(m => m is not null) is { } mapping
+        return repository.Repository.DockerPublishedPorts.Select(p => PortMapping.TryParse(p, out var m) && m.Service is null ? m : (PortMapping?)null).FirstOrDefault(m => m is not null) is { } mapping
             ? (mapping.HostPort(Number), mapping.Container)
             : null;
+    }
+
+    /// <summary>
+    /// The slot's services with a host port, as status and readiness show them: the database of
+    /// Soffritto's, the api, the web, the other repositories in a container (HTTP), then the other
+    /// published services of the compose file (TCP: a database without seed, a broker).
+    /// </summary>
+    public IEnumerable<SlotService> Services()
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (HasDatabase && names.Add(DatabaseService))
+        {
+            yield return new SlotService(DatabaseService, DatabasePort, SlotServiceKind.Database);
+        }
+
+        foreach (var entry in new[] { Backend, Frontend }.OfType<EnvironmentRepository>().Concat(Containerized))
+        {
+            if (ServiceOf(entry) is { } service && PortOf(entry) is { } port && names.Add(service))
+            {
+                yield return new SlotService(service, port.Host, SlotServiceKind.Http);
+            }
+        }
+
+        foreach (var port in Ports)
+        {
+            if (names.Add(port.Service))
+            {
+                yield return new SlotService(port.Service, port.Host, SlotServiceKind.Tcp);
+            }
+        }
     }
 
     /// <summary>The api URL from the host (http://127.0.0.1:&lt;port&gt;): 127.0.0.1 because the slot's ports are bound there.</summary>
@@ -115,6 +161,9 @@ public sealed class DockerSlot
             ContainerConnectionString = database.Connection(database.Service, database.ContainerPort),
             Backend = containerized.FirstOrDefault(r => r.Type == RepositoryType.Backend),
             Frontend = containerized.FirstOrDefault(r => r.Type == RepositoryType.Frontend),
+            ComposeOwner = c.ComposeOwnerOf(environment),
+            Containerized = containerized,
+            HasDatabase = c.HasManagedDatabase(environment),
             Ports = c.PortsOf(environment),
             Repositories = c.RepositoriesOf(environment),
         };
@@ -144,6 +193,9 @@ public sealed class DockerSlot
             HostConnectionString = database.Connection("127.0.0.1", port),
             ContainerConnectionString = database.Connection(database.Service, database.ContainerPort),
             Backend = worktree,
+            ComposeOwner = worktree,
+            Containerized = [worktree],
+            HasDatabase = true,
             Ports = [new SlotPort(database.Service, port, database.ContainerPort)],
             Repositories = [worktree],
         };
@@ -151,4 +203,22 @@ public sealed class DockerSlot
 
     private static bool SameId(EnvironmentRepository repository, EnvironmentRepository? other)
         => other is not null && string.Equals(repository.Id, other.Id, StringComparison.OrdinalIgnoreCase);
+}
+
+public enum SlotServiceKind
+{
+    /// <summary>The database of Soffritto's: seed, guards, migrations.</summary>
+    Database,
+
+    /// <summary>A repository in a container: ready when its port answers HTTP.</summary>
+    Http,
+
+    /// <summary>Another published service of the compose file: ready when its port accepts connections.</summary>
+    Tcp,
+}
+
+/// <summary>A slot service with its host port.</summary>
+public sealed record SlotService(string Name, int Port, SlotServiceKind Kind)
+{
+    public bool IsDatabase => Kind == SlotServiceKind.Database;
 }

@@ -18,7 +18,16 @@ namespace Soffritto.Desktop.ViewModels;
 public sealed class DockerPanelViewModel : ObservableObject
 {
     private const int MaxLogLines = 300;
-    private const string BackendRequired = "a backend with a compose file is required: api, web and database start from the backend repository's compose";
+    private const string BackendRequired = "a compose file is required: include the backend, or a repository with its own compose file (docker.compose)";
+
+    // Included by default: backend and frontend, and the repositories that bring their own compose file or container.
+    internal static bool DockerByDefault(RepositoryConfiguration repository)
+        => repository.Type is RepositoryType.Backend or RepositoryType.Frontend
+            || AppConfiguration.IsGenericService(repository)
+            || repository.Docker?.Compose is { Length: > 0 };
+
+    internal static bool HasComposeOf(RepositoryConfiguration repository)
+        => (repository.Type == RepositoryType.Backend && repository.DockerCompose.Length > 0) || repository.Docker?.Compose is { Length: > 0 };
     private static readonly TimeSpan MissingInterval = TimeSpan.FromMinutes(30);
 
     private readonly CancellationToken lifetime;
@@ -429,7 +438,7 @@ public sealed class DockerPanelViewModel : ObservableObject
         }
 
         var included = CreateRows.Where(r => r.Include).ToList();
-        if (!included.Any(r => r.Type == RepositoryType.Backend && r.HasCompose))
+        if (!included.Any(r => r.HasCompose))
         {
             return BackendRequired;
         }
@@ -543,7 +552,7 @@ public sealed class DockerPanelViewModel : ObservableObject
         var request = new DockerCreateRequest(
             number,
             included.ToDictionary(r => r.Id, r => r.BranchName, StringComparer.OrdinalIgnoreCase),
-            AssignPool ? included.Where(r => r.Type is RepositoryType.Backend or RepositoryType.Frontend).Select(r => r.Id).ToList() : null,
+            AssignPool ? included.Where(r => r.Type is RepositoryType.Backend or RepositoryType.Frontend || r.IsGenericService).Select(r => r.Id).ToList() : null,
             RestartPoolHost);
 
         IsWorking = true;
@@ -602,14 +611,14 @@ public sealed class DockerPanelViewModel : ObservableObject
                 branches[repository.Id] = branch;
                 requested.Add(repository);
             }
-            else if (hasSourceClone && repository.Type is RepositoryType.Backend or RepositoryType.Frontend)
+            else if (hasSourceClone && DockerByDefault(repository))
             {
                 branches[repository.Id] = GitConventions.DevelopmentBranch;
             }
         }
 
         // The backend and frontend parts of an included clone come along: they live in its worktree.
-        foreach (var part in configuration.Repositories.Where(r => r.IsPart && r.Type is RepositoryType.Backend or RepositoryType.Frontend))
+        foreach (var part in configuration.Repositories.Where(r => r.IsPart && DockerByDefault(r)))
         {
             if (configuration.OwnerOf(part) is { } owner && branches.ContainsKey(owner.Id))
             {
@@ -617,13 +626,13 @@ public sealed class DockerPanelViewModel : ObservableObject
             }
         }
 
-        if (!configuration.Repositories.Any(r => branches.ContainsKey(r.Id) && r.Type == RepositoryType.Backend && r.DockerCompose.Length > 0))
+        if (!configuration.Repositories.Any(r => branches.ContainsKey(r.Id) && HasComposeOf(r)))
         {
             return ActionOutcome.Failed($"{subject}: {BackendRequired}");
         }
 
         var pool = configuration.Repositories
-            .Where(r => branches.ContainsKey(r.Id) && r.Type is RepositoryType.Backend or RepositoryType.Frontend)
+            .Where(r => branches.ContainsKey(r.Id) && (r.Type is RepositoryType.Backend or RepositoryType.Frontend || AppConfiguration.IsPublishedGenericService(r)))
             .Select(r => r.Id)
             .ToList();
 
@@ -1026,11 +1035,12 @@ public sealed class CreateRepositoryRowViewModel : ObservableObject
         Type = repository.Type;
         IsPart = repository.IsPart;
         IsEnabled = hasSourceClone;
-        HasCompose = repository.Type == RepositoryType.Backend && repository.DockerCompose.Length > 0;
+        HasCompose = DockerPanelViewModel.HasComposeOf(repository);
+        IsGenericService = AppConfiguration.IsPublishedGenericService(repository);
         Branches = branches;
         this.remote = remote;
         this.changed = changed;
-        include = hasSourceClone && repository.Type is RepositoryType.Backend or RepositoryType.Frontend;
+        include = hasSourceClone && DockerPanelViewModel.DockerByDefault(repository);
         branch = hasSourceClone && !IsPart ? GitConventions.DevelopmentBranch : string.Empty;
         ToolTip = IsPart
             ? hasSourceClone
@@ -1054,6 +1064,8 @@ public sealed class CreateRepositoryRowViewModel : ObservableObject
     public bool IsEnabled { get; }
 
     public bool HasCompose { get; }
+
+    public bool IsGenericService { get; }
 
     public string ToolTip { get; }
 
