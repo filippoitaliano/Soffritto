@@ -26,7 +26,7 @@ public static class EnvironmentTools
     };
 
     [McpServerTool(Name = "list_environments", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("The configured environments, local (clones) and Docker (worktrees and containers), with the folders of the primary repositories (backend, frontend, app), the full list of repositories of each environment, and the environment a folder belongs to. An environment with protectedDatabase=true points to a protected database (for example one shared with others): it can be read and used normally, but no migrations are applied to it and its schema is never altered; for work that creates or applies migrations pick another environment (or create a Docker environment). Fast: it does not read databases, git, tunnels or containers.")]
+    [Description("The configured environments, local (clones) and Docker (worktrees and containers), with the folders of the primary repositories (backend, frontend, app), the full list of repositories of each environment, and the environment a folder belongs to. A repository with partOf lives in a subfolder of that entry's clone (a monorepo): git (branch, pull, switch) belongs to the owner's clone, the part's commands run in its own folder. An environment with protectedDatabase=true points to a protected database (for example one shared with others): it can be read and used normally, but no migrations are applied to it and its schema is never altered; for work that creates or applies migrations pick another environment (or create a Docker environment). Fast: it does not read databases, git, tunnels or containers.")]
     public static string ListEnvironments(
         [Description("Folder to recognize, usually the session's working folder; empty = the server's current folder.")] string? folder = null)
     {
@@ -68,6 +68,7 @@ public static class EnvironmentTools
                         primary = r.IsPrimary,
                         folder = r.Path,
                         exists = Directory.Exists(r.Path),
+                        partOf = r.Repository.PartOf,
                         startCommand = r.Repository is GenericRepoConfiguration generic ? generic.StartCommand : null,
                         extraCommand = ExtraCommand.Of(r.Repository),
                     }),
@@ -121,9 +122,15 @@ public static class EnvironmentTools
         // Tunnels are read one after the other, as the app does: it is not verified that the
         // devtunnel CLI handles concurrent calls on the same login.
         var tunnelsTask = tunnel ? ReadTunnelsAsync(repositories, cancellationToken) : null;
+        // One read per clone: a part shows its owner's git state.
+        var cloneTasks = repositories
+            .Where(r => Directory.Exists(r.ClonePath))
+            .Select(r => r.ClonePath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(path => path, path => GitStatusReader.ReadAsync(path, fetch, cancellationToken), StringComparer.OrdinalIgnoreCase);
         var gitTasks = repositories
-            .Where(r => Directory.Exists(r.Path))
-            .ToDictionary(r => r, r => GitStatusReader.ReadAsync(r.Path, fetch, cancellationToken));
+            .Where(r => cloneTasks.ContainsKey(r.ClonePath))
+            .ToDictionary(r => r, r => cloneTasks[r.ClonePath]);
         var apiProcesses = LocalServices.ApiProcesses(repositories);
         var scanTask = Task.Run(() => ProcessTable.Read(apiProcesses), cancellationToken);
         var workTask = work ? WorkTools.ReadAsync(configuration, cancellationToken) : null;
@@ -243,6 +250,7 @@ public static class EnvironmentTools
                 id = r.Id,
                 type = AppConfiguration.TypeName(r.Type),
                 primary = r.IsPrimary,
+                partOf = r.Repository.PartOf,
                 folder = r.Path,
                 exists = Directory.Exists(r.Path),
                 git = git.TryGetValue(r, out var repositoryGit) ? GitSection(repositoryGit) : null,

@@ -40,7 +40,7 @@ public sealed class EnvironmentDefinition
         => $"environment {number} has a protected database: no migrations are applied and the schema is not altered; for work involving migrations use another environment";
 }
 
-/// <summary>A catalog repository inside an environment, with its folder and the names derived from it.</summary>
+/// <summary>A catalog repository inside an environment, with its working folder and the names derived from it.</summary>
 /// <param name="IsPrimary">The first of its type in the environment (generic ones excluded): it keeps the historical names.</param>
 public sealed record EnvironmentRepository(
     RepositoryConfiguration Repository,
@@ -63,4 +63,13 @@ public sealed record EnvironmentRepository(
 
     /// <summary>The repository can be shared through a tunnel pool port.</summary>
     public bool HasTunnel => Repository.DevTunnel is not null;
+
+    /// <summary>
+    /// The folder of the clone (or worktree) the repository lives in: git, locks and worktrees act
+    /// here. The same as <see cref="Path"/>, except for a part, whose <see cref="Path"/> is its folder inside the clone.
+    /// </summary>
+    public string ClonePath { get; init; } = Path;
+
+    /// <summary>A part of another entry's clone (a monorepo): its git state is the owner's.</summary>
+    public bool IsPart => Repository.IsPart;
 }

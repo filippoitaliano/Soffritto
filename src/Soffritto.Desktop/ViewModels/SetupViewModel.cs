@@ -552,7 +552,7 @@ public sealed partial class SetupViewModel : ObservableObject
                 Preview.Add(new FolderPreviewRow(
                     environment.Number,
                     configuration.RepositoriesOf(environment)
-                        .Where(r => r.Repository.Folder.Length > 0 && r.Repository.Folder.IndexOfAny(Path.GetInvalidPathChars()) < 0)
+                        .Where(r => !r.IsPart && r.Repository.Folder.Length > 0 && r.Repository.Folder.IndexOfAny(Path.GetInvalidPathChars()) < 0)
                         .Select(FolderPreview.Of)
                         .ToList()));
             }
@@ -667,7 +667,6 @@ public sealed partial class SetupViewModel : ObservableObject
             Notice = string.Join(Environment.NewLine, log);
 
             var failed = false;
-            // Entries sharing a clone (a monorepo) clone it once.
             foreach (var row in Preview.SelectMany(r => r.Folders).Where(f => f.WillClone).DistinctBy(f => System.IO.Path.GetFullPath(f.Path), StringComparer.OrdinalIgnoreCase).ToList())
             {
                 log.Add($"git clone {row.CloneUrl} → {row.Path}…");
@@ -965,6 +964,8 @@ public sealed class RepositoryCardEditor : ObservableObject
             next.SourceClone = previous.SourceClone;
             next.Docker = previous.Docker;
             next.ExtraCommand = previous.ExtraCommand;
+            next.PartOf = previous.PartOf;
+            next.PartPath = previous.PartPath;
             cache[value] = next;
             Current = next;
             LoadBackendViews();
@@ -996,6 +997,42 @@ public sealed class RepositoryCardEditor : ObservableObject
             changed();
         }
     }
+
+    /// <summary>The id of the entry whose clone this one lives in (a monorepo); empty = a clone of its own.</summary>
+    public string PartOf
+    {
+        get => Current.PartOf ?? string.Empty;
+        set
+        {
+            var wasPart = Current.IsPart;
+            Current.PartOf = value?.Trim();
+            OnPropertyChanged();
+            if (wasPart != Current.IsPart)
+            {
+                OnPropertyChanged(nameof(PartVisibility));
+                OnPropertyChanged(nameof(CloneVisibility));
+            }
+
+            changed();
+        }
+    }
+
+    /// <summary>The part's subfolder inside the owner's clone.</summary>
+    public string PartPath
+    {
+        get => Current.PartPath ?? string.Empty;
+        set
+        {
+            Current.PartPath = value?.Trim();
+            OnPropertyChanged();
+            changed();
+        }
+    }
+
+    public string PartVisibility => Current.IsPart ? "Visible" : "Collapsed";
+
+    /// <summary>A part has no clone URL, folder or source clone of its own: they are its owner's.</summary>
+    public string CloneVisibility => Current.IsPart ? "Collapsed" : "Visible";
 
     public string Folder
     {

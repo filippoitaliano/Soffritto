@@ -456,6 +456,22 @@
                       </Grid>
                       <Grid>
                         <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="2*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Style="{StaticResource FormField}">
+                          <local:FieldLabel Text="Part of"
+                                            Info="Empty: the entry has a clone of its own. The id of another entry: this one lives in a subfolder of that entry's clone (a monorepo), with no clone URL or folder of its own; branch, pull and fetch are on that entry's card." />
+                          <TextBox Text="{Binding PartOf, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding IsDockerLocked}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Style="{StaticResource FormField}" Margin="0,0,0,14" Visibility="{Binding PartVisibility}">
+                          <local:FieldLabel Text="Path"
+                                            Info="The subfolder of the owner's clone this entry works in, e.g. apps\web. Commands, setup, env files and the paths of the type's fields are relative to it." />
+                          <TextBox Text="{Binding PartPath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding IsDockerLocked}" />
+                        </StackPanel>
+                      </Grid>
+                      <Grid Visibility="{Binding CloneVisibility}">
+                        <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="2*" />
                           <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
@@ -642,7 +658,7 @@
                           <local:FlashCard Kind="Info" Margin="0,0,14,14">
                             <TextBlock TextWrapping="Wrap" Text="Compose, Dockerfile, service and ports show the type's default value until you change them; paths are relative to the repository root. Only the environment's default backend and frontend run in the containers." />
                           </local:FlashCard>
-                          <StackPanel Style="{StaticResource FormField}">
+                          <StackPanel Style="{StaticResource FormField}" Visibility="{Binding CloneVisibility}">
                             <local:FieldLabel Text="Source clone" LockText="{Binding DockerLockToolTip}"
                                               Info="The bare clone the Docker environments' worktrees are created from. If it is missing, Save creates it with git init --bare and fetch. Empty = the repository is not part of Docker environments." />
                             <DockPanel>

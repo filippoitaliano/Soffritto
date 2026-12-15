@@ -95,7 +95,10 @@ public sealed class RepoSession
                 migrationsLoader.Request(() => LoadMigrationsAsync(root));
             }
 
-            gitLoader.Request(() => LoadGitAsync(root, fetch: full));
+            if (options.ReadsGit)
+            {
+                gitLoader.Request(() => LoadGitAsync(root, fetch: full));
+            }
 
             if (full && options.ReadsTunnel)
             {
@@ -141,7 +144,7 @@ public sealed class RepoSession
         }
 
         var root = await resolveRoot(cancellationToken).ConfigureAwait(false);
-        if (root is null)
+        if (root is null || !options.ReadsGit)
         {
             return;
         }
@@ -653,10 +656,11 @@ public sealed class RepoSession
 
         // The gate covers this process; the repository lock also covers the app against an MCP
         // session (and the other way round) acting on the same clone.
-        if (!TryLockRepository(root))
+        var lockRoot = options.LockRoot ?? root;
+        if (!TryLockRepository(lockRoot))
         {
             gate.Exit();
-            Fail("repository busy", RepositoryLock.BusyMessage(root));
+            Fail("repository busy", RepositoryLock.BusyMessage(lockRoot));
             return false;
         }
 

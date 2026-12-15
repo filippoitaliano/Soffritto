@@ -71,7 +71,9 @@ public sealed class EnvironmentController
                     // The Docker slot's database (its own, or for a local environment that of a slot the
                     // connection points to): while it is stopped or starting, no connection is attempted.
                     DatabaseOffline: isBackend && card.IsPrimary ? () => DatabaseOffline?.Invoke() : null,
-                    SchemaLock: isBackend && vm.SchemaLock is { } schemaLock ? _ => schemaLock : null),
+                    SchemaLock: isBackend && vm.SchemaLock is { } schemaLock ? _ => schemaLock : null,
+                    ReadsGit: !location.IsPart,
+                    LockRoot: location.IsPart ? location.ClonePath : null),
                 sink,
                 prompt,
                 clipboard,
@@ -303,7 +305,8 @@ public sealed class EnvironmentController
         var plan = new List<(RepoCardViewModel Card, RepoSession Session, string Branch, GitStatus Status)>();
         var worktreeBranches = new Dictionary<string, IReadOnlyDictionary<string, string>?>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var (card, session, gate) in repos)
+        // A part follows its owner's clone: one checkout per clone, on the owner's card.
+        foreach (var (card, session, gate) in repos.Where(r => !r.Card.IsPart))
         {
             var requested = targets
                 .Where(t => string.Equals(t.Repository, card.RepositoryName, StringComparison.OrdinalIgnoreCase))

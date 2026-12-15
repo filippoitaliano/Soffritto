@@ -132,7 +132,8 @@ public static class WorkTools
     private static async Task<IReadOnlyList<WorkRepository>> RepositoriesAsync(AppConfiguration configuration, EnvironmentDefinition environment, CancellationToken cancellationToken)
     {
         var repositories = new List<WorkRepository>();
-        foreach (var entry in configuration.RepositoriesOf(environment))
+        // A part's branch is its owner's: one entry per clone.
+        foreach (var entry in configuration.RepositoriesOf(environment).Where(r => !r.IsPart))
         {
             var present = Directory.Exists(entry.Path);
             var branch = present ? (await GitStatusReader.ReadAsync(entry.Path, false, cancellationToken).ConfigureAwait(false)).Branch : null;

@@ -40,6 +40,13 @@ public sealed class RepoCardViewModel : ObservableObject
         Location = location;
         repoLine = location.FolderName;
         repoToolTip = location.Path;
+
+        // A part shares its owner's clone: branch, pull and fetch are on the owner's card.
+        if (location.IsPart)
+        {
+            gitActionsVisibility = "Collapsed";
+            repoDetail = $"part of {location.Settings.PartOf} · {location.Settings.PartPath}";
+        }
     }
 
     public RepoLocation Location { get; }
@@ -63,6 +70,8 @@ public sealed class RepoCardViewModel : ObservableObject
     public string Clone => Location.FolderName;
 
     public string Path => Location.Path;
+
+    public bool IsPart => Location.IsPart;
 
     public BranchPickerViewModel BranchPicker { get; } = new();
 

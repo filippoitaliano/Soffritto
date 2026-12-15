@@ -284,16 +284,16 @@ internal static class LocalWork
             return (error, null);
         }
 
-        using var held = RepositoryLock.TryAcquire(entry.Path);
+        using var held = RepositoryLock.TryAcquire(entry.ClonePath);
         if (held is null)
         {
-            return (RepositoryLock.BusyMessage(entry.Path), null);
+            return (RepositoryLock.BusyMessage(entry.ClonePath), null);
         }
 
-        log($"git pull --ff-only in {entry.Path}");
-        var outcome = await GitStatusReader.FastForwardAsync(entry.Path, log, ct).ConfigureAwait(false);
+        log($"git pull --ff-only in {entry.ClonePath}");
+        var outcome = await GitStatusReader.FastForwardAsync(entry.ClonePath, log, ct).ConfigureAwait(false);
         return outcome.Success
-            ? (null, new { result = "pull done", branch = (await GitStatusReader.ReadAsync(entry.Path, false, ct).ConfigureAwait(false)).Branch })
+            ? (null, new { result = "pull done", branch = (await GitStatusReader.ReadAsync(entry.ClonePath, false, ct).ConfigureAwait(false)).Branch })
             : ($"pull refused: {outcome.Tail()}", null);
     }
 
@@ -304,14 +304,14 @@ internal static class LocalWork
             return (error, null);
         }
 
-        using var held = RepositoryLock.TryAcquire(entry.Path);
+        using var held = RepositoryLock.TryAcquire(entry.ClonePath);
         if (held is null)
         {
-            return (RepositoryLock.BusyMessage(entry.Path), null);
+            return (RepositoryLock.BusyMessage(entry.ClonePath), null);
         }
 
         // Like the drop-down: only a name among the local and remote branches.
-        var status = await GitStatusReader.ReadAsync(entry.Path, false, ct).ConfigureAwait(false);
+        var status = await GitStatusReader.ReadAsync(entry.ClonePath, false, ct).ConfigureAwait(false);
         if (status.Error is not null)
         {
             return (status.Error, null);
@@ -327,8 +327,8 @@ internal static class LocalWork
             return (null, new { result = $"{entry.Id} is already on {args.Branch}" });
         }
 
-        log($"git switch {args.Branch} in {entry.Path}");
-        var outcome = await GitStatusReader.SwitchAsync(entry.Path, args.Branch, log, ct).ConfigureAwait(false);
+        log($"git switch {args.Branch} in {entry.ClonePath}");
+        var outcome = await GitStatusReader.SwitchAsync(entry.ClonePath, args.Branch, log, ct).ConfigureAwait(false);
         return outcome.Success
             ? (null, new { result = $"{entry.Id} on {args.Branch}", nextStep = "after a branch switch the migrations on disk may have changed: environment_status" })
             : ($"switch refused: {outcome.Tail()}", null);
@@ -336,7 +336,7 @@ internal static class LocalWork
 
     public static async Task<LocalPlan> PlanPruneAsync(EnvironmentRepository entry, CancellationToken ct)
     {
-        var candidates = await GitStatusReader.ReadPrunableBranchesAsync(entry.Path, cancellationToken: ct).ConfigureAwait(false);
+        var candidates = await GitStatusReader.ReadPrunableBranchesAsync(entry.ClonePath, cancellationToken: ct).ConfigureAwait(false);
         if (candidates.Error is not null)
         {
             return new LocalPlan(candidates.Error);
@@ -344,16 +344,16 @@ internal static class LocalWork
 
         if (candidates.Branches.Count == 0)
         {
-            return new LocalPlan(null, new { result = "no local branches to delete", clone = entry.Path }, Done: true);
+            return new LocalPlan(null, new { result = "no local branches to delete", clone = entry.ClonePath }, Done: true);
         }
 
-        var token = Token([entry.Path, .. candidates.Branches.Order(StringComparer.Ordinal)]);
+        var token = Token([entry.ClonePath, .. candidates.Branches.Order(StringComparer.Ordinal)]);
         return new LocalPlan(
             null,
             new
             {
                 environment = entry.Number,
-                clone = entry.Path,
+                clone = entry.ClonePath,
                 delete = candidates.Branches,
                 warning = "git branch -D is irreversible for the local refs: a branch can hold commits never pushed, recoverable only from the reflog",
                 confirm = token,
@@ -370,13 +370,13 @@ internal static class LocalWork
             return (error, null);
         }
 
-        using var held = RepositoryLock.TryAcquire(entry.Path);
+        using var held = RepositoryLock.TryAcquire(entry.ClonePath);
         if (held is null)
         {
-            return (RepositoryLock.BusyMessage(entry.Path), null);
+            return (RepositoryLock.BusyMessage(entry.ClonePath), null);
         }
 
-        log($"git fetch --prune in {entry.Path}");
+        log($"git fetch --prune in {entry.ClonePath}");
         var plan = await PlanPruneAsync(entry, ct).ConfigureAwait(false);
         if (plan.Error is not null || plan.Done)
         {
@@ -390,7 +390,7 @@ internal static class LocalWork
 
         var branches = plan.Branches!;
         log($"git branch -D {string.Join(" ", branches)}");
-        var outcome = await GitStatusReader.DeleteBranchesAsync(entry.Path, branches, log, ct).ConfigureAwait(false);
+        var outcome = await GitStatusReader.DeleteBranchesAsync(entry.ClonePath, branches, log, ct).ConfigureAwait(false);
         return outcome.Success
             ? (null, new { result = $"{branches.Count} branches deleted", deleted = branches })
             : ($"branch cleanup failed: {outcome.Tail()}", null);
@@ -455,10 +455,10 @@ internal static class LocalWork
             return (read?.Error ?? $"environment {args.Number}: migrations not readable", null);
         }
 
-        using var held = RepositoryLock.TryAcquire(backend.Path);
+        using var held = RepositoryLock.TryAcquire(backend.ClonePath);
         if (held is null)
         {
-            return (RepositoryLock.BusyMessage(backend.Path), null);
+            return (RepositoryLock.BusyMessage(backend.ClonePath), null);
         }
 
         var plan = await PlanMigrationsAsync(args.Number, args.Context, ct).ConfigureAwait(false);
@@ -547,10 +547,10 @@ internal static class LocalWork
             return (read?.Error ?? $"environment {args.Number}: migrations not readable", null);
         }
 
-        using var held = RepositoryLock.TryAcquire(backend.Path);
+        using var held = RepositoryLock.TryAcquire(backend.ClonePath);
         if (held is null)
         {
-            return (RepositoryLock.BusyMessage(backend.Path), null);
+            return (RepositoryLock.BusyMessage(backend.ClonePath), null);
         }
 
         var plan = await PlanUpdateToAsync(args.Number, args.Context, args.Migration, ct).ConfigureAwait(false);
@@ -592,13 +592,15 @@ internal static class LocalWork
         var locks = new List<CrossProcessLock>();
         try
         {
-            foreach (var entry in repositories)
+            // One checkout per clone: a part's branch is its owner's, and it can be requested with either id.
+            foreach (var entry in repositories.Where(r => !r.IsPart))
             {
-                var requested = targets.FirstOrDefault(t => string.Equals(t.Key, entry.Id, StringComparison.OrdinalIgnoreCase)).Value?.Trim();
+                var ids = configuration.PartsOf(entry.Repository).Select(p => p.Id).Prepend(entry.Id).ToList();
+                var requested = targets.FirstOrDefault(t => ids.Contains(t.Key, StringComparer.OrdinalIgnoreCase)).Value?.Trim();
                 var branch = requested ?? GitConventions.DevelopmentBranch;
 
                 // A missing clone does not block the reset; it blocks only if a branch is requested for it.
-                if (!Directory.Exists(entry.Path))
+                if (!Directory.Exists(entry.ClonePath))
                 {
                     if (requested is not null)
                     {
@@ -608,7 +610,7 @@ internal static class LocalWork
                     continue;
                 }
 
-                if (RepositoryLock.TryAcquire(entry.Path) is not { } held)
+                if (RepositoryLock.TryAcquire(entry.ClonePath) is not { } held)
                 {
                     problems.Add($"{entry.Id}: an action is already in progress");
                     continue;
@@ -616,8 +618,8 @@ internal static class LocalWork
 
                 locks.Add(held);
                 log($"{entry.Id}: fetch and checks for {branch}");
-                var status = await GitStatusReader.ReadAsync(entry.Path, fetch: true, ct).ConfigureAwait(false);
-                if (CheckoutGuard.Problem(entry.Path, branch, status) is { } problem)
+                var status = await GitStatusReader.ReadAsync(entry.ClonePath, fetch: true, ct).ConfigureAwait(false);
+                if (CheckoutGuard.Problem(entry.ClonePath, branch, status) is { } problem)
                 {
                     problems.Add($"{entry.Id}: {problem}");
                     continue;
@@ -639,25 +641,25 @@ internal static class LocalWork
             var partial = new List<string>();
             foreach (var (entry, branch) in plan)
             {
-                var status = await GitStatusReader.ReadAsync(entry.Path, fetch: false, ct).ConfigureAwait(false);
+                var status = await GitStatusReader.ReadAsync(entry.ClonePath, fetch: false, ct).ConfigureAwait(false);
                 if (!string.Equals(status.Branch, branch, StringComparison.Ordinal))
                 {
                     log($"{entry.Id}: git switch {branch}");
-                    var switched = await GitStatusReader.SwitchAsync(entry.Path, branch, log, ct).ConfigureAwait(false);
+                    var switched = await GitStatusReader.SwitchAsync(entry.ClonePath, branch, log, ct).ConfigureAwait(false);
                     if (!switched.Success)
                     {
                         partial.Add($"{entry.Id}: switch failed ({switched.Tail(2)})");
                         continue;
                     }
 
-                    status = await GitStatusReader.ReadAsync(entry.Path, fetch: false, ct).ConfigureAwait(false);
+                    status = await GitStatusReader.ReadAsync(entry.ClonePath, fetch: false, ct).ConfigureAwait(false);
                 }
 
                 var pulled = false;
                 if (status.Behind > 0)
                 {
                     log($"{entry.Id}: git pull --ff-only");
-                    var outcome = await GitStatusReader.FastForwardAsync(entry.Path, log, ct).ConfigureAwait(false);
+                    var outcome = await GitStatusReader.FastForwardAsync(entry.ClonePath, log, ct).ConfigureAwait(false);
                     if (!outcome.Success)
                     {
                         partial.Add($"{entry.Id}: on {branch}, pull failed ({outcome.Tail(2)})");

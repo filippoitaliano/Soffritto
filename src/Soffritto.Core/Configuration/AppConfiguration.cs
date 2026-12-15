@@ -144,7 +144,10 @@ public sealed partial class AppConfiguration
             }
 
             var isPrimary = repository.Type != RepositoryType.Generic && seen.Add(repository.Type);
-            result.Add(new EnvironmentRepository(repository, environment, FolderOf(repository, environment), isPrimary));
+            result.Add(new EnvironmentRepository(repository, environment, FolderOf(repository, environment), isPrimary)
+            {
+                ClonePath = ClonePathOf(repository, environment),
+            });
         }
 
         return result;
@@ -156,10 +159,25 @@ public sealed partial class AppConfiguration
             ? RepositoriesOf(environment).FirstOrDefault(r => r.IsPrimary && r.Type == type)
             : null;
 
+    /// <summary>The entry's working folder in the environment: the clone, or for a part its folder inside the owner's clone.</summary>
     public string FolderOf(RepositoryConfiguration repository, EnvironmentDefinition environment)
+        => OwnerOf(repository) is { } owner
+            ? Path.Combine(ClonePathOf(owner, environment), repository.PartPath ?? string.Empty)
+            : ClonePathOf(repository, environment);
+
+    /// <summary>The folder of the clone the entry lives in: its own, or its owner's for a part.</summary>
+    public string ClonePathOf(RepositoryConfiguration repository, EnvironmentDefinition environment)
         => Path.Combine(
             environment.Root ?? (environment.Kind == EnvironmentKind.Docker ? DockerWorktreeRoot : Root),
-            Resolve(repository.Folder, environment.Number));
+            Resolve((OwnerOf(repository) ?? repository).Folder, environment.Number));
+
+    /// <summary>The entry that owns a part's clone; null for an entry that is not a part (or whose owner is missing or is itself a part).</summary>
+    public RepositoryConfiguration? OwnerOf(RepositoryConfiguration repository)
+        => repository.PartOf is { } id && Repository(id) is { IsPart: false } owner && !ReferenceEquals(owner, repository) ? owner : null;
+
+    /// <summary>The parts that live in this entry's clone.</summary>
+    public IReadOnlyList<RepositoryConfiguration> PartsOf(RepositoryConfiguration repository)
+        => Repositories.Where(r => r.IsPart && ReferenceEquals(OwnerOf(r), repository)).ToList();
 
     /// <summary>Replaces {n} with the environment number.</summary>
     public static string Resolve(string template, int number) => Resolve(template, number.ToString());
@@ -317,16 +335,6 @@ public sealed partial class AppConfiguration
             warnings.AddRange(TypeWarnings(repository));
         }
 
-        var reported = new HashSet<RepositoryConfiguration>();
-        foreach (var repository in Repositories.Where(r => !reported.Contains(r)))
-        {
-            if (SharingCloneWith(repository) is { Count: > 0 } others && Environments.Any(e => e.Repositories.Contains(repository.Id, StringComparer.OrdinalIgnoreCase) && others.Any(o => e.Repositories.Contains(o.Id, StringComparer.OrdinalIgnoreCase))))
-            {
-                reported.UnionWith(others);
-                warnings.Add($"{string.Join(", ", others.Prepend(repository).Select(r => r.Id))} share the same clone (a monorepo): pull and branch switch on one card act on all of them; their commands run in the clone folder, so a part in a subfolder says so in its commands (e.g. npm run dev --prefix web).");
-            }
-        }
-
         return warnings;
     }
 
@@ -393,8 +401,21 @@ public sealed partial class AppConfiguration
                 errors.Add($"The id \"{repository.Id}\" is not valid: lowercase letters, digits and hyphens, starting with a letter, at most 24 characters.");
             }
 
+            if (repository.IsPart)
+            {
+                ValidatePart(repository, name, errors);
+            }
+            else if (repository.PartPath is not null)
+            {
+                errors.Add($"Repository {name} has a path but is not a part: path is the folder of a part inside the clone of the entry named in partOf.");
+            }
+
             var folder = repository.Folder;
-            if (string.IsNullOrWhiteSpace(folder))
+            if (repository.IsPart)
+            {
+                // The folder is the owner's, checked there.
+            }
+            else if (string.IsNullOrWhiteSpace(folder))
             {
                 errors.Add($"The folder of repository {name} is missing.");
             }
@@ -426,6 +447,33 @@ public sealed partial class AppConfiguration
         }
     }
 
+    private void ValidatePart(RepositoryConfiguration part, string name, List<string> errors)
+    {
+        var ownerId = part.PartOf!;
+        if (Repository(ownerId) is not { } owner || ReferenceEquals(owner, part))
+        {
+            errors.Add($"Repository {name} is a part of \"{ownerId}\", which is not another entry of the catalog.");
+        }
+        else if (owner.IsPart)
+        {
+            errors.Add($"Repository {name} is a part of {owner.Id}, which is itself a part: name the entry that owns the clone ({owner.PartOf}).");
+        }
+
+        if (part.PartPath is not { } path)
+        {
+            errors.Add($"Part {name} has no path: the folder of the part inside the clone, e.g. src/web.");
+        }
+        else if (!IsRelativeInside(path))
+        {
+            errors.Add($"The path of part {name} must be relative to the clone's root, without '..' or a drive ({path}).");
+        }
+
+        if (part.Folder.Length > 0 || part.CloneUrl.Trim().Length > 0 || part.SourceClone is { Length: > 0 })
+        {
+            errors.Add($"Part {name} takes clone URL, folder and source clone from {ownerId}: leave them empty.");
+        }
+    }
+
     private void ValidateEnvironments(List<string> errors)
     {
         if (Environments.Count == 0)
@@ -450,6 +498,11 @@ public sealed partial class AppConfiguration
                 errors.Add($"Environment {environment.Number} includes \"{id}\", which is not in the catalog.");
             }
 
+            foreach (var part in environment.Repositories.Select(Repository).OfType<RepositoryConfiguration>().Where(r => r.IsPart && OwnerOf(r) is { } owner && !environment.Repositories.Contains(owner.Id, StringComparer.OrdinalIgnoreCase)))
+            {
+                errors.Add($"Environment {environment.Number} includes the part {part.Id} but not {part.PartOf}, which owns its clone: include {part.PartOf} too.");
+            }
+
             if (environment.Root is { } root && !Path.IsPathFullyQualified(root))
             {
                 errors.Add($"The folder of environment {environment.Number} must be a full path.");
@@ -468,48 +521,20 @@ public sealed partial class AppConfiguration
 
         if (Path.IsPathFullyQualified(Root))
         {
-            var groups = Environments
+            var folders = Environments
                 .Where(e => e.Root is null || Path.IsPathFullyQualified(e.Root))
                 .SelectMany(e => RepositoriesOf(e))
-                .Where(r => r.Repository.Folder.Length > 0 && r.Repository.Folder.IndexOfAny(Path.GetInvalidPathChars()) < 0)
+                .Where(r => (OwnerOf(r.Repository) ?? r.Repository).Folder.Length > 0 && r.Path.IndexOfAny(Path.GetInvalidPathChars()) < 0)
                 .GroupBy(r => Path.GetFullPath(r.Path), StringComparer.OrdinalIgnoreCase)
                 .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
                 .ToList();
-
-            // Entries of the same clone (a monorepo: e.g. backend at the root and frontend in a
-            // subfolder) share it on purpose, in the same environment: they say so with the same clone URL.
-            var folders = groups.Where(g => !IsSharedClone(g.ToList())).Select(g => g.Key).ToList();
             if (folders.Count > 0)
             {
-                errors.Add($"Two repositories would end up in the same folder: {string.Join(", ", folders)}. If they are parts of the same repository (a monorepo), give them the same clone URL.");
-            }
-
-            foreach (var group in groups.Where(g => IsSharedClone(g.ToList()) && g.First().Environment.Kind == EnvironmentKind.Docker))
-            {
-                errors.Add($"Docker environment {group.First().Number}: {string.Join(", ", group.Select(r => r.Id))} share the clone {group.Key}, but every repository of a Docker environment gets a worktree of its own: include only one of them.");
+                errors.Add($"Two repositories would end up in the same folder: {string.Join(", ", folders)}. If one is part of the other's clone (a monorepo), make it a part (partOf and path).");
             }
         }
     }
-
-    // The same clone: entries of one environment with the same, non-empty clone URL.
-    private static bool IsSharedClone(IReadOnlyList<EnvironmentRepository> group)
-        => group.Select(r => r.Number).Distinct().Count() == 1
-            && group.Select(r => NormalizedCloneUrl(r.Repository)).Distinct(StringComparer.OrdinalIgnoreCase).ToList() is [{ Length: > 0 }];
-
-    private static string NormalizedCloneUrl(RepositoryConfiguration repository)
-    {
-        var url = repository.CloneUrl.Trim().TrimEnd('/');
-        return url.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? url[..^4] : url;
-    }
-
-    /// <summary>The other catalog entries that share this entry's clone in some environment (a monorepo).</summary>
-    public IReadOnlyList<RepositoryConfiguration> SharingCloneWith(RepositoryConfiguration repository)
-        => Repositories
-            .Where(r => !ReferenceEquals(r, repository)
-                && string.Equals(r.Folder, repository.Folder, StringComparison.OrdinalIgnoreCase)
-                && NormalizedCloneUrl(r).Length > 0
-                && string.Equals(NormalizedCloneUrl(r), NormalizedCloneUrl(repository), StringComparison.OrdinalIgnoreCase))
-            .ToList();
 
     private void ValidateTunnels(List<string> errors)
     {
@@ -620,7 +645,8 @@ public sealed partial class AppConfiguration
             errors.Add($"Docker environment {number}: frontend {frontend.Id} has no Dockerfile.");
         }
 
-        foreach (var repository in included)
+        // A part lives in its owner's worktree: folder and source clone are the owner's.
+        foreach (var repository in included.Where(r => !r.IsPart))
         {
             if (!repository.Repository.Folder.Contains(NumberPlaceholder, StringComparison.OrdinalIgnoreCase))
             {
@@ -870,6 +896,21 @@ public abstract class RepositoryConfiguration
     /// <summary>Name of the folder under the root, with {n} in place of the number.</summary>
     [JsonPropertyOrder(-7)]
     public string Folder { get; set; } = string.Empty;
+
+    /// <summary>
+    /// A part of another entry's clone (a monorepo): the id of the entry that owns the clone. A part
+    /// takes clone URL, folder and source clone from it and works in <see cref="PartPath"/>.
+    /// </summary>
+    [JsonPropertyOrder(-7)]
+    public string? PartOf { get; set => field = NullIfBlank(value); }
+
+    /// <summary>A part's folder inside the clone, relative to its root (e.g. src/web).</summary>
+    [JsonPropertyOrder(-7)]
+    [JsonPropertyName("path")]
+    public string? PartPath { get; set => field = NullIfBlank(value); }
+
+    [JsonIgnore]
+    public bool IsPart => PartOf is not null;
 
     /// <summary>The repository's dev tunnel; null = no tunnel.</summary>
     [JsonPropertyOrder(-6)]

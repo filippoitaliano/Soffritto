@@ -1550,15 +1550,26 @@ The fields of each type:
   needed only when the service is not a descendant of its console that the snapshot can follow
   (for example a desktop app started by `dotnet run`, recognised by its Debug exe in the clone).
 
-**One clone, several entries (a monorepo).** Two entries of the same environment may resolve to
-the same folder only if they declare the same `cloneUrl` (with or without `.git`): they are parts
-of one repository, for example a backend at the root and a frontend in a subfolder. The clone is
-cloned once; each card shows the same git state, and pull and branch switch act on the whole
-clone. Their commands run in the clone folder, so the part in a subfolder says so in its own
-commands (`npm run dev --prefix web`, a `setup` with `npm ci --prefix web` and marker
-`web\node_modules`, `envFile` `web\.env`). A Docker environment gives every entry a worktree of its
-own, so it includes only one of them. Without the same `cloneUrl` two entries in the same folder
-remain an error.
+**One clone, several entries (a monorepo).** An entry with `partOf` lives inside another entry's
+clone: `partOf` is the id of the entry that owns the clone and `path` the subfolder the part works
+in. A part has no `cloneUrl`, `folder` or `sourceClone` of its own: they are its owner's, which is
+not itself a part. Everything else of the part (commands, `setup` and its marker, `envFile`,
+`apiProject`, the service recognition) is relative to `path`, as for a repository of its own.
+
+```json
+{ "type": "backend", "id": "api", "cloneUrl": "https://github.com/<owner>/shop.git", "folder": "shop-{n}",
+  "apiProject": "src\\Api" },
+{ "type": "frontend", "id": "web", "partOf": "api", "path": "web", "startCommand": "npm run dev",
+  "setup": { "command": "npm ci", "marker": "node_modules" } }
+```
+
+The clone is cloned once, from the owner's `cloneUrl`. Git belongs to the clone: the owner's card
+shows branch, status, pull, fetch and branch cleanup for the whole repository, the part's card
+shows only its own tools and the line “part of <owner> · <path>”. A reset or “Open in” switches the
+clone once, with the branch asked for the owner or for any of its parts. An environment that
+includes a part includes its owner too. The owner may itself be a `generic` entry with no service,
+when the repository root is only the container of the parts. Two entries resolving to the same
+folder without `partOf` remain an error.
 
 Catalog entry fields related to tunnels and Docker:
 
@@ -1617,7 +1628,7 @@ update them together.
 | Server of another stack (Go, Node, Python, Java) | `generic` with `startCommand` | `process` when the server is a built exe (e.g. `go build -o bin\server.exe . && bin\server.exe` with `server.exe`) |
 | Desktop app (WPF, WinForms, Electron) | `generic` with `startCommand` and `process` | the Debug exe in the clone is recognised, an installed copy elsewhere is not |
 | Static site, library, docs, firmware, CAD, configuration | `generic` | git, VS Code, `extraCommand` for the build or the tests |
-| Several of the above in one repository | one entry per part, same `folder` and `cloneUrl` | see “One clone, several entries” |
+| Several of the above in one repository | one entry for the clone, one with `partOf` and `path` for each part | see “One clone, several entries” |
 
 **Developing Soffritto with Soffritto.** Soffritto is itself a generic repository with a service:
 the Debug build runs next to the installed app (see “Building and publishing”), and `process`

@@ -259,7 +259,7 @@ public sealed class EnvironmentViewModel : ObservableObject
     /// </summary>
     public void RefreshBranches()
     {
-        var present = Repos.Where(repo => repo.ContentVisibility == "Visible").ToList();
+        var present = Repos.Where(repo => repo.ContentVisibility == "Visible" && !repo.IsPart).ToList();
         ChipBranches = present
             .Select(repo => new ChipBranch(repo.IsPrimary ? repo.RepositoryName : repo.Clone, repo.BranchPicker.CurrentBranch ?? "—"))
             .ToList();
@@ -277,7 +277,7 @@ public sealed class EnvironmentViewModel : ObservableObject
     /// </summary>
     public bool IsOnBranches(IReadOnlyList<(string Repository, string Branch)> targets)
         => EnvironmentWork.IsOnBranches(
-            Repos.Select(repo => new WorkRepository(repo.RepositoryName, repo.ContentVisibility == "Visible", repo.BranchPicker.CurrentBranch)),
+            Repos.Where(repo => !repo.IsPart).Select(repo => new WorkRepository(repo.RepositoryName, repo.ContentVisibility == "Visible", repo.BranchPicker.CurrentBranch)),
             targets);
 
     /// <summary>
