@@ -310,7 +310,7 @@ environment start/stop, Refresh, the crossed-out eye that hides the column and, 
 the dot. A database to handle with care is marked “Protected DB” (see `protectedDatabase`); in
 a Docker environment there is no server tag; under the note sit the secondary actions, “Reset to
 dev” (the Reset) and the Tunnel switch. A Docker environment also has the “Docker” tag and, under
-the note, “Repair env” and “Destroy environment” (see “Docker environments”). The card scrolls
+the note, “Reset vars” and “Destroy” (see “Docker environments”). The card scrolls
 together with the repository cards, so it always stays aligned with its column. A hidden column
 disappears completely from the grid, and the state survives a restart. In the window header, next
 to the app buttons, there is a chip per environment (number and dot, the activity in the
@@ -365,7 +365,7 @@ repositories `deck-server`, `deck-backoffice` and `deck-app` and four environmen
 being tried from the phone with the tunnel on, a bug with two migrations to apply, a review with
 branches behind, an out-of-order migration and a tunnel not found, release acceptance testing in a
 Docker environment) with activity rows that change on their own. Names, URLs and people do not
-come from the configuration. The buttons, including “Destroy environment”, “Repair env”, “Reset
+come from the configuration. The buttons, including “Destroy”, “Reset vars”, “Reset
 to dev” and the tunnel switch, respond only in the activity row: no command touches git,
 databases, Docker, tunnels or processes. The pull request panel and the story points meeting are
 fake too, with “Open in” changing the branches only in the cards, and the notes are made up and
@@ -416,7 +416,7 @@ environment, local or Docker, in list order. A local environment (`kind: local`)
 repositories it includes in `<clones folder>\<name with {n}>`, or in its own clones folder if it
 has one. A Docker environment (`kind: docker`) has its worktrees in `<Docker worktree
 folder>\<name with {n}>` (see “Docker environments”). The column of a Docker environment appears
-when the “+” in the header creates it and disappears when “Destroy environment” removes it,
+when the “+” in the header creates it and disappears when “Destroy” removes it,
 without restarting the app.
 The columns are always there: a missing folder shows “folder not found” and starts no reads, and
 with the backend missing neither the migrations nor its dev tunnel start.
@@ -517,7 +517,7 @@ Reset and “Open in” for the environment it belongs to. A Reset that succeeds
 column, as the eye in its header does: the environment is free again. A partial or failed one
 leaves it in view.
 
-While Reset, “Open in”, the “Tunnel” switch or “Repair env” run, the environment card and every
+While Reset, “Open in”, the “Tunnel” switch or “Reset vars” run, the environment card and every
 repository card show the moving stripes for the whole action, not only during its single reads.
 One rule covers every card: if any status dot inside it is loading (git, migrations, dev tunnel,
 preview), the whole card shows the stripes. The stripes and the dot's pulse fade in and out, and stay half a second after a step ends, so the
@@ -754,10 +754,9 @@ A Docker environment is an environment N with `kind: docker`: the repositories a
 created from the source clones, the default backend and frontend run in the `api` and `web`
 containers of the backend repository's compose, and the database is a SQL Server in a `db`
 container, restored from the seed.
-Its column has the “Docker” tag and, on the environment card, “Repair env” and “Destroy
-environment”. A Docker environment is created from the “+” next to the environment numbers in the
+Its column has the “Docker” tag and, on the environment card, “Reset vars” and “Destroy”. A Docker environment is created from the “+” next to the environment numbers in the
 header, which opens the “New Docker environment” panel (number, branch per repository, “Tunnel”,
-“Create”), and destroyed with “Destroy environment” in its column. Seed, Docker disk space and the
+“Create”), and destroyed with “Destroy” in its column. Seed, Docker disk space and the
 global log live in the setup's “Docker” tab; the number of dev migrations missing from the seed
 appears on the “Setup” button.
 
@@ -809,7 +808,7 @@ it was copied earlier, is copied from the repository's “Fallback Docker files�
 `info/exclude` of the source clone's common git folder, which applies to all its worktrees.
 The copies in the worktree are managed by Soffritto: edit them in the fallback folder or in the
 repository, because a change made to the copy is overwritten at the next start and is lost with
-“Destroy environment”.
+“Destroy”.
 
 ### The compose contract
 
@@ -841,7 +840,7 @@ the frontend files, for example `sync` of the sources and `rebuild` on `package.
 successful start of the web the app opens a console
 `AMBIENTI watch-web-<key>` with `docker compose … --profile web watch --no-up web`; the key is the
 project without `soffritto-` (for example `11`). The console closes before the web or the
-environment is stopped and before “Destroy environment”. With the web container running and the
+environment is stopped and before “Destroy”. With the web container running and the
 watch off, the frontend card has an orange dot, and Start rebuilds the image and reopens the
 console.
 
@@ -886,8 +885,7 @@ a new name is created from `origin/dev` (see “Development branch”), after a 
    not have;
 9. `docker compose up -d --build`, then the Compose Watch console.
 
-An error after the registration leaves the entry and the column, and you fix it with “Destroy
-environment”.
+An error after the registration leaves the entry and the column, and you fix it with “Destroy”.
 
 The “Open in” menu of the PR panel also has the “New Docker environment” entry, if the catalog has
 a backend with compose and a source clone: it creates an environment on the first free number
@@ -914,7 +912,7 @@ The logs sit close to what they describe, in sections closed by default:
   the container (`docker compose logs --tail 200 <service>`), re-read every 3 seconds only while
   the section is open;
 - “Logs”, on the Docker environment card: the details of creation, start and stop, Reset,
-  tunnel, “Repair env” and “Destroy environment” for that environment, last 300 lines. It is
+  tunnel, “Reset vars” and “Destroy” for that environment, last 300 lines. It is
   cleared when a new environment is created with the same number;
 - the log in the setup's “Docker” tab holds the global operations (seed, cleanup, compaction,
   tunnel pool) and one outcome line for every environment created or destroyed. A creation that
@@ -943,7 +941,7 @@ re-reads them when the database comes back.
 
 ### Destruction
 
-“Destroy environment” first checks, without changing anything, that no worktree has code to lose:
+“Destroy” first checks, without changing anything, that no worktree has code to lose:
 modified or untracked files, a git operation half done, commits that are on no remote. Then it
 asks for confirmation with the summary and, in order, closes the watch, runs
 `docker compose down -v --remove-orphans` for the environment's project only, removes the images
@@ -1023,8 +1021,8 @@ reads and writes its env file
   host and from the containers), `{poolUrl}` and `{poolUrl:<id>}` (the URL of the pool port of the
   repository or of repository `<id>`).
 
-The worktree's env file is written only at creation and with “Repair env”, never at a start:
-changes made by hand in the worktree stay until “Repair env”. “Repair env”, on the environment
+The worktree's env file is written only at creation and with “Reset vars”, never at a start:
+changes made by hand in the worktree stay until “Reset vars”. “Reset vars”, on the environment
 card, rewrites the worktrees' env files, the containers' env_files and the local files, then
 checks the backend worktree guard; a target file that no longer exists starts again from the
 template environment's constants. The container's env_file is
@@ -1042,11 +1040,11 @@ ignored by git. In the containers the secrets arrive from the env_files in the s
 contain them in clear text. The logs report names and counts, and the compose output goes through
 a filter that strips the env_file values. To rotate a secret you change its source: the container
 receives it at the next start, the worktree with `@CALL` already reads it from the source, the
-other worktrees with “Repair env”. “Preview” in the setup shows the variables on a fictitious slot
+other worktrees with “Reset vars”. “Preview” in the setup shows the variables on a fictitious slot
 with names, classes and origins, never values.
 
 `localFiles` (in the setup “Local files from the template environment”) lists files relative to
-the repository root that, at creation and with “Repair env”, are copied byte for byte from the
+the repository root that, at creation and with “Reset vars”, are copied byte for byte from the
 same repository in the template environment to the worktree: they are for files git does not
 version, like the app files mentioned in “The first Docker environment”. A file the template does
 not have is a warning in the log.
@@ -1192,7 +1190,7 @@ Docker environment tools:
 - `docker_service_logs` — the last lines of `docker compose logs` for a service. Read-only.
 - `apply_docker_migrations` — `dotnet restore` and `dotnet ef database update` of the worktree's
   branch, for all contexts or for one, with the guard on the slot database.
-- `repair_docker_env` — like “Repair env” in the app.
+- `repair_docker_env` — like “Reset vars” in the app.
 
 Local environment tools:
 
@@ -1204,7 +1202,7 @@ Local environment tools:
   tunnel host if it dropped; the stop closes everything, app and bundler included.
 - `pull_repository` — `git pull --ff-only`, like the pull icon.
 - `switch_branch` — `git switch` to a branch among the local and remote ones, like the drop-down.
-- `checkout_local_environment` — like Reset (no branches: every repository on the development
+- `checkout_local_environment` — like “Reset to dev” (no branches: every repository on the development
   branch) and “Open in” (a branch per catalog id): it checks every repository first (fetch, local
   changes, git operation halfway through, detached HEAD, branch present, action in progress, with
   `CheckoutGuard` shared with the app); if one fails nothing changes and the services keep
@@ -1249,8 +1247,7 @@ Tools for every environment, local or Docker:
 - `set_environment_note` — writes the note of an environment; the app shows it right away.
 - `operation_status` — progress, log and outcome of an operation.
 
-Destroying a Docker environment is not among the tools: a person does it with “Destroy
-environment” in the app. Confirmation through MCP elicitation is not reliable: a client can
+Destroying a Docker environment is not among the tools: a person does it with “Destroy” in the app. Confirmation through MCP elicitation is not reliable: a client can
 declare elicitation support and answer on its own with a refusal, without showing anything to the
 person.
 
@@ -1508,7 +1505,7 @@ and the fields of its type, at the same level; `type` can be in any position in 
 environment has its `number` (from 1 to 99), the ids of the `repositories` it includes (the order
 in the column stays the catalog's), `kind` (`local` or `docker`) and, if needed, a `root` of its
 own in place of the clones folder. Entries with `kind: docker` are written and removed by creation
-(the “+” in the header, the PR panel, the MCP server) and by “Destroy environment”.
+(the “+” in the header, the PR panel, the MCP server) and by “Destroy”.
 A local environment can have `protectedDatabase: true` (the “Protected DB” box in the setup): its
 backend's database is protected, for example because others use it too, so app and VSIX read its
 migrations but offer no update, rollback or command copy, the column shows the “Protected DB” tag
@@ -1671,7 +1668,7 @@ first.
 ### Development branch
 
 `dev` is the main development branch, the same for every repository in the catalog
-(`src\Soffritto.Core\GitConventions.cs`): Reset brings the repositories back there, the new
+(`src\Soffritto.Core\GitConventions.cs`): “Reset to dev” brings the repositories back there, the new
 branches of Docker environments are created from `origin/dev`, “Verify seed” and “Align seed”
 compare the seed with the migrations of `origin/dev`. Every repository in the catalog must have it
 on origin. The setup reminds you of this in a light blue note above the catalog, in the
@@ -1694,7 +1691,7 @@ clear text: at the first save it becomes `"patProtected"`.
 It stays the clone's: it is read from the first of the configured appsettings that contains it
 (JSONC, so variants commented out with `//` are ignored), the same one `dotnet ef` uses.
 In a Docker environment that worktree file is written by the `appSettings` adapter at creation and
-with “Repair env”, with the connection to the slot's database (`127.0.0.1,<slot port>`); the
+with “Reset vars”, with the connection to the slot's database (`127.0.0.1,<slot port>`); the
 adapter rewrites the JSON and the file's comments do not survive. The guards in “Database guards”
 check exactly that connection. A local environment can point with its appsettings to the database
 of a Docker environment: the local column then follows the phase of that database (see “Start,

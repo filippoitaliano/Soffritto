@@ -300,7 +300,7 @@ public sealed class DemoViewModel : ObservableObject
             ],
             "ready",
             null));
-        env.Docker.DestroyCommand = Say(env, "demo · “Destroy environment” does not touch containers, worktrees or ports");
+        env.Docker.DestroyCommand = Say(env, "demo · “Destroy” does not touch containers, worktrees or ports");
         env.Docker.RepairEnvCommand = Say(env, "demo · env files not rewritten");
         env.OperationLog!.Append("worktrees created from release/1.9 for deck-server, deck-backoffice and deck-app");
         env.OperationLog.Append("database restored from the seed and migrated: 46 migrations");

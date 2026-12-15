@@ -21,8 +21,7 @@
         <Button DockPanel.Dock="Right"
                 Click="Close_Click"
                 ToolTip="Close (Esc)"
-                Style="{StaticResource IconButton}"
-                Content="&#xE711;" />
+                Style="{StaticResource CloseButton}" />
         <Button DockPanel.Dock="Right"
                 Command="{Binding RefreshCreateCommand}"
                 ToolTip="Reload the suggested number and the branches of the source clones"

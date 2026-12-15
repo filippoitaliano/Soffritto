@@ -212,12 +212,10 @@
                     Click="Close_Click"
                     ToolTip="Close (Esc): the meeting stays where it is"
                     Style="{StaticResource TvTextButton}"
-                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                    FontWeight="Normal"
-                    FontSize="11"
                     Width="26"
                     Padding="0"
-                    Content="&#xE711;" />
+                    Content="Close"
+                    ContentTemplate="{StaticResource CloseGlyph}" />
             <Button DockPanel.Dock="Right"
                     Command="{Binding NewMeetingCommand}"
                     Visibility="{Binding TurnVisibility}"

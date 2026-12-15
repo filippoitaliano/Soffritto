@@ -208,12 +208,12 @@ public static class DockerTools
         => OnSlot(number, OperationCatalog.DockerMigrations, "migrations", new DockerMigrationsArgs(number, context), waitSeconds, cancellationToken);
 
     [McpServerTool(Name = "repair_docker_env", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Rewrites the worktrees' env files and the containers' env_file files of the Docker environment from the configuration (like \"Repair env\" in the app), then checks that the backend points to the slot database. The containers read the env_file files on their next start.")]
+    [Description("Rewrites the worktrees' env files and the containers' env_file files of the Docker environment from the configuration (like \"Reset vars\" in the app), then checks that the backend points to the slot database. The containers read the env_file files on their next start.")]
     public static Task<string> RepairDockerEnv(
         [Description("Docker environment number.")] int number,
         [Description(WaitDescription)] int waitSeconds = 20,
         CancellationToken cancellationToken = default)
-        => OnSlot(number, OperationCatalog.DockerRepair, "repair env", new EnvironmentArgs(number), waitSeconds, cancellationToken);
+        => OnSlot(number, OperationCatalog.DockerRepair, "reset vars", new EnvironmentArgs(number), waitSeconds, cancellationToken);
 
     [McpServerTool(Name = "set_environment_note", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Writes the note of an environment (local or Docker), shown on its column in the app: for example the work it is dedicated to. Replaces the previous note; an empty text clears it.")]

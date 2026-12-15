@@ -935,9 +935,9 @@
       <StackPanel>
         <!-- App row, in the spirit of the Animal Crossing phone: one button per panel (round colored
              icon and label), all on the left, then a dotted separator, the environment chips, another
-             separator and the machine-resources rings. Every element is 10 px from the next. If the
-             window is too narrow the buttons and the chips shrink instead of wrapping (TopBar_SizeChanged). Reads in progress are shown by the island at the
-             top of the window. -->
+             separator, the machine-resources rings, the Update chip and the plain “Refresh all” and
+             “Setup” buttons. Every element is 10 px from the next. If the window is too narrow the
+             buttons and the chips shrink instead of wrapping (TopBar_SizeChanged). -->
         <Grid x:Name="TopBar" Margin="5,9,5,9" SizeChanged="TopBar_SizeChanged">
           <!-- The buttons and the chips can be narrowed with the dotted handle on their right (ShrinkGrip). -->
           <local:ShrinkBox x:Name="TopBarLeftBox" SettingsKey="TopBar.Buttons" HorizontalAlignment="Left" SizeChanged="TopBar_SizeChanged">
@@ -950,12 +950,6 @@
                   Content="&#xEA8F;"
                   local:AppButton.Label="Notifications"
                   local:AppButton.Badge="{Binding Notifications.BadgeText}" />
-          <Button Command="{Binding RefreshAllCommand}"
-                  ToolTip="Reload all idle environments: git fetch, migrations and dev tunnels"
-                  Style="{StaticResource AppButton}"
-                  Tag="#7CC56A"
-                  Content="&#xE72C;"
-                  local:AppButton.Label="Refresh all" />
           <Button x:Name="PullRequestsButton"
                   Click="OpenPullRequests_Click"
                   ToolTip="The pull requests that concern you, grouped by work item"
@@ -976,15 +970,6 @@
                   Tag="#D9544D"
                   Content="&#xE916;"
                   local:AppButton.Label="Pomodoro" />
-          <!-- The badge counts the dev migrations missing from the seed: sync it from the “Docker” tab. -->
-          <Button x:Name="SetupButton"
-                  Click="OpenSetup_Click"
-                  ToolTip="App preferences (theme, kitten, background, demo), environments, repositories, Docker (seed, disk space, logs), tunnels and DevOps"
-                  Style="{StaticResource AppButton}"
-                  Tag="#55B7EA"
-                  Content="&#xE713;"
-                  local:AppButton.Label="Setup"
-                  local:AppButton.Badge="{Binding Docker.MissingBadge}" />
           </StackPanel>
           </local:ShrinkBox>
           <StackPanel x:Name="TopBarChips" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" SizeChanged="TopBar_SizeChanged">
@@ -1001,9 +986,10 @@
                click shows or hides the column, with the chip flipping over like a toggle
                (StatusChip_Click); showing it scrolls it into view. -->
           <!-- No frame around the chips: a caption above (GroupCaption) says what they are. -->
-          <!-- 1.5 px up: the caption's line box has room above the letters, so the block looks
-               centred in the bar when its box sits that much higher. -->
-          <StackPanel VerticalAlignment="Center" RenderTransform="1,0,0,1,0,-1.5">
+          <!-- 2 px up: the caption's line box has room above the letters, so the block looks
+               centred in the bar when its box sits higher. A whole pixel, because a render
+               transform is not rounded and half a pixel blurs the chips' borders. -->
+          <StackPanel VerticalAlignment="Center" RenderTransform="1,0,0,1,0,-2">
             <TextBlock Text="Envs"
                        Style="{StaticResource GroupCaption}"
                        Background="Transparent"
@@ -1073,7 +1059,7 @@
                text: the outer one is the disk, the inner one the RAM, each filled by how much is
                used and coloured by how full it is. Hovering shows the two bars with their figures.
                The source is static: it stays even when the Ctrl+D demo changes the DataContext. -->
-          <StackPanel VerticalAlignment="Center" RenderTransform="1,0,0,1,0,-1.5">
+          <StackPanel VerticalAlignment="Center" RenderTransform="1,0,0,1,0,-2">
           <TextBlock Text="Perf" Style="{StaticResource GroupCaption}" HorizontalAlignment="Center" Margin="0,0,0,1" />
           <!-- As tall as the chips, so caption and rings make a block as tall as “Envs” and its chips. -->
           <local:LoadRings x:Name="TopBarMeter"
@@ -1119,7 +1105,7 @@
                tooltip says the state; a click opens the Updates panel. The source is static, like
                Perf: the Ctrl+D demo shows the real state. -->
           <StackPanel VerticalAlignment="Center"
-                      RenderTransform="1,0,0,1,0,-1.5"
+                      RenderTransform="1,0,0,1,0,-2"
                       Margin="12,0,0,0"
                       DataContext="{x:Static vm:UpdatesViewModel.Current}">
             <TextBlock Text="Update" Style="{StaticResource GroupCaption}" />
@@ -1136,6 +1122,27 @@
                 <local:StatusDot Color="{Binding Color}" IsLoading="{Binding IsBusy}" DotSize="8" Width="8" Height="8" Margin="6,0,0,0" />
               </StackPanel>
             </Button>
+          </StackPanel>
+          <!-- A caption above, like Envs, Perf and Update. -->
+          <StackPanel VerticalAlignment="Center"
+                      RenderTransform="1,0,0,1,0,-2"
+                      Margin="10,0,0,0">
+          <TextBlock Text="Actions" Style="{StaticResource GroupCaption}" />
+          <StackPanel Orientation="Horizontal">
+            <Button Command="{Binding RefreshAllCommand}"
+                    ToolTip="Reload all idle environments: git fetch, migrations and dev tunnels"
+                    Style="{StaticResource TextButton}"
+                    Margin="0,0,5,0"
+                    Content="Refresh all" />
+            <!-- The badge counts the dev migrations missing from the seed: sync it from the “Docker” tab. -->
+            <Button x:Name="SetupButton"
+                    Click="OpenSetup_Click"
+                    ToolTip="App preferences (theme, kitten, background, demo), environments, repositories, Docker (seed, disk space, logs), tunnels and DevOps"
+                    Style="{StaticResource TextButton}"
+                    Margin="0"
+                    Content="Setup"
+                    local:AppButton.Badge="{Binding Docker.MissingBadge}" />
+          </StackPanel>
           </StackPanel>
           <TextBlock DockPanel.Dock="Left"
                      Text="{Binding DemoBanner}"
@@ -1281,7 +1288,7 @@
                                   Margin="6,0,4,0" />
                       </StackPanel>
                       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <!-- Only in Docker environments: “Destroy environment” and “Repair env”. The env files of local
+                        <!-- Only in Docker environments: “Destroy” and “Reset vars”. The env files of local
                              environments realign by themselves on every full reload (EnvironmentController.Refresh). -->
                         <Button Command="{Binding Docker.DestroyCommand}"
                                 IsEnabled="{Binding IsNotBusy}"
@@ -1289,14 +1296,14 @@
                                 ToolTip="Destroy the environment: containers and database volume, worktrees (only if they have no code to lose), slot folder, api and web images, pool ports and entry. Branches and the note remain"
                                 ToolTipService.ShowOnDisabled="True"
                                 Style="{StaticResource TextButton}"
-                                Content="Destroy environment" />
+                                Content="Destroy" />
                         <Button Command="{Binding Docker.RepairEnvCommand}"
                                 IsEnabled="{Binding IsNotBusy}"
                                 Visibility="{Binding KindBadgeVisibility}"
                                 ToolTip="Rewrite the worktrees' env files and the containers' env_file from the configuration; values set by hand that the slot cannot compute are kept"
                                 ToolTipService.ShowOnDisabled="True"
                                 Style="{StaticResource TextButton}"
-                                Content="Repair env" />
+                                Content="Reset vars" />
                         <!-- Reset: same logic as the PR checkout, with every repository on dev. -->
                         <Button Command="{Binding ResetCommand}"
                                 ToolTip="Stop the whole environment, app included, and if the repositories are clean bring them back to dev with a pull"
@@ -1305,7 +1312,7 @@
                       </StackPanel>
                     </DockPanel>
                     <!-- Only in Docker environments: the environment's operations log
-                         (create, start, stop, repair env, destroy). -->
+                         (create, start, stop, reset vars, destroy). -->
                     <ContentControl Content="{Binding OperationLog}"
                                     ContentTemplate="{StaticResource LogSectionTemplate}"
                                     Visibility="{Binding KindBadgeVisibility}"

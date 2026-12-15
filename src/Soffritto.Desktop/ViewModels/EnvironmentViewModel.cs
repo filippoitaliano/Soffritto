@@ -110,7 +110,7 @@ public sealed class EnvironmentViewModel : ObservableObject
 
     public string ServerTagToolTip => $"Server of the backend's database, from its appsettings: {ServerTag}";
 
-    /// <summary>Operations log of the Docker environment (create, start, stop, repair env, destroy); null for a local one.</summary>
+    /// <summary>Operations log of the Docker environment (create, start, stop, reset vars, destroy); null for a local one.</summary>
     public LogSectionViewModel? OperationLog { get; }
 
     /// <summary>

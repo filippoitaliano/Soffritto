@@ -263,22 +263,22 @@
           <Button DockPanel.Dock="Right"
                   Click="Close_Click"
                   ToolTip="Close the panel (Esc)"
-                  Style="{StaticResource IconButton}"
-                  Content="&#xE711;" />
+                  Style="{StaticResource CloseButton}" />
+          <!-- 8 px between the header buttons: the close button brings its own 4 on the left (IconButton). -->
           <Button DockPanel.Dock="Right"
                   Command="{Binding RefreshCommand}"
                   ToolTip="Reload the pull requests from Azure DevOps"
-                  Style="{StaticResource AppButton}"
-                  Tag="#7CC56A"
-                  Content="&#xE72C;"
-                  local:AppButton.Label="Refresh" />
+                  Style="{StaticResource TextButton}"
+                  Margin="0,0,4,0"
+                  VerticalAlignment="Center"
+                  Content="Refresh" />
           <Button DockPanel.Dock="Right"
                   Click="SwitchSide_Click"
                   ToolTip="Move the panel to the other side of the window"
-                  Style="{StaticResource AppButton}"
-                  Tag="#7B8CDE"
-                  Content="&#xE8AB;"
-                  local:AppButton.Label="Switch side" />
+                  Style="{StaticResource TextButton}"
+                  Margin="0,0,8,0"
+                  VerticalAlignment="Center"
+                  Content="Switch side" />
           <StackPanel VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="Pull request" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" />

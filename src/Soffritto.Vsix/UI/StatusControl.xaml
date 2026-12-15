@@ -52,6 +52,8 @@
               <Border x:Name="Veil" Background="White" Opacity="0" CornerRadius="13" />
               <Border BorderBrush="#2E000000" BorderThickness="0,0,0,3" CornerRadius="13" />
               <Border BorderBrush="#40FFFFFF" BorderThickness="0,1,0,0" CornerRadius="13" />
+              <!-- The app's thin outline on every button (Theme.ChipOutline): a mid grey that reads on both VS themes. -->
+              <Border BorderBrush="#33808080" BorderThickness="1" CornerRadius="13" />
               <Border Margin="0,0,0,1">
                 <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False" />
               </Border>
@@ -846,18 +848,19 @@
                   <Ellipse.ToolTip>
                     <StackPanel>
                       <TextBlock Text="{Binding TunnelHostToolTip}" />
+                      <!-- Why it is not read or not shared: as in the app, the section shows no text for it. -->
+                      <TextBlock Text="{Binding TunnelDetail}" Visibility="{Binding TunnelDetailVisibility}" />
                       <TextBlock Text="{Binding TunnelStamp}" Style="{DynamicResource DotStamp}" />
                     </StackPanel>
                   </Ellipse.ToolTip>
                 </Ellipse>
                 <TextBlock DockPanel.Dock="Left" Text="{Binding TunnelExpander.Glyph}" Style="{DynamicResource ExpanderGlyph}" />
                 <TextBlock DockPanel.Dock="Left" Text="&#xE774;" Style="{DynamicResource CardIcon}" />
-                <TextBlock Text="{Binding TunnelLine}" Style="{DynamicResource CardTitle}" />
+                <!-- A fixed title, as in the app: the tunnel's name (or “not read”, “not shared”) is in the tooltip. -->
+                <TextBlock Text="Devtunnel" ToolTip="{Binding TunnelLine}" Style="{DynamicResource CardTitle}" />
               </DockPanel>
             </Grid>
             <StackPanel Visibility="{Binding TunnelExpander.BodyVisibility}">
-              <TextBlock Text="{Binding TunnelDetail}" Visibility="{Binding TunnelDetailVisibility}" Style="{DynamicResource Hint}" />
-
               <!-- One row per port: number in the badge, host without scheme, copy and open in the
                    browser. The pill appears for a port that does not respond or for the copy. -->
               <Border Style="{DynamicResource LaneFrame}" Visibility="{Binding TunnelPortsVisibility}">
@@ -958,6 +961,8 @@
                           <Ellipse.ToolTip>
                             <StackPanel>
                               <TextBlock Text="{Binding Counters}" />
+                              <!-- No note on view, as in the app: it is in the dot's tooltip. -->
+                              <TextBlock Text="{Binding Note}" Visibility="{Binding NoteVisibility}" />
                               <TextBlock Text="{Binding Stamp}" Style="{DynamicResource DotStamp}" />
                             </StackPanel>
                           </Ellipse.ToolTip>
@@ -976,8 +981,6 @@
                     </Grid>
 
                     <StackPanel Visibility="{Binding Expander.BodyVisibility}">
-                      <TextBlock Text="{Binding Note}" Visibility="{Binding NoteVisibility}" Style="{DynamicResource Hint}" />
-
                       <Border Style="{DynamicResource LaneFrame}" Visibility="{Binding RecentVisibility}">
                         <ItemsControl ItemsSource="{Binding Recent}" AlternationCount="1000">
                           <ItemsControl.ItemTemplate>
@@ -1030,28 +1033,38 @@
           </StackPanel>
 
           <!-- Configuration, database, git or action errors: visible even with the card collapsed,
-               because they are the premise for reading the rest. Low-alpha red. -->
-          <Border CornerRadius="12"
-                  Background="#1FE5484D"
-                  BorderBrush="#59E5484D"
-                  BorderThickness="1"
-                  Padding="8,7"
-                  Margin="0,8,0,0"
-                  Visibility="{Binding ErrorVisibility}">
-            <DockPanel LastChildFill="True">
-              <Border DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="8" Background="#E5484D" VerticalAlignment="Top" Margin="0,0,8,0">
-                <TextBlock Text="&#10005;" Foreground="White" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0" />
-              </Border>
-              <TextBlock Text="{Binding ErrorLine}" TextWrapping="Wrap" FontSize="11" VerticalAlignment="Center" />
-            </DockPanel>
-          </Border>
+               because they are the premise for reading the rest. The app's error FlashCard: dashed soft red
+               frame, 17 px round badge with the cross drawn on a 16x16 grid, 12 px text. The tints sit
+               between the app's light and dark ones, and the fill covers the card so nothing shows through. -->
+          <Grid Margin="0,8,0,0" Visibility="{Binding ErrorVisibility}">
+            <Border CornerRadius="10" Background="{DynamicResource {x:Static vs:EnvironmentColors.ToolWindowBackgroundBrushKey}}" />
+            <!-- Dashed frame like the app's note box: a Rectangle, because a Border cannot dash its stroke. -->
+            <Border CornerRadius="10"
+                    Background="#24CA685F"
+                    Padding="8,7,10,7">
+              <DockPanel LastChildFill="True">
+                <Grid DockPanel.Dock="Left" Width="17" Height="17" Margin="0,-1,8,0" VerticalAlignment="Top">
+                  <Ellipse Fill="#CA685F" />
+                  <Viewbox>
+                    <Grid Width="16" Height="16">
+                      <Path Data="M5.4,5.4 L10.6,10.6 M10.6,5.4 L5.4,10.6" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Grid>
+                  </Viewbox>
+                </Grid>
+                <TextBlock Text="{Binding ErrorLine}" TextWrapping="Wrap" FontSize="12" VerticalAlignment="Center" />
+              </DockPanel>
+            </Border>
+            <!-- Over the fill, so the whole stroke shows, as thick as the note box's. -->
+            <Rectangle RadiusX="10" RadiusY="10" Stroke="#CA685F" StrokeThickness="1.2" StrokeDashArray="4 3" SnapsToDevicePixels="True" />
+          </Grid>
         </StackPanel>
       </Border>
 
     </StackPanel>
   </ScrollViewer>
 
-  <!-- Minimal footer as in the app: the version, on the VS environment background. -->
+  <!-- Minimal footer with the version, on the VS environment background: the app shows it in the window
+       title, which a VS tool window does not have. -->
   <Border Grid.Row="2" Visibility="{Binding MainVisibility}">
     <TextBlock HorizontalAlignment="Center" Margin="0,2,0,5" FontSize="10" Opacity="0.6">
       <Run Text="{Binding AppVersion, Mode=OneWay}" />

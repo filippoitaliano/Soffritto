@@ -457,37 +457,37 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    // "Repair env": rewrites the env files of the worktrees and containers, then reads the column again.
+    // "Reset vars": rewrites the env files of the worktrees and containers, then reads the column again.
     // An error stays in the activity line: the reread would cover it with "ready".
     private static async Task RepairEnvAsync(EnvironmentViewModel environment, EnvironmentController controller, CancellationToken cancellationToken)
     {
         if (!environment.IsNotBusy)
         {
-            environment.ActivityLine = "Repair env not started: an action is in progress";
+            environment.ActivityLine = "Reset vars not started: an action is in progress";
             return;
         }
 
         environment.BeginEnvironmentAction();
         try
         {
-            environment.Report("repair env: rewriting the env files of the worktrees and containers…");
+            environment.Report("reset vars: rewriting the env files of the worktrees and containers…");
             var configuration = ActiveConfiguration.Current;
             var error = await Task.Run(
                 () => Soffritto.Core.Docker.DockerEnvironmentProvisioner.RepairEnvAsync(
                     configuration,
                     environment.Number,
-                    line => environment.Report($"repair env: {line}"),
+                    line => environment.Report($"reset vars: {line}"),
                     cancellationToken),
                 cancellationToken).ConfigureAwait(false);
             if (error is not null)
             {
-                environment.Report($"Repair env failed: {error}");
+                environment.Report($"Reset vars failed: {error}");
                 return;
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            environment.Report($"Repair env failed: {ex.Message}");
+            environment.Report($"Reset vars failed: {ex.Message}");
             return;
         }
         finally

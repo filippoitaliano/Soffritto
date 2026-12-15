@@ -102,8 +102,7 @@
         <Button DockPanel.Dock="Right"
                 Click="Close_Click"
                 ToolTip="Close the panel (Esc)"
-                Style="{StaticResource IconButton}"
-                Content="&#xE711;" />
+                Style="{StaticResource CloseButton}" />
         <Button DockPanel.Dock="Right"
                 Command="{Binding DismissAllCommand}"
                 Visibility="{Binding DismissAllVisibility}"

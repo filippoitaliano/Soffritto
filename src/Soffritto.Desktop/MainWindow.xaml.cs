@@ -582,7 +582,8 @@ public partial class MainWindow : Window
         }
     }
 
-    // One row: app buttons, separator, chips, separator, resource rings. Every element is 10 px from the
+    // One row: app buttons, separator, chips, separator, resource rings, Update chip, Refresh all and
+    // Setup (these last ones never shrink). Every element is 10 px from the
     // next (the app buttons carry 5 px on each side, AppButton). When the window is too narrow the bar
     // does not wrap: the buttons and the chips give up the missing room, each in proportion to how much
     // it can still shrink, and what they hide comes into view with the mouse wheel (ShrinkBox).

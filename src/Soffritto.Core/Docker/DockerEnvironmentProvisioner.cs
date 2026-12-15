@@ -26,7 +26,7 @@ public sealed record DockerCreateRequest(
 /// <summary>
 /// The lifecycle of a Docker environment: creation (entry in config.json, worktrees from the source
 /// clones, env, database from the seed, containers from the backend's compose file), starting and stopping the
-/// containers, "Repair env" and destruction without losing code. Every action on the
+/// containers, "Reset vars" and destruction without losing code. Every action on the
 /// database or start of the api goes through the guards of <see cref="DatabaseGuard"/>.
 /// </summary>
 public static class DockerEnvironmentProvisioner
@@ -147,7 +147,7 @@ public static class DockerEnvironmentProvisioner
 
         log($"environment {number} registered in config.json");
         onRegistered(definition);
-        var leftover = $"; the entry of environment {number} stays and is removed with Destroy environment";
+        var leftover = $"; the entry of environment {number} stays and is removed with Destroy";
 
         // 4. Worktrees.
         foreach (var entry in entries)
@@ -191,7 +191,7 @@ public static class DockerEnvironmentProvisioner
                 : $"URL of port {assignment!.Port} of {entry.Id} not published yet: turn \"Tunnel\" off and on again in the environment header");
         }
 
-        // 6. Env: the worktree file (only at creation and with Repair env) and the containers' env_file.
+        // 6. Env: the worktree file (only at creation and with Reset vars) and the containers' env_file.
         if (await WriteEnvAsync(working, slot, local: true, log, ct).ConfigureAwait(false) is { } envError)
         {
             return envError + leftover;
@@ -360,7 +360,7 @@ public static class DockerEnvironmentProvisioner
 
         foreach (var entry in slot.Repositories.Where(r => Directory.Exists(r.Path)))
         {
-            // Leftover of an interrupted Destroy environment: git already removed files and registration, not the folder.
+            // Leftover of an interrupted Destroy: git already removed files and registration, not the folder.
             if (!GitDirectory.Exists(entry.Path) && IsEmptyFolder(entry.Path))
             {
                 try
@@ -527,7 +527,7 @@ public static class DockerEnvironmentProvisioner
         => $"{ComposePrefix(slot)} --profile {ComposeRunner.WebProfile} watch --no-up {slot.WebService}";
 
     /// <summary>
-    /// "Repair env": rewrites the worktrees' env files (a target that no longer exists starts again
+    /// "Reset vars": rewrites the worktrees' env files (a target that no longer exists starts again
     /// from the template constants) and the containers' env_files, then checks that the backend
     /// worktree points to the slot database. Error or null.
     /// </summary>
@@ -563,7 +563,7 @@ public static class DockerEnvironmentProvisioner
         return urls;
     }
 
-    // Env of all repositories: with local the worktree file (creation, Repair env), always
+    // Env of all repositories: with local the worktree file (creation, Reset vars), always
     // the containers' env_file. Only names and counts go to the log.
     private static bool IsEmptyFolder(string path) => !Directory.EnumerateFileSystemEntries(path).Any();
 

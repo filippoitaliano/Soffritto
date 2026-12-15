@@ -511,7 +511,7 @@ internal sealed class StatusViewModel : NotifyPropertyChangedObject
     private string notePlaceholder = string.Empty;
     private string noteVisibility = "Collapsed";
 
-    /// <summary>"ENVIRONMENT 1", like the app's column header; empty until the clone is known.</summary>
+    /// <summary>"ENV 1", like the app's column header; empty until the clone is known.</summary>
     [DataMember]
     public string EnvironmentTitle { get => environmentTitle; private set => SetProperty(ref environmentTitle, value); }
 
@@ -611,7 +611,7 @@ internal sealed class StatusViewModel : NotifyPropertyChangedObject
 
     internal void ShowNote(string environment, string text)
     {
-        EnvironmentTitle = $"ENVIRONMENT {environment}";
+        EnvironmentTitle = $"ENV {environment}";
         NotePlaceholder = $"add a note to environment {environment}…";
         NoteVisibility = "Visible";
 

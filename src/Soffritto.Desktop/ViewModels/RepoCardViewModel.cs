@@ -165,7 +165,7 @@ public sealed class RepoCardViewModel : ObservableObject
 
     private bool isEnvironmentBusy;
 
-    /// <summary>An action on the whole environment (reset, “Open in”, tunnel, repair env) is running: every card shows it, for all its length.</summary>
+    /// <summary>An action on the whole environment (reset, “Open in”, tunnel, reset vars) is running: every card shows it, for all its length.</summary>
     public bool IsEnvironmentBusy
     {
         get => isEnvironmentBusy;

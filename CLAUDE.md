@@ -36,8 +36,8 @@
 - The third number of `<Version>` is a running counter that never resets: when the major or the
   minor goes up, the third number continues from its previous value (1.0.159 → 2.0.160, not
   2.0.0).
-- There is a single version for exe and VSIX: the footer of both shows it, and the VSIX installer
-  updates nothing if the version does not change.
+- There is a single version for exe and VSIX: the exe shows it in the window title, the VSIX in
+  its footer, and the VSIX installer updates nothing if the version does not change.
 - Changes that touch only documentation or rules (README, `docs/`, `CLAUDE.md`, `.claude/`) leave
   the version as it is.
 

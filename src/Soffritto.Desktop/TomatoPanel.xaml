@@ -40,8 +40,7 @@
         <Button DockPanel.Dock="Right"
                 Click="Close_Click"
                 ToolTip="Close the panel (Esc): the timer keeps running"
-                Style="{StaticResource IconButton}"
-                Content="&#xE711;" />
+                Style="{StaticResource CloseButton}" />
         <Button DockPanel.Dock="Right"
                 Click="OpenInBrowser_Click"
                 ToolTip="Open the tomato timer in the default browser"

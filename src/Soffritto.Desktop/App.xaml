@@ -110,7 +110,9 @@
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
       <Setter Property="FontWeight" Value="Normal" />
-      <Setter Property="FontSize" Value="13" />
+      <!-- Even, like the 26 px button: an odd glyph box lands on half a pixel and layout rounding
+           moves it up and left. -->
+      <Setter Property="FontSize" Value="12" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
@@ -127,8 +129,35 @@
               <Border Margin="0,0,0,1">
                 <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False" />
               </Border>
+              <!-- AppButton.Badge: the same notification badge as the app buttons (AppButton). -->
+              <Border x:Name="Badge"
+                      MinWidth="18"
+                      Height="18"
+                      CornerRadius="9"
+                      Background="#1D63ED"
+                      BorderBrush="White"
+                      BorderThickness="2"
+                      Padding="4,0"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Top"
+                      Margin="0,-7,-7,0"
+                      IsHitTestVisible="False">
+                <TextBlock Text="{Binding (local:AppButton.Badge), RelativeSource={RelativeSource TemplatedParent}}"
+                           Foreground="White"
+                           FontFamily="{StaticResource Rounded}"
+                           FontSize="11"
+                           FontWeight="Bold"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+              </Border>
             </Grid>
             <ControlTemplate.Triggers>
+              <Trigger Property="local:AppButton.Badge" Value="">
+                <Setter TargetName="Badge" Property="Visibility" Value="Collapsed" />
+              </Trigger>
+              <Trigger Property="local:AppButton.Badge" Value="{x:Null}">
+                <Setter TargetName="Badge" Property="Visibility" Value="Collapsed" />
+              </Trigger>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Veil" Property="Opacity" Value="0.3" />
                 <Trigger.EnterActions>
@@ -213,6 +242,26 @@
       </Style.Triggers>
     </Style>
 
+    <!-- The X of the close buttons, drawn instead of the font glyph: the glyph's ink sits 0.45 px left of
+         its box and layout rounding moved it another half pixel, so it looked off centre. A 10 px box:
+         even, so it lands on whole pixels in the centre of a 26 px button. The stroke follows the
+         button's Foreground. -->
+    <DataTemplate x:Key="CloseGlyph">
+      <Grid Width="10" Height="10">
+        <Path Data="M1.5,1.5 L8.5,8.5 M8.5,1.5 L1.5,8.5"
+              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+              StrokeThickness="1.25"
+              StrokeStartLineCap="Round"
+              StrokeEndLineCap="Round" />
+      </Grid>
+    </DataTemplate>
+
+    <!-- Round button that closes a panel: IconButton with the drawn X. -->
+    <Style x:Key="CloseButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+      <Setter Property="Content" Value="Close" />
+      <Setter Property="ContentTemplate" Value="{StaticResource CloseGlyph}" />
+    </Style>
+
     <!-- 1 px up: button labels (Reset, VS, Genapi…) almost never have descenders and Nunito
          reserves room for them below, so centered on the line they looked high next to the
          glyphs. -->
@@ -263,7 +312,7 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
-    <!-- App button (the header's app row, Refresh in the PR panel), like the apps on the Animal
+    <!-- App button (the header's app row and the panels' own actions), like the apps on the Animal
          Crossing phone: a colored pill (the color in Tag) holding the glyph (Content) and the
          label (AppButton.Label) in white, with a dark lip at the bottom. No glow outside the
          button: on hover the pill lightens and bounces a little bigger (BackEase), on press it
@@ -922,11 +971,12 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="local:FlashCard">
+            <!-- Dashed frame like the environment note box (NoteBox): a Rectangle, because a Border
+                 cannot dash its stroke. -->
+            <Grid>
             <Border x:Name="Frame"
                     Background="{DynamicResource Theme.FlashInfoFill}"
-                    BorderBrush="{DynamicResource Theme.FlashInfoBorder}"
-                    BorderThickness="1"
-                    CornerRadius="12"
+                    CornerRadius="10"
                     Padding="8,7,10,7">
               <DockPanel>
                 <!-- The symbols are drawn on a 16x16 grid, so they sit exactly in the centre: a font
@@ -962,23 +1012,33 @@
                 </ContentPresenter>
               </DockPanel>
             </Border>
+            <!-- Over the fill, so the whole stroke shows, as thick as the note box's; in the badge colour, so it
+                 stands out from the fill as the note's ochre does from the card. -->
+            <Rectangle x:Name="Edge"
+                       RadiusX="10"
+                       RadiusY="10"
+                       Stroke="{DynamicResource Theme.FlashInfoBadge}"
+                       StrokeThickness="1.2"
+                       StrokeDashArray="4 3"
+                       SnapsToDevicePixels="True" />
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="Kind" Value="Success">
                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Theme.FlashSuccessFill}" />
-                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Theme.FlashSuccessBorder}" />
+                <Setter TargetName="Edge" Property="Stroke" Value="{DynamicResource Theme.FlashSuccessBadge}" />
                 <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Theme.FlashSuccessBadge}" />
                 <Setter TargetName="Shape" Property="Data" Value="{x:Null}" />
                 <Setter TargetName="Stroke" Property="Data" Value="M4.8,8.4 L7.1,10.6 L11.3,5.7" />
               </Trigger>
               <Trigger Property="Kind" Value="Warning">
                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Theme.FlashWarningFill}" />
-                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Theme.FlashWarningBorder}" />
+                <Setter TargetName="Edge" Property="Stroke" Value="{DynamicResource Theme.FlashWarningBadge}" />
                 <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Theme.FlashWarningBadge}" />
                 <Setter TargetName="Shape" Property="Data" Value="M7,3.9 H9 V9.7 H7 Z M8,10.9 A1.15,1.15 0 1 1 7.99,10.9 Z" />
               </Trigger>
               <Trigger Property="Kind" Value="Error">
                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Theme.FlashErrorFill}" />
-                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Theme.FlashErrorBorder}" />
+                <Setter TargetName="Edge" Property="Stroke" Value="{DynamicResource Theme.FlashErrorBadge}" />
                 <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Theme.FlashErrorBadge}" />
                 <Setter TargetName="Shape" Property="Data" Value="{x:Null}" />
                 <Setter TargetName="Stroke" Property="Data" Value="M5.4,5.4 L10.6,10.6 M10.6,5.4 L5.4,10.6" />

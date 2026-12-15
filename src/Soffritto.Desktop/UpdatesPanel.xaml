@@ -30,8 +30,7 @@
         <Button DockPanel.Dock="Right"
                 Click="Close_Click"
                 ToolTip="Close (Esc)"
-                Style="{StaticResource IconButton}"
-                Content="&#xE711;" />
+                Style="{StaticResource CloseButton}" />
         <TextBlock Text="Updates" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
       </DockPanel>
 

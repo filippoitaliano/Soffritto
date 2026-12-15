@@ -223,8 +223,7 @@
                 DockPanel.Dock="Right"
                 Click="Close_Click"
                 ToolTip="Close without saving (Esc)"
-                Style="{StaticResource IconButton}"
-                Content="&#xE711;" />
+                Style="{StaticResource CloseButton}" />
         <StackPanel>
           <TextBlock Text="Setup" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" />
           <TextBlock x:Name="DemoHint" FontSize="12.5" Opacity="0.7" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed"
@@ -416,7 +415,7 @@
             <!-- The development branch convention: the value comes from GitConventions. -->
             <local:FlashCard Kind="Info" Margin="0,0,0,14">
               <TextBlock TextWrapping="Wrap">
-                <Run Text="Every repository must have the branch" /> <Run Text="{x:Static core:GitConventions.DevelopmentBranch}" FontFamily="Cascadia Mono, Consolas" FontWeight="Bold" /> <Run Text="on origin: “Reset” brings the repositories back there, and new branches of Docker environments are created from" /> <Run Text="{x:Static core:GitConventions.RemoteDevelopmentBranch}" FontFamily="Cascadia Mono, Consolas" /><Run Text="." />
+                <Run Text="Every repository must have the branch" /> <Run Text="{x:Static core:GitConventions.DevelopmentBranch}" FontFamily="Cascadia Mono, Consolas" FontWeight="Bold" /> <Run Text="on origin: “Reset to dev” brings the repositories back there, and new branches of Docker environments are created from" /> <Run Text="{x:Static core:GitConventions.RemoteDevelopmentBranch}" FontFamily="Cascadia Mono, Consolas" /><Run Text="." />
               </TextBlock>
             </local:FlashCard>
             <ItemsControl ItemsSource="{Binding Repositories}">
@@ -470,7 +469,7 @@
                       </Grid>
 
                       <!-- Backend fields -->
-                      <Expander Style="{StaticResource Group}" Header="Backend" Tag="Kestrel startup, connection string and migrations · paths relative to the clone" IsExpanded="True" Visibility="{Binding BackendVisibility}">
+                      <Expander Style="{StaticResource Group}" Header="Backend" Tag="Kestrel startup, connection string and migrations · paths relative to the clone" Visibility="{Binding BackendVisibility}">
                         <StackPanel>
                           <UniformGrid Columns="3">
                             <StackPanel Style="{StaticResource FormField}">
@@ -543,7 +542,7 @@
                       </Expander>
 
                       <!-- Frontend fields -->
-                      <Expander Style="{StaticResource Group}" Header="Frontend" Tag="commands and dev server port" IsExpanded="True" Visibility="{Binding FrontendVisibility}">
+                      <Expander Style="{StaticResource Group}" Header="Frontend" Tag="commands and dev server port" Visibility="{Binding FrontendVisibility}">
                         <UniformGrid Columns="3">
                           <StackPanel Style="{StaticResource FormField}">
                             <local:FieldLabel Text="Start command" Info="The command the card's start button runs in a console, in the clone folder." />
@@ -573,7 +572,7 @@
                       </Expander>
 
                       <!-- App fields -->
-                      <Expander Style="{StaticResource Group}" Header="App" Tag="commands" IsExpanded="True" Visibility="{Binding AppVisibility}">
+                      <Expander Style="{StaticResource Group}" Header="App" Tag="commands" Visibility="{Binding AppVisibility}">
                         <UniformGrid Columns="3">
                           <StackPanel Style="{StaticResource FormField}">
                             <local:FieldLabel Text="Start command" Info="The command the card's start button runs in a console, in the clone folder." />
@@ -669,7 +668,7 @@
                           <UniformGrid Columns="2">
                             <StackPanel Style="{StaticResource FormField}">
                               <local:FieldLabel Text="Local files from the model environment" Hint="One per line, relative to the root"
-                                                Info="Files copied byte for byte from the same repository of the model environment into the worktree, when the environment is created and with “Repair env”. Don't put the env file or the secrets file here: the Env group writes them." />
+                                                Info="Files copied byte for byte from the same repository of the model environment into the worktree, when the environment is created and with “Reset vars”. Don't put the env file or the secrets file here: the Env group writes them." />
                               <TextBox Text="{Binding DockerLocalFilesText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" AcceptsReturn="True" MinHeight="48" />
                             </StackPanel>
                           </UniformGrid>
@@ -680,7 +679,7 @@
                       <Expander Style="{StaticResource Group}" Header="Env" Tag="Docker environments only · the repository's environment variables">
                         <StackPanel>
                           <local:FlashCard Kind="Info" Margin="0,0,14,14">
-                            <TextBlock TextWrapping="Wrap" Text="A Docker environment receives three kinds of variables: constants, copied from the model environment; secrets, read from their file; per-environment values, computed below. The worktree receives them in the env file (on creation and with “Repair env”), the container at every start." />
+                            <TextBlock TextWrapping="Wrap" Text="A Docker environment receives three kinds of variables: constants, copied from the model environment; secrets, read from their file; per-environment values, computed below. The worktree receives them in the env file (on creation and with “Reset vars”), the container at every start." />
                           </local:FlashCard>
                           <StackPanel Orientation="Horizontal" Margin="0,0,14,14">
                             <Button Content="Suggested values" Command="{Binding ProposeEnvCommand}" Style="{StaticResource TextButton}" Margin="0"
@@ -858,7 +857,7 @@
             </StackPanel>
             <TextBlock Text="Each environment is a column of the app, with the repositories ticked here." Style="{StaticResource SectionHint}" />
             <local:FlashCard Kind="Info" Margin="0,0,0,14">
-              <TextBlock TextWrapping="Wrap" Text="A local environment is made of clones on the PC, with services started in consoles: these are the non-Docker environments, and they are added and removed here. Docker environments are not in this list: they are created from the “+” next to the environment numbers in the header, and removed with “Destroy environment” in their column." />
+              <TextBlock TextWrapping="Wrap" Text="A local environment is made of clones on the PC, with services started in consoles: these are the non-Docker environments, and they are added and removed here. Docker environments are not in this list: they are created from the “+” next to the environment numbers in the header, and removed with “Destroy” in their column." />
             </local:FlashCard>
             <Border Style="{StaticResource FormCard}">
               <StackPanel>

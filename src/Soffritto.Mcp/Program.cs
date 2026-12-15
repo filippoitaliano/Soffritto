@@ -24,7 +24,7 @@ builder.Services
         + "LOCAL: clones on this machine, where people also work by hand; the tools do what the app's buttons do. "
         + "Services (Kestrel, dev server, app, bundler) start and stop with start_local_service / stop_local_service "
         + "and start_local_environment / stop_local_environment, in consoles detached from the server. Git: pull_repository "
-        + "(fast-forward only), switch_branch, checkout_local_environment (every repository onto a branch, like Reset and "
+        + "(fast-forward only), switch_branch, checkout_local_environment (every repository onto a branch, like \"Reset to dev\" and "
         + "\"Open in\": it checks them all first and changes nothing if one is not clean). Irreversible actions go in two steps: "
         + "prune_branches, apply_local_migrations and update_local_database_to first return a plan and a confirmation code; "
         + "show the plan to the person and call again with confirm = code only if they agree. A local environment with "
@@ -49,7 +49,7 @@ builder.Services
         + "Long operations (create, start, migrations, git, extra command) run in a worker process of their own: the response "
         + "contains an id to follow with operation_status, and the operation goes on even if this server or the session ends. "
         + "One operation at a time runs on an environment. A Docker environment can only be destroyed from the app: a "
-        + "person does it with \"Destroy environment\" on the environment's column, so whoever asks to destroy one "
+        + "person does it with \"Destroy\" on the environment's column, so whoever asks to destroy one "
         + "should be pointed to that button. When the work is done, leave the environment running unless the "
         + "person using it says otherwise.")
     .WithStdioServerTransport()

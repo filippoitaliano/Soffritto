@@ -4,7 +4,7 @@ namespace Soffritto.Core;
 public static class GitConventions
 {
     /// <summary>
-    /// The main development branch: Reset brings repositories back to it, new Docker environment
+    /// The main development branch: Reset to dev brings repositories back to it, new Docker environment
     /// branches are created from it, and "Verify seed" and "Align seed" compare against its
     /// migrations. Every repository in the catalog must have it on origin.
     /// </summary>
