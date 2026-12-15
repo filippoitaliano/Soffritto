@@ -31,7 +31,6 @@ public sealed class DemoViewModel : ObservableObject
 
     // The answer to a click stays visible for a few ticks before the script resumes.
     private readonly Dictionary<EnvironmentViewModel, int> heldUntil = [];
-    private bool isLoading;
     private int tick;
 
     public DemoViewModel(string appVersion)
@@ -109,8 +108,6 @@ public sealed class DemoViewModel : ObservableObject
 
     public double ColumnsMinWidth => MainViewModel.MinWidthOf(Environments);
 
-    public bool IsLoading { get => isLoading; private set => SetProperty(ref isLoading, value); }
-
     public ICommand RefreshAllCommand { get; }
 
     public void Start()
@@ -152,7 +149,7 @@ public sealed class DemoViewModel : ObservableObject
     }
 
     // As in real environments: a pulsing light-blue dot during an action (the line ends with an
-    // ellipsis), green on "ready", grey on the outcome of a finished action. The top bar follows.
+    // ellipsis), green on "ready", grey on the outcome of a finished action.
     private void SetActivity(EnvironmentViewModel env, string line)
     {
         env.ActivityLine = line;
@@ -169,8 +166,6 @@ public sealed class DemoViewModel : ObservableObject
                 env.EndOperation();
             }
         }
-
-        IsLoading = Environments.Any(e => e.IsLoading);
     }
 
     // All good: the tournament story is tested from the phone, through the tunnel.

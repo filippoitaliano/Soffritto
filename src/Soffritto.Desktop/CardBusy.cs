@@ -48,6 +48,20 @@ public static class CardBusy
         typeof(CardBusy),
         new PropertyMetadata(0));
 
+    /// <summary>
+    /// Prefix of the two theme colours of the stripes, <c>{Palette}Light</c> and <c>{Palette}Warm</c>.
+    /// The default is the cards' cream; a layer over another background names its own tones.
+    /// </summary>
+    public static readonly DependencyProperty PaletteProperty = DependencyProperty.RegisterAttached(
+        "Palette",
+        typeof(string),
+        typeof(CardBusy),
+        new PropertyMetadata("Theme.Busy"));
+
+    public static string GetPalette(DependencyObject element) => (string)element.GetValue(PaletteProperty);
+
+    public static void SetPalette(DependencyObject element, string value) => element.SetValue(PaletteProperty, value);
+
     public static bool GetIsBusy(DependencyObject element) => (bool)element.GetValue(IsBusyProperty);
 
     public static void SetIsBusy(DependencyObject element, bool value) => element.SetValue(IsBusyProperty, value);
@@ -136,9 +150,10 @@ public static class CardBusy
             hold.Stop();
             fadeOut++;
 
-            // The shades come from the card theme (Theme.BusyLight/BusyWarm), day or night.
-            var light = border.TryFindResource("Theme.BusyLight") as Color? ?? Colors.White;
-            var warm = border.TryFindResource("Theme.BusyWarm") as Color? ?? Colors.White;
+            // The shades come from the theme (Theme.BusyLight/BusyWarm, or the border's Palette), day or night.
+            var palette = GetPalette(border);
+            var light = border.TryFindResource(palette + "Light") as Color? ?? Colors.White;
+            var warm = border.TryFindResource(palette + "Warm") as Color? ?? Colors.White;
 
             if (brush is null)
             {

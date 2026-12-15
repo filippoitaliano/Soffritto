@@ -1128,7 +1128,7 @@
          something to scroll. Horizontally the grid is as wide as the viewport, but never less
          than ColumnsMinWidth (MinWidth wins over Width): below that threshold the columns don't
          shrink and the horizontal scroll appears. -->
-    <ScrollViewer x:Name="BodyScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextElement.Foreground="{DynamicResource Theme.Text}">
+    <ScrollViewer x:Name="BodyScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FocusVisualStyle="{x:Null}" TextElement.Foreground="{DynamicResource Theme.Text}">
       <ItemsControl x:Name="BodyColumns"
                     ItemsSource="{Binding Environments}"
                     MinWidth="{Binding ColumnsMinWidth}"
@@ -1431,17 +1431,6 @@
             Panel.ZIndex="5">
       <local:StoryPointsMeetingPanel x:Name="Meeting" Margin="8" />
     </Border>
-
-    <!-- Reads in progress: the island rises from the bottom left, above the columns and below the
-         panels. With the mouse over it, it slides to the right side, and from there back to the
-         left: it never covers what you are looking at. -->
-    <local:LoadingIsland Grid.Row="1"
-                         HorizontalAlignment="Left"
-                         VerticalAlignment="Bottom"
-                         Margin="18,0,18,14"
-                         FromBottom="True"
-                         DodgesMouse="True"
-                         Panel.ZIndex="4" />
 
     <!-- Card of a header chip: it appears when hovering the chip, centered below it, and stays
          open while the mouse moves from the chip to the card (MainWindow.xaml.cs, ChipCard_*).

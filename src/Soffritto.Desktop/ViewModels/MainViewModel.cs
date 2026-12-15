@@ -16,7 +16,6 @@ public sealed class MainViewModel : ObservableObject
 
     // Wakes the process scan right after a start or a stop, without waiting for the next round.
     private readonly SemaphoreSlim scanRequested = new(0);
-    private bool isLoading;
     private int activeOperations;
 
     public MainViewModel(IReadOnlyList<EnvironmentLayout> layouts)
@@ -128,9 +127,6 @@ public sealed class MainViewModel : ObservableObject
 
     public static double MinWidthOf(IEnumerable<EnvironmentViewModel> environments)
         => environments.Count(e => !e.IsCollapsed) * ColumnWidth;
-
-    /// <summary>True while at least one read or action is running in an environment: it animates the top bar.</summary>
-    public bool IsLoading { get => isLoading; private set => SetProperty(ref isLoading, value); }
 
     public ICommand RefreshAllCommand { get; }
 
@@ -619,19 +615,7 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    private void BeginOperation()
-    {
-        if (Interlocked.Increment(ref activeOperations) == 1)
-        {
-            IsLoading = true;
-        }
-    }
+    private void BeginOperation() => Interlocked.Increment(ref activeOperations);
 
-    private void EndOperation()
-    {
-        if (Interlocked.Decrement(ref activeOperations) == 0)
-        {
-            IsLoading = false;
-        }
-    }
+    private void EndOperation() => Interlocked.Decrement(ref activeOperations);
 }

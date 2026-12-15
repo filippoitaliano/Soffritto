@@ -80,21 +80,9 @@
   <SolidColorBrush x:Key="Theme.OpaqueTagBorder" Color="#3F5E7A" />
   <SolidColorBrush x:Key="Theme.MeterTrack" Color="#14FFFFFF" />
   <SolidColorBrush x:Key="Theme.MeterSeparator" Color="#33FFFFFF" />
-  <!-- LoadingIsland: the pill, its border, halo, dots and text. -->
-  <LinearGradientBrush x:Key="Theme.IslandBackground" StartPoint="0,0" EndPoint="0,1">
-    <GradientStop Offset="0" Color="#E04A4540" />
-    <GradientStop Offset="1" Color="#E0332F2B" />
-  </LinearGradientBrush>
-  <LinearGradientBrush x:Key="Theme.IslandBorder" StartPoint="0,0" EndPoint="1,1">
-    <GradientStop Offset="0" Color="#90F2E6CC" />
-    <GradientStop Offset="0.5" Color="#30C8BBA2" />
-    <GradientStop Offset="1" Color="#70F2E6CC" />
-  </LinearGradientBrush>
-  <LinearGradientBrush x:Key="Theme.IslandDot" StartPoint="0,0" EndPoint="1,1">
-    <GradientStop Offset="0" Color="#FFFFFF" />
-    <GradientStop Offset="1" Color="#E6DCC8" />
-  </LinearGradientBrush>
-  <SolidColorBrush x:Key="Theme.IslandHalo" Color="#8C8273" />
-  <SolidColorBrush x:Key="Theme.IslandText" Color="White" />
+  <!-- Stripes over a panel's base (CardBusy.Palette="Theme.PanelBusy"): clear bands and slightly
+       lighter ones, so the background keeps its tone and only the stripes appear, as on the cards. -->
+  <Color x:Key="Theme.PanelBusyLight">#00FFFFFF</Color>
+  <Color x:Key="Theme.PanelBusyWarm">#0EFFE6CC</Color>
   <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#80CDBDA6" />
 </ResourceDictionary>
