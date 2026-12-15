@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Soffritto.Desktop.Infrastructure;
 
 namespace Soffritto.Desktop.ViewModels;
@@ -81,6 +82,13 @@ public sealed class PullRequestNotifications : ObservableObject
     // session: the first read becomes the baseline and does not notify what came before.
     private Dictionary<string, int>? baseline;
 
+    private static readonly TimeSpan UndoWindow = TimeSpan.FromSeconds(30);
+
+    private readonly DispatcherTimer undoTimer = new() { Interval = UndoWindow };
+
+    // The notifications removed by the last "mark all as read", while Undo can still bring them back.
+    private List<PullRequestNotification>? dismissed;
+
     /// <param name="filePath">Where notifications and baseline are saved; null for the demo, which lives in memory.</param>
     /// <param name="notifyFirstRead">True in the demo: without a baseline, even the first read turns into notifications.</param>
     public PullRequestNotifications(string? filePath, bool notifyFirstRead = false)
@@ -88,6 +96,8 @@ public sealed class PullRequestNotifications : ObservableObject
         this.filePath = filePath;
         baseline = notifyFirstRead ? [] : null;
         DismissAllCommand = new RelayCommand(_ => DismissAll());
+        UndoDismissAllCommand = new RelayCommand(_ => UndoDismissAll());
+        undoTimer.Tick += (_, _) => EndUndo();
         Load();
         Items.CollectionChanged += (_, _) => OnCountChanged();
     }
@@ -113,6 +123,10 @@ public sealed class PullRequestNotifications : ObservableObject
 
     public ICommand DismissAllCommand { get; }
 
+    public string UndoDismissAllVisibility => dismissed is null ? "Collapsed" : "Visible";
+
+    public ICommand UndoDismissAllCommand { get; }
+
     /// <summary>The newly created notifications, in the order they arrived.</summary>
     public event Action<IReadOnlyList<PullRequestNotification>>? Added;
 
@@ -132,7 +146,8 @@ public sealed class PullRequestNotifications : ObservableObject
         var announced = Items.Select(n => n.Id).ToHashSet();
         return () =>
         {
-            announced.IntersectWith(Items.Select(n => n.Id));
+            // The ones waiting for Undo stay announced, so bringing them back does not announce them again.
+            announced.IntersectWith(Items.Concat(dismissed ?? []).Select(n => n.Id));
             return Items.Reverse().Where(n => announced.Add(n.Id)).Select(n => n.Text).ToList();
         };
     }
@@ -150,7 +165,7 @@ public sealed class PullRequestNotifications : ObservableObject
             current[alert.Key] = alert;
         }
 
-        foreach (var item in Items)
+        foreach (var item in Items.Concat(dismissed ?? []))
         {
             item.IsResolved = !current.ContainsKey(item.Key);
         }
@@ -206,8 +221,42 @@ public sealed class PullRequestNotifications : ObservableObject
 
     private void DismissAll()
     {
+        if (Items.Count == 0)
+        {
+            return;
+        }
+
+        dismissed = [.. Items];
         Items.Clear();
         Save();
+        undoTimer.Stop();
+        undoTimer.Start();
+        OnPropertyChanged(nameof(UndoDismissAllVisibility));
+    }
+
+    // A notification that arrived in the meantime on the same work replaces the old one, as in Update.
+    private void UndoDismissAll()
+    {
+        if (dismissed is null)
+        {
+            return;
+        }
+
+        var keys = Items.Select(n => n.Key).ToHashSet();
+        foreach (var item in dismissed.Where(n => !keys.Contains(n.Key)))
+        {
+            Items.Insert(Items.TakeWhile(n => n.Created >= item.Created).Count(), item);
+        }
+
+        EndUndo();
+        Save();
+    }
+
+    private void EndUndo()
+    {
+        undoTimer.Stop();
+        dismissed = null;
+        OnPropertyChanged(nameof(UndoDismissAllVisibility));
     }
 
     private void OnCountChanged()

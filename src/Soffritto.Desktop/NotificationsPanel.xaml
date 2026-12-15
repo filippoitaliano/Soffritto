@@ -112,6 +112,14 @@
                 Tag="#6BB36B"
                 Content="&#xE73E;"
                 local:AppButton.Label="Mark all as read" />
+        <Button DockPanel.Dock="Right"
+                Command="{Binding UndoDismissAllCommand}"
+                Visibility="{Binding UndoDismissAllVisibility}"
+                ToolTip="Bring back the notifications just marked as read"
+                Style="{StaticResource AppButton}"
+                Tag="#E0A458"
+                Content="&#xE7A7;"
+                local:AppButton.Label="Undo" />
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="Notifications" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" />
           <TextBlock Text="{Binding Summary}" FontSize="12" Opacity="0.55" Margin="1,1,0,0" />
