@@ -13,21 +13,30 @@ public static class ComposeRunner
 {
     public const string WebProfile = "web";
 
-    /// <summary>The compose file used with -f: always the one at the root of the backend worktree.</summary>
-    public static string ComposePath(DockerSlot slot)
-        => Path.Combine(slot.BackendWorktree ?? throw new InvalidOperationException("The slot has no backend."),slot.Backend!.Repository.DockerCompose);
+    /// <summary>The compose files used with -f, in merge order: the backend's, inside its worktree.</summary>
+    public static IReadOnlyList<string> ComposePaths(DockerSlot slot)
+    {
+        var worktree = slot.BackendWorktree ?? throw new InvalidOperationException("The slot has no backend.");
+        return slot.Backend!.Repository.DockerComposeFiles.Select(f => Path.Combine(worktree, f)).ToList();
+    }
+
+    /// <summary>The -f options of the compose files, without the override.</summary>
+    public static string ComposeFileOptions(DockerSlot slot) => string.Join(' ', ComposePaths(slot).Select(f => $"-f \"{f}\""));
 
     /// <summary>
     /// The Docker files at the worktree root: a versioned (not ignored) file is used; a missing
     /// or ignored one (an earlier copy) is copied from the fallback and excluded from git in the
-    /// clone's common folder. One log line per file, without contents. Error or null.
+    /// clone's common folder. One log line per file, without contents. The files in
+    /// <paramref name="optional"/> are skipped when neither the worktree nor the fallback has them.
+    /// Error or null.
     /// </summary>
     public static async Task<string?> EnsureDockerFilesAsync(
         string worktree,
         string? fallbackFolder,
         IReadOnlyList<string> files,
         Action<string> log,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IReadOnlySet<string>? optional = null)
     {
         var isGit = GitDirectory.Exists(worktree);
         if (!isGit)
@@ -55,6 +64,12 @@ public static class ComposeRunner
             }
 
             var source = string.IsNullOrWhiteSpace(fallbackFolder) ? null : Path.Combine(fallbackFolder, file);
+            if (!present && optional?.Contains(file) == true && (source is null || !File.Exists(source)))
+            {
+                log($"{file}: none, the build context's .dockerignore applies");
+                continue;
+            }
+
             if (source is null || !File.Exists(source))
             {
                 return present
@@ -93,12 +108,8 @@ public static class ComposeRunner
                 continue;
             }
 
-            var repository = entry.Repository;
-            var dockerfile = repository.DockerDockerfile;
-            List<string> files = repository.Type == RepositoryType.Backend
-                ? [repository.DockerCompose, dockerfile, $"{dockerfile}.dockerignore"]
-                : [dockerfile, $"{dockerfile}.dockerignore"];
-            if (await EnsureDockerFilesAsync(entry.Path, repository.Docker?.FilesFallback, files, log, ct).ConfigureAwait(false) is { } error)
+            var (root, files, optional) = DockerFilesOf(entry);
+            if (await EnsureDockerFilesAsync(root, FallbackOf(entry), files, log, ct, optional).ConfigureAwait(false) is { } error)
             {
                 return error;
             }
@@ -106,6 +117,31 @@ public static class ComposeRunner
 
         return null;
     }
+
+    /// <summary>
+    /// The Docker files of a containerized repository, relative to the root of its worktree (for a
+    /// part, with its path in front): the compose files (backend), the Dockerfile and its
+    /// &lt;Dockerfile&gt;.dockerignore, which is optional (the build context's .dockerignore applies without it).
+    /// </summary>
+    public static (string Root, List<string> Files, IReadOnlySet<string> Optional) DockerFilesOf(EnvironmentRepository entry)
+    {
+        var repository = entry.Repository;
+        var dockerfile = repository.DockerDockerfile;
+        var ignore = $"{dockerfile}.dockerignore";
+        List<string> files = repository.Type == RepositoryType.Backend
+            ? [.. repository.DockerComposeFiles, dockerfile, ignore]
+            : [dockerfile, ignore];
+        if (repository.PartPath is { } part)
+        {
+            files = files.Select(f => Path.Combine(part, f)).ToList();
+            ignore = Path.Combine(part, ignore);
+        }
+
+        return (entry.ClonePath, files, new HashSet<string>([ignore], StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The fallback Docker files folder: a part's is a checkout of the whole repository, like its owner's.</summary>
+    public static string? FallbackOf(EnvironmentRepository entry) => entry.Repository.Docker?.FilesFallback is { Length: > 0 } folder ? folder : null;
 
     /// <summary>
     /// slot.env with the contract's variables: contexts, Dockerfiles relative to the context, ports,
@@ -118,7 +154,7 @@ public static class ComposeRunner
             return "the slot has no backend with a published port";
         }
 
-        var sql = c.PrimarySeed()?.Seed?.SqlServer ?? new SqlServerSeedConfiguration();
+        var database = slot.Database;
         var web = slot.Frontend;
         var webPort = web is null ? null : slot.PortOf(web);
 
@@ -135,10 +171,21 @@ public static class ComposeRunner
             ("WEB_HOST_PORT", (webPort ?? apiPort).Host.ToString()),
             ("WEB_ENV_FILE", Slash(EnvResolver.ContainerEnvPath(slot, web ?? backend))),
             ("DB_HOST_PORT", slot.DatabasePort.ToString()),
-            ("DB_IMAGE", sql.Image),
-            ("DB_PASSWORD", sql.Password),
-            ("DB_MEMORY_LIMIT_MB", sql.MemoryLimitMb.ToString()),
+            ("DB_IMAGE", database.Image),
+            ("DB_PASSWORD", database.Password),
+            ("DB_MEMORY_LIMIT_MB", database.MemoryLimitMb.ToString()),
+            ("DB_NAME", database.DatabaseName),
+            ("DB_USER", database.User),
         };
+
+        // The official image's variables: a compose file that interpolates them (with or without a
+        // default) gets the slot database's name, user and password.
+        if (database.Provider == DatabaseProvider.PostgreSql)
+        {
+            values.Add(("POSTGRES_DB", database.DatabaseName));
+            values.Add(("POSTGRES_USER", database.User));
+            values.Add(("POSTGRES_PASSWORD", database.Password));
+        }
 
         var text = new StringBuilder();
         foreach (var (name, value) in values)
@@ -166,22 +213,50 @@ public static class ComposeRunner
     }
 
     /// <summary>
-    /// soffritto.override.yaml with the data folder's label on every compose service
-    /// (from config --services): Soffritto adds it, even on an old fallback compose file.
+    /// soffritto.override.yaml with the data folder's label on every compose service (from config):
+    /// Soffritto adds it, even on an old fallback compose file. It also isolates the slot from the
+    /// other environments when the compose file does not: a fixed container_name is reset (the
+    /// project names the containers), and the ports of a service that does not publish exactly the
+    /// slot's ones on 127.0.0.1 are replaced by them (none for a service that has no slot port).
+    /// A compose file written for the slot gets the label only.
     /// </summary>
     public static async Task<string?> WriteOverrideAsync(DockerSlot slot, CancellationToken ct = default)
     {
-        var services = await RunRawAsync(slot, $"{Profile(slot)}config --services", includeOverride: false, timeoutSeconds: 60, ct: ct).ConfigureAwait(false);
-        if (!services.Success)
+        var config = await RunRawAsync(slot, $"{Profile(slot)}config --format json", includeOverride: false, timeoutSeconds: 60, ct: ct).ConfigureAwait(false);
+        if (!config.Success)
         {
-            return $"docker compose config --services: {Filter(slot, services.Tail(3))}";
+            return $"docker compose config: {Filter(slot, config.Tail(3))}";
         }
 
-        var names = services.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
-        var text = new StringBuilder("# Generated by Soffritto: data folder label on every service\nservices:\n");
-        foreach (var name in names)
+        List<ComposeService> services;
+        try
         {
-            text.Append($"  {name}:\n    labels:\n      {DockerNames.LabelKey}: \"{DockerNames.DataFolderTag}\"\n");
+            services = ComposeService.Parse(config.StandardOutput);
+        }
+        catch (JsonException)
+        {
+            return "docker compose config --format json: unreadable output";
+        }
+
+        var text = new StringBuilder(OverrideText(slot, services));
+
+        // The web's Compose Watch opens only if the compose file declares it for the web service.
+        try
+        {
+            var noWatch = Path.Combine(slot.ComposeFolder, DockerSlot.NoWatchFile);
+            if (slot.WebService is { } web && services.FirstOrDefault(s => string.Equals(s.Name, web, StringComparison.Ordinal)) is { HasWatch: false })
+            {
+                Directory.CreateDirectory(slot.ComposeFolder);
+                File.WriteAllText(noWatch, $"the {web} service declares no develop.watch\n");
+            }
+            else if (File.Exists(noWatch))
+            {
+                File.Delete(noWatch);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return $"watch marker not written: {ex.Message}";
         }
 
         try
@@ -289,6 +364,33 @@ public static class ComposeRunner
             : $"project {slot.Project} exists but does not belong to this data folder (label {DockerNames.LabelKey} {(string.IsNullOrEmpty(label) ? "missing" : label)}): leaving it alone";
     }
 
+    /// <summary>The override's text for the services compose resolves (see <see cref="WriteOverrideAsync"/>).</summary>
+    public static string OverrideText(DockerSlot slot, IReadOnlyList<ComposeService> services)
+    {
+        var text = new StringBuilder("# Generated by Soffritto: data folder label on every service, slot isolation where the compose file needs it\nservices:\n");
+        foreach (var service in services)
+        {
+            text.Append($"  {service.Name}:\n    labels:\n      {DockerNames.LabelKey}: \"{DockerNames.DataFolderTag}\"\n");
+            if (service.HasContainerName)
+            {
+                text.Append("    container_name: !reset null\n");
+            }
+
+            var expected = slot.Ports
+                .Where(p => string.Equals(p.Service, service.Name, StringComparison.Ordinal))
+                .Select(p => new ComposePort("127.0.0.1", p.Host.ToString(System.Globalization.CultureInfo.InvariantCulture), p.Container))
+                .ToList();
+            if (!service.Ports.OrderBy(p => p.ToString()).SequenceEqual(expected.OrderBy(p => p.ToString())))
+            {
+                text.Append(expected.Count == 0
+                    ? "    ports: !reset []\n"
+                    : $"    ports: !override\n{string.Concat(expected.Select(p => $"      - \"{p}\"\n"))}");
+            }
+        }
+
+        return text.ToString();
+    }
+
     private static Task<ProcessOutcome> RunRawAsync(
         DockerSlot slot,
         string arguments,
@@ -297,7 +399,7 @@ public static class ComposeRunner
         Action<string>? onOutputLine = null,
         CancellationToken ct = default)
     {
-        var files = $"-f \"{ComposePath(slot)}\"" + (includeOverride ? $" -f \"{slot.OverridePath}\"" : string.Empty);
+        var files = ComposeFileOptions(slot) + (includeOverride ? $" -f \"{slot.OverridePath}\"" : string.Empty);
         return DockerCli.RunAsync(
             $"compose -p {slot.Project} {files} --env-file \"{slot.SlotEnvPath}\" {arguments}",
             slot.ComposeFolder,
@@ -350,4 +452,46 @@ public static class ComposeRunner
     private static bool NeedsQuotes(string value) => value.Any(ch => char.IsWhiteSpace(ch) || ch is '#' or '$' or '"' or '`');
 
     private static string DisplayFallback(string? folder) => string.IsNullOrWhiteSpace(folder) ? "(empty fallback)" : folder;
+}
+
+/// <summary>A published port as compose resolves it: host address (empty = every address), host port, container port.</summary>
+public sealed record ComposePort(string HostIp, string Published, int Target)
+{
+    public override string ToString() => HostIp.Length > 0 ? $"{HostIp}:{Published}:{Target}" : $"{Published}:{Target}";
+}
+
+/// <summary>A service of the resolved compose file: name, whether it fixes container_name, published ports.</summary>
+public sealed record ComposeService(string Name, bool HasContainerName, IReadOnlyList<ComposePort> Ports, bool HasWatch = false)
+{
+    /// <summary>The services of docker compose config --format json.</summary>
+    public static List<ComposeService> Parse(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var result = new List<ComposeService>();
+        if (!document.RootElement.TryGetProperty("services", out var services) || services.ValueKind != JsonValueKind.Object)
+        {
+            return result;
+        }
+
+        foreach (var service in services.EnumerateObject())
+        {
+            var ports = new List<ComposePort>();
+            if (service.Value.TryGetProperty("ports", out var list) && list.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var port in list.EnumerateArray())
+                {
+                    var hostIp = port.TryGetProperty("host_ip", out var ip) ? ip.GetString() ?? string.Empty : string.Empty;
+                    var published = port.TryGetProperty("published", out var p) ? p.ToString() : string.Empty;
+                    var target = port.TryGetProperty("target", out var t) && t.TryGetInt32(out var number) ? number : 0;
+                    ports.Add(new ComposePort(hostIp, published, target));
+                }
+            }
+
+            var hasName = service.Value.TryGetProperty("container_name", out var name) && name.ValueKind == JsonValueKind.String && name.GetString()?.Length > 0;
+            var hasWatch = service.Value.TryGetProperty("develop", out var develop) && develop.ValueKind == JsonValueKind.Object && develop.TryGetProperty("watch", out _);
+            result.Add(new ComposeService(service.Name, hasName, ports, hasWatch));
+        }
+
+        return result;
+    }
 }

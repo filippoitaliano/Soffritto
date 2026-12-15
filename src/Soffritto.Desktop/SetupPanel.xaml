@@ -656,7 +656,7 @@
                       <Expander Style="{StaticResource Group}" Header="Docker" Tag="Docker environments only · worktrees, compose and containers">
                         <StackPanel>
                           <local:FlashCard Kind="Info" Margin="0,0,14,14">
-                            <TextBlock TextWrapping="Wrap" Text="Compose, Dockerfile, service and ports show the type's default value until you change them; paths are relative to the repository root. Only the environment's default backend and frontend run in the containers." />
+                            <TextBlock TextWrapping="Wrap" Text="Compose, Dockerfile, service and ports show the type's default value until you change them; paths are relative to the repository root (for a part, to its path). Only the environment's default backend and frontend run in the containers. A compose file not written for Soffritto works too: fixed container names and ports are replaced by the slot's ones." />
                           </local:FlashCard>
                           <StackPanel Style="{StaticResource FormField}" Visibility="{Binding CloneVisibility}">
                             <local:FieldLabel Text="Source clone" LockText="{Binding DockerLockToolTip}"
@@ -671,8 +671,13 @@
                           <UniformGrid Columns="4">
                             <StackPanel Style="{StaticResource FormField}" Visibility="{Binding ComposeVisibility}">
                               <local:FieldLabel Text="Compose" LockText="{Binding DockerLockToolTip}"
-                                                Info="The Docker environment's compose file, with the api, web and database services. It lives in the backend repository." />
+                                                Info="The Docker environment's compose file, with the api, web and database services. It lives in the backend repository. Several files are separated by ';' and merged in order (e.g. docker-compose.yml;docker-compose.override.yml)." />
                               <TextBox Text="{Binding DockerCompose, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding IsDockerLocked}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource FormField}" Visibility="{Binding ComposeVisibility}">
+                              <local:FieldLabel Text="Migrator service"
+                                                Info="The compose service that applies the migrations and exits (e.g. a console project that runs them). Empty: Soffritto applies them with dotnet ef. With a migrator, creation runs it with docker compose run; dotnet ef stays available on the card." />
+                              <TextBox Text="{Binding DockerMigrator, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
                             </StackPanel>
                             <StackPanel Style="{StaticResource FormField}">
                               <local:FieldLabel Text="Dockerfile"
@@ -831,13 +836,13 @@
                               <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Style="{StaticResource FormField}">
-                              <local:FieldLabel Text="Type" Info="The seed's database: it decides how it is restored and saved." />
+                              <local:FieldLabel Text="Type" Info="The Docker environments' database engine: it decides the database container, the connections and how the seed is restored and saved." />
                               <ComboBox ItemsSource="{x:Static vm:RepositoryCardEditor.SeedKindOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                         SelectedValue="{Binding SeedKind}" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Style="{StaticResource FormField}">
                               <local:FieldLabel Text="Seed file"
-                                                Info="A .bak, or a .7z containing a single .bak; full path. “Align seed” (Docker tab) writes a new file next to this one and puts its path here: to go back, restore the previous path." />
+                                                Info="SQL Server: a .bak, or a .7z containing a single .bak. PostgreSQL: a pg_dump file, .dump (custom format) or .sql. Full path. Empty: the environments' database starts empty and the migrations build it. “Align seed” (Docker tab) writes a new file next to this one (or in the seeds folder) and puts its path here: to go back, restore the previous path." />
                               <DockPanel>
                                 <Button DockPanel.Dock="Right" Content="Browse…" Click="BrowseSeed_Click" Style="{StaticResource TextButton}" Margin="8,0,0,0" />
                                 <TextBox Text="{Binding SeedPath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
@@ -846,7 +851,7 @@
                           </Grid>
                           <UniformGrid Columns="3">
                             <StackPanel Style="{StaticResource FormField}">
-                              <local:FieldLabel Text="SQL Server image" Info="The SQL Server Docker image for the environments' databases and for the seed's temporary container." />
+                              <local:FieldLabel Text="{Binding SeedEngine, StringFormat='{}{0} image'}" Info="The Docker image of the engine, for the environments' databases and for the seed's temporary container." />
                               <TextBox Text="{Binding SeedImage, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
                             </StackPanel>
                             <StackPanel Style="{StaticResource FormField}">
@@ -857,18 +862,22 @@
                               <local:FieldLabel Text="Database service" LockText="{Binding DockerLockToolTip}" Info="The name of the database service in the backend's compose file." />
                               <TextBox Text="{Binding SeedService, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding IsDockerLocked}" />
                             </StackPanel>
-                            <StackPanel Style="{StaticResource FormField}">
-                              <local:FieldLabel Text="SQL Server password" LockText="{Binding DockerLockToolTip}" Info="The SQL Server password in the containers. It is not a secret: it only protects containers reachable from 127.0.0.1, holding development data." />
-                              <TextBox Text="{Binding SeedPassword, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding IsDockerLocked}" />
+                            <StackPanel Style="{StaticResource FormField}" Visibility="{Binding PostgreSqlVisibility}">
+                              <local:FieldLabel Text="PostgreSQL user" LockText="{Binding DockerLockToolTip}" Info="The user the environments connect with: the slot sets POSTGRES_USER to it, so the compose file can use it." />
+                              <TextBox Text="{Binding SeedUser, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding IsDockerLocked}" />
                             </StackPanel>
                             <StackPanel Style="{StaticResource FormField}">
+                              <local:FieldLabel Text="{Binding SeedEngine, StringFormat='{}{0} password'}" LockText="{Binding DockerLockToolTip}" Info="The database password in the containers. It is not a secret: it only protects containers reachable from 127.0.0.1, holding development data." />
+                              <TextBox Text="{Binding SeedPassword, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding IsDockerLocked}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource FormField}" Visibility="{Binding SqlServerVisibility}">
                               <local:FieldLabel Text="Memory (MB)" Info="SQL Server's memory cap in each container (MSSQL_MEMORY_LIMIT_MB). At least 512." />
                               <TextBox Text="{Binding SeedMemoryText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
                             </StackPanel>
                           </UniformGrid>
                           <DockPanel Margin="0,0,14,12">
                             <Button DockPanel.Dock="Left" Content="Verify seed" Command="{Binding VerifySeedCommand}" IsEnabled="{Binding CanVerifySeed}" Style="{StaticResource TextButton}" Margin="0" VerticalAlignment="Top"
-                                    ToolTip="Restore the seed in a temporary SQL Server and compare it with the migrations of the development branch (or of the model environment's backend). Works on the fields shown, even unsaved." />
+                                    ToolTip="Restore the seed in a temporary database container and compare it with the migrations of the development branch (or of the model environment's backend). Works on the fields shown, even unsaved." />
                             <TextBlock Text="{Binding SeedVerifyText}" VerticalAlignment="Center" Margin="10,0,0,0" FontSize="13" TextWrapping="Wrap" />
                           </DockPanel>
                         </StackPanel>

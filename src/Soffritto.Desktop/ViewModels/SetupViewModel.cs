@@ -1168,16 +1168,59 @@ public sealed class RepositoryCardEditor : ObservableObject
         set => EditDocker(d => d.LocalFiles = SplitList(value, ['\r', '\n']));
     }
 
-    /// <summary>The seed persistence systems: currently only SQL Server.</summary>
-    public static IReadOnlyList<SeedKindOption> SeedKindOptions { get; } = [new(SeedKind.SqlServer, "SQL Server")];
+    /// <summary>The seed persistence systems: the database engine of the Docker environments.</summary>
+    public static IReadOnlyList<SeedKindOption> SeedKindOptions { get; } = [new(SeedKind.SqlServer, "SQL Server"), new(SeedKind.PostgreSql, "PostgreSQL")];
 
     // Without a seed the fields show the values of a new seed; the first field changed creates it.
     private SqlServerSeedConfiguration ShownSqlServer => Current.Seed?.SqlServer ?? new SqlServerSeedConfiguration();
 
+    private PostgreSqlSeedConfiguration ShownPostgreSql => Current.Seed?.PostgreSql ?? new PostgreSqlSeedConfiguration();
+
+    private bool IsPostgreSql => SeedKind == SeedKind.PostgreSql;
+
     public SeedKind SeedKind
     {
         get => Current.Seed?.Kind ?? SeedKind.SqlServer;
-        set => EditSeed(s => s.Kind = value);
+        set
+        {
+            if (value == SeedKind)
+            {
+                return;
+            }
+
+            EditSeed(s =>
+            {
+                s.Kind = value;
+                if (value == SeedKind.PostgreSql && s.PostgreSql!.Password.Length == 0)
+                {
+                    s.PostgreSql.Password = SqlServerSeedConfiguration.ProposedPassword;
+                }
+            });
+            foreach (var name in new[] { nameof(SeedImage), nameof(SeedDatabaseName), nameof(SeedPassword), nameof(SeedService), nameof(SeedUser), nameof(SeedEngine), nameof(SqlServerVisibility), nameof(PostgreSqlVisibility) })
+            {
+                OnPropertyChanged(name);
+            }
+        }
+    }
+
+    /// <summary>The engine's name for the field labels: SQL Server or PostgreSQL.</summary>
+    public string SeedEngine => IsPostgreSql ? "PostgreSQL" : "SQL Server";
+
+    public string SqlServerVisibility => IsPostgreSql ? "Collapsed" : "Visible";
+
+    public string PostgreSqlVisibility => IsPostgreSql ? "Visible" : "Collapsed";
+
+    public string SeedUser
+    {
+        get => ShownPostgreSql.User;
+        set => EditSeed(s => s.PostgreSql!.User = value?.Trim() ?? string.Empty);
+    }
+
+    /// <summary>The compose service that applies the migrations; empty = Soffritto applies them with dotnet ef.</summary>
+    public string DockerMigrator
+    {
+        get => Current.Docker?.Migrator ?? string.Empty;
+        set => EditDocker(d => d.Migrator = value);
     }
 
     /// <summary>The suggested folder for seed files; empty without a clones folder.</summary>
@@ -1195,21 +1238,51 @@ public sealed class RepositoryCardEditor : ObservableObject
 
     public string SeedImage
     {
-        get => ShownSqlServer.Image;
-        set => EditSeed(s => s.SqlServer.Image = value?.Trim() ?? string.Empty);
+        get => IsPostgreSql ? ShownPostgreSql.Image : ShownSqlServer.Image;
+        set => EditSeed(s =>
+        {
+            if (s.Kind == SeedKind.PostgreSql)
+            {
+                s.PostgreSql!.Image = value?.Trim() ?? string.Empty;
+            }
+            else
+            {
+                s.SqlServer.Image = value?.Trim() ?? string.Empty;
+            }
+        });
     }
 
     public string SeedDatabaseName
     {
-        get => ShownSqlServer.DatabaseName;
-        set => EditSeed(s => s.SqlServer.DatabaseName = value?.Trim() ?? string.Empty);
+        get => IsPostgreSql ? ShownPostgreSql.DatabaseName : ShownSqlServer.DatabaseName;
+        set => EditSeed(s =>
+        {
+            if (s.Kind == SeedKind.PostgreSql)
+            {
+                s.PostgreSql!.DatabaseName = value?.Trim() ?? string.Empty;
+            }
+            else
+            {
+                s.SqlServer.DatabaseName = value?.Trim() ?? string.Empty;
+            }
+        });
     }
 
-    /// <summary>The containers' SQL Server password: not a secret, it only protects containers on 127.0.0.1.</summary>
+    /// <summary>The containers' database password: not a secret, it only protects containers on 127.0.0.1.</summary>
     public string SeedPassword
     {
-        get => ShownSqlServer.Password;
-        set => EditSeed(s => s.SqlServer.Password = value ?? string.Empty);
+        get => IsPostgreSql ? ShownPostgreSql.Password : ShownSqlServer.Password;
+        set => EditSeed(s =>
+        {
+            if (s.Kind == SeedKind.PostgreSql)
+            {
+                s.PostgreSql!.Password = value ?? string.Empty;
+            }
+            else
+            {
+                s.SqlServer.Password = value ?? string.Empty;
+            }
+        });
     }
 
     /// <summary>SQL Server memory in MB, as text: an unreadable value becomes 0 and validation flags it.</summary>
@@ -1221,8 +1294,18 @@ public sealed class RepositoryCardEditor : ObservableObject
 
     public string SeedService
     {
-        get => ShownSqlServer.Service;
-        set => EditSeed(s => s.SqlServer.Service = value?.Trim() ?? string.Empty);
+        get => IsPostgreSql ? ShownPostgreSql.Service : ShownSqlServer.Service;
+        set => EditSeed(s =>
+        {
+            if (s.Kind == SeedKind.PostgreSql)
+            {
+                s.PostgreSql!.Service = value?.Trim() ?? string.Empty;
+            }
+            else
+            {
+                s.SqlServer.Service = value?.Trim() ?? string.Empty;
+            }
+        });
     }
 
     public ICommand VerifySeedCommand { get; }

@@ -4,15 +4,18 @@ namespace Soffritto.Core.Docker;
 
 /// <summary>
 /// Everything derived from a Docker environment N: compose project, slot folder,
-/// ports, connections to its SQL Server database, repositories in containers and worktrees.
+/// ports, connections to its database (SQL Server or PostgreSQL), repositories in containers and worktrees.
 /// </summary>
 public sealed class DockerSlot
 {
-    public const int SqlServerPort = 1433;
+    public const int SqlServerPort = SqlServerSeedConfiguration.Port;
 
     public const string SlotEnvFile = "slot.env";
 
     public const string OverrideFile = "soffritto.override.yaml";
+
+    /// <summary>In the slot folder when the web service declares no Compose Watch (written with the override).</summary>
+    public const string NoWatchFile = "no-watch";
 
     private DockerSlot()
     {
@@ -33,6 +36,12 @@ public sealed class DockerSlot
     public string OverridePath => Path.Combine(ComposeFolder, OverrideFile);
 
     public int DatabasePort { get; private init; }
+
+    /// <summary>The database engine, image, user and container port.</summary>
+    public SlotDatabase Database { get; private init; } = new SeedConfiguration().Database;
+
+    /// <summary>The slot database's server as the guards' messages name it (127.0.0.1,N or 127.0.0.1:N).</summary>
+    public string DatabaseDisplay => Database.Display("127.0.0.1", DatabasePort);
 
     public string DatabaseService { get; private init; } = "db";
 
@@ -61,6 +70,9 @@ public sealed class DockerSlot
 
     public bool HasContainerizedFrontend => Frontend is not null;
 
+    /// <summary>The containerized web has a Compose Watch: false when the compose file declares none for it.</summary>
+    public bool HasWebWatch => Frontend is not null && !File.Exists(Path.Combine(ComposeFolder, NoWatchFile));
+
     public string? ApiService => Backend?.Repository.DockerService;
 
     public string? WebService => Frontend?.Repository.DockerService;
@@ -87,7 +99,7 @@ public sealed class DockerSlot
     /// <summary>A Docker environment's slot; <paramref name="composeFolder"/> replaces &lt;data folder&gt;\docker\ambiente-N (tests).</summary>
     public static DockerSlot Of(AppConfiguration c, EnvironmentDefinition environment, string? composeFolder = null)
     {
-        var sql = c.PrimarySeed()?.Seed?.SqlServer ?? new SqlServerSeedConfiguration();
+        var database = c.SlotDatabase();
         var port = c.Docker.DatabasePortBase + environment.Number;
         var containerized = c.ContainerizedOf(environment);
         return new DockerSlot
@@ -96,10 +108,11 @@ public sealed class DockerSlot
             Project = DockerNames.Project(environment.Number),
             ComposeFolder = composeFolder ?? Path.Combine(ConfigurationFiles.DataFolder, "docker", $"ambiente-{environment.Number}"),
             DatabasePort = port,
-            DatabaseService = sql.Service,
-            DatabaseName = sql.DatabaseName,
-            HostConnectionString = Connection($"127.0.0.1,{port}", sql),
-            ContainerConnectionString = Connection($"{sql.Service},{SqlServerPort}", sql),
+            Database = database,
+            DatabaseService = database.Service,
+            DatabaseName = database.DatabaseName,
+            HostConnectionString = database.Connection("127.0.0.1", port),
+            ContainerConnectionString = database.Connection(database.Service, database.ContainerPort),
             Backend = containerized.FirstOrDefault(r => r.Type == RepositoryType.Backend),
             Frontend = containerized.FirstOrDefault(r => r.Type == RepositoryType.Frontend),
             Ports = c.PortsOf(environment),
@@ -113,7 +126,7 @@ public sealed class DockerSlot
     /// </summary>
     public static DockerSlot Seed(AppConfiguration c)
     {
-        var sql = c.PrimarySeed()?.Seed?.SqlServer ?? new SqlServerSeedConfiguration();
+        var database = c.SlotDatabase();
         var port = c.Docker.DatabasePortBase;
         var backend = c.PrimarySeed() ?? c.Backend;
         var environment = new EnvironmentDefinition { Number = 0, Kind = EnvironmentKind.Docker, Repositories = [backend.Id], Root = c.DockerWorktreeRoot };
@@ -125,19 +138,17 @@ public sealed class DockerSlot
             Project = DockerNames.SeedContainer,
             ComposeFolder = Path.Combine(ConfigurationFiles.DataFolder, "docker", "seed"),
             DatabasePort = port,
-            DatabaseService = sql.Service,
-            DatabaseName = sql.DatabaseName,
-            HostConnectionString = Connection($"127.0.0.1,{port}", sql),
-            ContainerConnectionString = Connection($"{sql.Service},{SqlServerPort}", sql),
+            Database = database,
+            DatabaseService = database.Service,
+            DatabaseName = database.DatabaseName,
+            HostConnectionString = database.Connection("127.0.0.1", port),
+            ContainerConnectionString = database.Connection(database.Service, database.ContainerPort),
             Backend = worktree,
-            Ports = [new SlotPort(sql.Service, port, SqlServerPort)],
+            Ports = [new SlotPort(database.Service, port, database.ContainerPort)],
             Repositories = [worktree],
         };
     }
 
     private static bool SameId(EnvironmentRepository repository, EnvironmentRepository? other)
         => other is not null && string.Equals(repository.Id, other.Id, StringComparison.OrdinalIgnoreCase);
-
-    private static string Connection(string server, SqlServerSeedConfiguration sql)
-        => $"Server={server};Database={sql.DatabaseName};User ID=sa;Password={sql.Password};TrustServerCertificate=True";
 }

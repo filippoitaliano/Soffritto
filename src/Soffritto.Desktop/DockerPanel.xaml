@@ -57,7 +57,7 @@
                       <ComboBox IsEditable="True"
                                 ItemsSource="{Binding Branches}"
                                 Text="{Binding Branch, UpdateSourceTrigger=PropertyChanged}"
-                                IsEnabled="{Binding Include}"
+                                IsEnabled="{Binding BranchEnabled}"
                                 FontFamily="Cascadia Mono, Consolas"
                                 FontWeight="Normal" />
                     </DockPanel>

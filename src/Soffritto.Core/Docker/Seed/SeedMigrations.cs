@@ -25,7 +25,9 @@ public static partial class SeedMigrations
             return (null, "no backend has a seed configured");
         }
 
-        if (SeedInfo.Read(seed.Path) is not { } info)
+        // Without a seed file every migration is missing from it: the slot database starts empty.
+        var info = seed.Path.Length == 0 ? null : SeedInfo.Read(seed.Path);
+        if (seed.Path.Length > 0 && info is null)
         {
             return (null, "seed not verified");
         }
@@ -44,7 +46,7 @@ public static partial class SeedMigrations
         var missing = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         foreach (var (context, ids) in dev)
         {
-            missing[context] = After(ids, info.LastMigrations.GetValueOrDefault(context));
+            missing[context] = After(ids, info?.LastMigrations.GetValueOrDefault(context));
         }
 
         return (missing, null);

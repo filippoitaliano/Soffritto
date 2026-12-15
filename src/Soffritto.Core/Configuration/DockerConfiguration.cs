@@ -19,7 +19,10 @@ public sealed class DockerServiceConfiguration
     /// <summary>Ports as "base:container port": slot N publishes base + N.</summary>
     public List<string> PublishedPorts { get; set; } = [];
 
-    /// <summary>The slot's compose file, relative to the repository root (backend only).</summary>
+    /// <summary>
+    /// The slot's compose file, relative to the repository root (backend only). Several files are
+    /// separated by ';' and merged in order, as with COMPOSE_FILE (e.g. docker-compose.yml;docker-compose.override.yml).
+    /// </summary>
     public string Compose { get; set; } = string.Empty;
 
     /// <summary>The Dockerfile, relative to the repository root: it is also the path relative to the build context.</summary>
@@ -33,6 +36,12 @@ public sealed class DockerServiceConfiguration
 
     /// <summary>Files copied from the template environment to the worktree, relative to the repository root.</summary>
     public List<string> LocalFiles { get; set; } = [];
+
+    /// <summary>
+    /// Backend only: the compose service that applies the migrations (a one-shot container that exits
+    /// when done). Empty = Soffritto applies them with dotnet ef.
+    /// </summary>
+    public string? Migrator { get; set => field = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); }
 }
 
 /// <summary>A published port: slot N exposes it on the host at <see cref="Base"/> + N.</summary>

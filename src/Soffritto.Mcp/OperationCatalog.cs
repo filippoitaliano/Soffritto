@@ -88,7 +88,17 @@ internal static class OperationCatalog
 
     private static async Task<(string? Error, object? Result)> CreateAsync(AppConfiguration c, CreateArgs args, Action<string> log, CancellationToken ct)
     {
-        var request = new DockerCreateRequest(args.Number, args.Branches, args.Pool, index => PoolHosts.Ensure(c, index));
+        // The backend and frontend parts of an included clone come along, without a branch of their own.
+        var branches = new Dictionary<string, string>(args.Branches, StringComparer.OrdinalIgnoreCase);
+        foreach (var part in c.Repositories.Where(r => r.IsPart && r.Type is RepositoryType.Backend or RepositoryType.Frontend))
+        {
+            if (c.OwnerOf(part) is { } owner && branches.ContainsKey(owner.Id))
+            {
+                branches.TryAdd(part.Id, string.Empty);
+            }
+        }
+
+        var request = new DockerCreateRequest(args.Number, branches, args.Pool, index => PoolHosts.Ensure(c, index));
         var createError = await DockerEnvironmentProvisioner.CreateAsync(
             c,
             request,

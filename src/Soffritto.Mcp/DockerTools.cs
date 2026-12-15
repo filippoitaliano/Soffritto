@@ -46,8 +46,15 @@ public static class DockerTools
                 service,
                 status = container is null ? "missing" : answers ? "ready" : container.RunState == ContainerRunState.Stopped ? "stopped" : "starting",
                 container = container?.Status,
-                address = isDatabase ? $"127.0.0.1,{port}" : $"http://localhost:{port}/",
+                address = isDatabase ? slot.Database.Display("127.0.0.1", port) : $"http://localhost:{port}/",
             });
+        }
+
+        // The migrator is a one-shot container: "exited" with code 0 is its normal end.
+        if (slot.Backend?.Repository.Docker?.Migrator is { } migrator)
+        {
+            var container = containers.FirstOrDefault(c => string.Equals(c.Service, migrator, StringComparison.Ordinal));
+            services.Add(new { service = migrator, status = container is null ? "not run" : container.State, container = container?.Status, address = (string?)null });
         }
 
         var repositories = new List<object>();
@@ -100,7 +107,7 @@ public static class DockerTools
     }
 
     [McpServerTool(Name = "create_docker_environment", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Creates a Docker environment: for each repository a worktree on the given branch (a branch that does not exist on origin is created from the main development branch, without upstream), env files written, slot database restored from the seed and migrated to the branch, database, api and web containers started, the web's Compose Watch opened. Work happens in the worktrees: saved code reaches the web container through the watch, the api is rebuilt with start_docker_service. Takes a few minutes: responds with the operation to follow.")]
+    [Description("Creates a Docker environment: for each repository a worktree on the given branch (a branch that does not exist on origin is created from the main development branch, without upstream), env files written, slot database (SQL Server or PostgreSQL) restored from the seed, or created empty without one, and migrated to the branch (with dotnet ef, or with the compose's migrator service when the backend names one), database, api and web containers started, the web's Compose Watch opened when the compose file declares it. A part of a monorepo (partOf) lives in its owner's worktree: the backend and frontend parts of an included clone come along by themselves. Work happens in the worktrees: saved code reaches the web container through the watch, the api is rebuilt with start_docker_service. Takes a few minutes: responds with the operation to follow.")]
     public static Task<string> CreateDockerEnvironment(
         [Description("Repositories to include and the branch of each, by catalog id (see list_environments), e.g. { \"backend\": \"feature/123-orders\", \"frontend\": \"feature/123-orders\" }. The backend with the compose file is required.")] Dictionary<string, string> branch,
         [Description("Environment number; empty = the lowest free number.")] int? number = null,
@@ -152,10 +159,10 @@ public static class DockerTools
         => OnSlot(number, OperationCatalog.DockerStop, "stop", new EnvironmentArgs(number), waitSeconds, cancellationToken);
 
     [McpServerTool(Name = "start_docker_service", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Starts or rebuilds a service of the Docker environment (up -d --build for api and web, up -d for the database), with its env_file rewritten. After changes to the backend code, use it to see them in the api; for the web it also opens the Compose Watch.")]
+    [Description("Starts or rebuilds a service of the Docker environment (up -d --build for api and web, up -d for the database, docker compose run for the backend's migrator service), with its env_file rewritten. After changes to the backend code, use it to see them in the api; for the web it also opens the Compose Watch; with the migrator it applies the migrations the compose way.")]
     public static Task<string> StartDockerService(
         [Description("Docker environment number.")] int number,
-        [Description("Compose service: the api, web or database one (the names are in docker_environment_status).")] string service,
+        [Description("Compose service: the api, web or database one, or the backend's migrator (the names are in docker_environment_status and list_environments).")] string service,
         [Description(WaitDescription)] int waitSeconds = 20,
         CancellationToken cancellationToken = default)
         => OnSlot(number, OperationCatalog.DockerStartService, $"start {service}", new ServiceArgs(number, service), waitSeconds, cancellationToken);
@@ -303,7 +310,7 @@ public static class DockerTools
     {
         environment = slot.Number,
         worktree = slot.Repositories.ToDictionary(r => r.Id, r => r.Path),
-        services = Services(slot).Select(s => new { service = s.Service, address = s.IsDatabase ? $"127.0.0.1,{s.Port}" : $"http://localhost:{s.Port}/" }),
+        services = Services(slot).Select(s => new { service = s.Service, address = s.IsDatabase ? slot.Database.Display("127.0.0.1", s.Port) : $"http://localhost:{s.Port}/" }),
         nextStep = "docker_environment_status for the status of containers and migrations",
     };
 

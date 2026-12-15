@@ -540,7 +540,7 @@ public sealed class DevToolsController
                 }));
             }
 
-            if (slot.HasContainerizedFrontend && (!containersUp || DockerWatchConsole.StateOf(scan, slot) != ServiceState.Running))
+            if (slot.HasWebWatch && (!containersUp || DockerWatchConsole.StateOf(scan, slot) != ServiceState.Running))
             {
                 starts.Add(("watch", () =>
                 {
@@ -666,7 +666,7 @@ public sealed class DevToolsController
         var container = ContainerOf(docker, slot, tools.Service);
         var state = StateOf(container);
         var name = $"container {tools.Service}";
-        if (tools.IsWeb && state == ServiceState.Running && DockerWatchConsole.StateOf(scan, slot) != ServiceState.Running)
+        if (tools.IsWeb && slot.HasWebWatch && state == ServiceState.Running && DockerWatchConsole.StateOf(scan, slot) != ServiceState.Running)
         {
             const string watchOff = "container running, watch off: worktree changes do not reach the container; Start reopens it";
             tool.SetDescribedState(ServiceState.WindowOnly, watchOff);

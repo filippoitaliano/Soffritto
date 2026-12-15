@@ -18,10 +18,10 @@ public static partial class SeedAligner
     /// &lt;seed folder&gt;\&lt;base name&gt;-&lt;yyyyMMdd-HHmmss&gt;.bak, with the base name stripped of its
     /// extension and of any existing date suffix.
     /// </summary>
-    public static string TargetPathOf(string seedPath, DateTime now)
+    public static string TargetPathOf(string seedPath, DateTime now, string extension = ".bak")
     {
         var name = DateSuffix().Replace(Path.GetFileNameWithoutExtension(seedPath), string.Empty);
-        return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(seedPath))!, $"{name}-{now:yyyyMMdd-HHmmss}.bak");
+        return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(seedPath))!, $"{name}-{now:yyyyMMdd-HHmmss}{extension}");
     }
 
     /// <summary>
@@ -71,10 +71,15 @@ public static partial class SeedAligner
                 log(line);
             }
 
-            var (bak, prepareError) = await SeedArchive.PrepareAsync(seed.Path, log, ct).ConfigureAwait(false);
-            if (bak is null)
+            // Without a seed file the alignment builds the first one: empty database plus every migration.
+            string? bak = null;
+            if (seed.Path.Length > 0)
             {
-                return prepareError;
+                (bak, var prepareError) = await SeedArchive.PrepareAsync(seed.Path, log, ct).ConfigureAwait(false);
+                if (bak is null)
+                {
+                    return prepareError;
+                }
             }
 
             started = true;
@@ -88,7 +93,10 @@ public static partial class SeedAligner
                 return readyError;
             }
 
-            if (await provider.RestoreAsync(DockerNames.SeedContainer, bak, slot.HostConnectionString, slot.DatabaseName, log, ct).ConfigureAwait(false) is { } restoreError)
+            var loaded = bak is null
+                ? await provider.CreateEmptyAsync(DockerNames.SeedContainer, slot.HostConnectionString, slot.DatabaseName, log, ct).ConfigureAwait(false)
+                : await provider.RestoreAsync(DockerNames.SeedContainer, bak, slot.HostConnectionString, slot.DatabaseName, log, ct).ConfigureAwait(false);
+            if (loaded is { } restoreError)
             {
                 return restoreError;
             }
@@ -131,7 +139,12 @@ public static partial class SeedAligner
                 return devError;
             }
 
-            var newSeed = TargetPathOf(seed.Path, DateTime.Now);
+            var extension = seed.Kind == SeedKind.PostgreSql ? ".dump" : ".bak";
+            var newSeed = TargetPathOf(
+                seed.Path.Length > 0 ? seed.Path : Path.Combine(DockerDefaults.SeedsFolder(c.Root), $"{slot.DatabaseName}{extension}"),
+                DateTime.Now,
+                extension);
+            Directory.CreateDirectory(Path.GetDirectoryName(newSeed)!);
             if (await provider.BackupAsync(DockerNames.SeedContainer, slot.HostConnectionString, slot.DatabaseName, newSeed, log, ct).ConfigureAwait(false) is { } backupError)
             {
                 return backupError;

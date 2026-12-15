@@ -434,7 +434,7 @@ public sealed class DockerPanelViewModel : ObservableObject
             return BackendRequired;
         }
 
-        return included.FirstOrDefault(r => r.BranchName.Length == 0) is { } empty
+        return included.FirstOrDefault(r => !r.IsPart && r.BranchName.Length == 0) is { } empty
             ? $"branch missing for {empty.Id}"
             : null;
     }
@@ -449,9 +449,11 @@ public sealed class DockerPanelViewModel : ObservableObject
             var rows = new List<CreateRepositoryRowViewModel>();
             foreach (var repository in configuration.Repositories)
             {
-                var sourceClone = repository.SourceClone is { Length: > 0 } clone && Directory.Exists(clone) ? clone : null;
+                // A part lives in its owner's worktree: it can join when the owner can, without a branch of its own.
+                var cloneOwner = configuration.OwnerOf(repository) ?? repository;
+                var sourceClone = cloneOwner.SourceClone is { Length: > 0 } clone && Directory.Exists(clone) ? clone : null;
                 var branches = new List<string>();
-                if (sourceClone is not null)
+                if (sourceClone is not null && !repository.IsPart)
                 {
                     var remote = await SourceCloneRepository.RemoteBranchesAsync(sourceClone, lifetime).ConfigureAwait(false) ?? [];
                     var held = await SourceCloneRepository.WorktreeBranchesAsync(sourceClone, lifetime).ConfigureAwait(false) ?? new Dictionary<string, string>();
@@ -526,7 +528,7 @@ public sealed class DockerPanelViewModel : ObservableObject
         }
 
         var included = CreateRows.Where(r => r.Include).ToList();
-        var missing = included.Where(r => !r.BranchExists).Select(r => new ConfirmationRow(r.BranchName, r.Id)).ToList();
+        var missing = included.Where(r => !r.IsPart && !r.BranchExists).Select(r => new ConfirmationRow(r.BranchName, r.Id)).ToList();
         if (missing.Count > 0 && !await prompt.ConfirmAsync(
                 new Confirmation(
                     $"Create environment {number} with new branches",
@@ -583,7 +585,7 @@ public sealed class DockerPanelViewModel : ObservableObject
 
         var branches = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var requested = new List<RepositoryConfiguration>();
-        foreach (var repository in configuration.Repositories)
+        foreach (var repository in configuration.Repositories.Where(r => !r.IsPart))
         {
             var hasSourceClone = repository.SourceClone is { Length: > 0 } clone && Directory.Exists(clone);
             var branch = targets
@@ -603,6 +605,15 @@ public sealed class DockerPanelViewModel : ObservableObject
             else if (hasSourceClone && repository.Type is RepositoryType.Backend or RepositoryType.Frontend)
             {
                 branches[repository.Id] = GitConventions.DevelopmentBranch;
+            }
+        }
+
+        // The backend and frontend parts of an included clone come along: they live in its worktree.
+        foreach (var part in configuration.Repositories.Where(r => r.IsPart && r.Type is RepositoryType.Backend or RepositoryType.Frontend))
+        {
+            if (configuration.OwnerOf(part) is { } owner && branches.ContainsKey(owner.Id))
+            {
+                branches[part.Id] = string.Empty;
             }
         }
 
@@ -1013,17 +1024,28 @@ public sealed class CreateRepositoryRowViewModel : ObservableObject
     {
         Id = repository.Id;
         Type = repository.Type;
+        IsPart = repository.IsPart;
         IsEnabled = hasSourceClone;
         HasCompose = repository.Type == RepositoryType.Backend && repository.DockerCompose.Length > 0;
         Branches = branches;
         this.remote = remote;
         this.changed = changed;
         include = hasSourceClone && repository.Type is RepositoryType.Backend or RepositoryType.Frontend;
-        branch = hasSourceClone ? GitConventions.DevelopmentBranch : string.Empty;
-        ToolTip = hasSourceClone
-            ? $"{Id}: worktree from the source clone {repository.SourceClone}"
-            : $"{Id}: without a source clone in the setup it cannot join a Docker environment";
+        branch = hasSourceClone && !IsPart ? GitConventions.DevelopmentBranch : string.Empty;
+        ToolTip = IsPart
+            ? hasSourceClone
+                ? $"{Id}: part of {repository.PartOf}, in its worktree, on its branch"
+                : $"{Id}: part of {repository.PartOf}, which has no source clone in the setup"
+            : hasSourceClone
+                ? $"{Id}: worktree from the source clone {repository.SourceClone}"
+                : $"{Id}: without a source clone in the setup it cannot join a Docker environment";
     }
+
+    /// <summary>A part of another entry's clone: it has no branch of its own.</summary>
+    public bool IsPart { get; }
+
+    /// <summary>The branch drop-down: for an included repository that has its own worktree.</summary>
+    public bool BranchEnabled => Include && !IsPart;
 
     public string Id { get; }
 
@@ -1045,6 +1067,7 @@ public sealed class CreateRepositoryRowViewModel : ObservableObject
         {
             if (SetProperty(ref include, value && IsEnabled))
             {
+                OnPropertyChanged(nameof(BranchEnabled));
                 changed();
             }
         }

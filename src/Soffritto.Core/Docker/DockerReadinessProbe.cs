@@ -15,6 +15,14 @@ public static class DockerReadinessProbe
     {
         try
         {
+            if (slot.Database.Provider == DatabaseProvider.PostgreSql)
+            {
+                var pg = new Npgsql.NpgsqlConnectionStringBuilder(slot.HostConnectionString) { Timeout = 2, Pooling = false, ApplicationName = "Soffritto" };
+                await using var pgConnection = new Npgsql.NpgsqlConnection(pg.ConnectionString);
+                await pgConnection.OpenAsync(ct).ConfigureAwait(false);
+                return true;
+            }
+
             var builder = new SqlConnectionStringBuilder(slot.HostConnectionString)
             {
                 ConnectTimeout = 2,

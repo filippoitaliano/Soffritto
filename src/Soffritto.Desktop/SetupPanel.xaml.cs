@@ -187,7 +187,7 @@ public partial class SetupPanel : UserControl
         var dialog = new OpenFileDialog
         {
             Title = $"Database seed of {editor.Id}",
-            Filter = "Seed (*.bak;*.7z)|*.bak;*.7z",
+            Filter = "Seed (*.bak;*.7z;*.dump;*.sql)|*.bak;*.7z;*.dump;*.sql",
             InitialDirectory = folder is { Length: > 0 } && System.IO.Directory.Exists(folder) ? folder : string.Empty,
         };
 

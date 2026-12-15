@@ -22,6 +22,11 @@ public static class SeedVerifier
             return Failed("no backend has a seed configured");
         }
 
+        if (seed.Path.Length == 0)
+        {
+            return Failed("no seed file: Docker environments start from an empty database and apply every migration; \"Align seed\" creates a seed file from origin/dev");
+        }
+
         var (seedLock, lockError) = SeedLock.Acquire();
         if (seedLock is null)
         {

@@ -767,8 +767,9 @@ carries into the browser points to `localhost`, that is, to the colleague's mach
 
 A Docker environment is an environment N with `kind: docker`: the repositories are worktrees
 created from the source clones, the default backend and frontend run in the `api` and `web`
-containers of the backend repository's compose, and the database is a SQL Server in a `db`
-container, restored from the seed.
+containers of the backend repository's compose, and the database is a SQL Server or a PostgreSQL
+in a `db` container, restored from the seed (see “PostgreSQL, existing compose files and
+migrators” for what changes outside SQL Server).
 Its column has the “Docker” tag and, on the environment card, “Reset vars” and “Destroy”. A Docker environment is created from the “+” next to the environment numbers in the
 header, which opens the “New Docker environment” panel (number, branch per repository, “Tunnel”,
 “Create”), and destroyed with “Destroy” in its column. Seed, Docker disk space and the
@@ -1015,6 +1016,60 @@ No operation on the database of a Docker environment goes to a database other th
 A stopped operation names file, server and database, never the password. `--connection` is used
 only for the seed migrations. A `docker compose up` launched by hand does not go through the
 guards; the VSIX opened on a worktree goes through the slot database guard like the app.
+
+### PostgreSQL, existing compose files and migrators
+
+Everything above holds for SQL Server and for compose files written for Soffritto; three
+extensions open Docker environments to other projects, without changing the existing ones.
+
+**PostgreSQL.** `seed.kind: postgreSql` makes the slot database a PostgreSQL: the slot publishes
+it on `127.0.0.1:<databasePortBase + N>` (container port 5432), the connections are
+`Host=127.0.0.1;Port=…;Database=…;Username=…;Password=…` from the host and
+`Host=<service>;Port=5432;…` from the containers, and `{hostConnection}` / `{containerConnection}`
+take that form. The guards read both syntaxes. The seed is a `pg_dump` file, `.dump` (custom
+format, restored with `pg_restore`) or `.sql` (plain, restored with `psql`); the restore recreates
+the database, and “Align seed” writes a `.dump` with `pg_dump -Fc`. `slot.env` also gets
+`POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`, the official image's variables, plus
+`DB_NAME` and `DB_USER` for every engine.
+
+**No seed file.** With `seed.path` empty the slot database starts empty (created if missing) and
+the migrations build it; “Verify seed” has nothing to check, and “Align seed” creates the first seed
+file in `<clones folder>\SoffrittoData\seeds`. The SQL Server engine accepts it too.
+
+**A compose file not written for Soffritto.** `docker.compose` takes several files separated by
+`;`, merged in order like `COMPOSE_FILE` (with `-f` compose no longer reads
+`docker-compose.override.yml` by itself: list it). The generated override isolates the slot when
+the compose file does not: a fixed `container_name` is reset (the project names the containers),
+and a service that does not publish exactly the slot's ports on `127.0.0.1` gets them instead
+(`ports: !override`), or none if it has no slot port (`ports: !reset []`). A compose file that
+already follows the contract gets only the label, as before. `<Dockerfile>.dockerignore` is
+optional: without it the build context's `.dockerignore` applies. The web's Compose Watch opens only
+if the compose file declares `develop.watch` for the web service. For a part of a monorepo the
+Docker paths (`dockerfile`, the fallback files) are relative to its `path` inside the clone.
+
+**Migrations: Soffritto or a migrator.** By default Soffritto applies the migrations with
+`dotnet ef`, as described above. With `docker.migrator` (the service of a console project that
+migrates and exits), creation runs it with `docker compose run --rm --build <migrator>` after the
+seed, once the guard has checked its `ConnectionStrings__<name>`; at every start compose runs it
+again when the api `depends_on` it. “Start” on that service (app or MCP) runs it on demand, and the
+backend card's database update with `dotnet ef` stays available.
+
+A .NET backend with an API, a migrator, a frontend in a subfolder and PostgreSQL, whose compose
+files publish fixed ports and names:
+
+```json
+{ "type": "backend", "id": "shop", "cloneUrl": "https://github.com/<owner>/shop.git", "folder": "shop-{n}",
+  "apiProject": "Shop.Api", "connectionStringName": "DefaultConnection",
+  "appSettings": ["Shop.Api\\appsettings.Development.json", "Shop.Api\\appsettings.json"],
+  "sourceClone": "C:\\Dev\\SoffrittoData\\bare-repos\\shop.git",
+  "docker": { "compose": "docker-compose.yml;docker-compose.override.yml", "dockerfile": "Shop.Api/Dockerfile",
+              "service": "shop.api", "publishedPorts": ["15000:8080"], "migrator": "shop.migrator" },
+  "env": { "adapter": "appSettings", "target": "Shop.Api\\appsettings.Development.json",
+           "slot": [ { "name": "ConnectionStrings:DefaultConnection", "local": "{hostConnection}", "container": "{containerConnection}" } ] },
+  "seed": { "kind": "postgreSql", "postgreSql": { "databaseName": "shop", "user": "shop", "password": "password", "service": "postgres" } } },
+{ "type": "frontend", "id": "backoffice", "partOf": "shop", "path": "Shop.Backoffice", "startCommand": "npm run dev",
+  "docker": { "service": "shop.backoffice", "publishedPorts": ["18000:80"] } }
+```
 
 ### Env files of Docker environments
 
@@ -1587,8 +1642,12 @@ Catalog entry fields related to tunnels and Docker:
 - `env`: `adapter` (`bat`, `dotenv`, `appSettings` or `manual`), `target`, `constantsSource`,
   `containerExclude`, `manual` (name and value), `secrets` (adapter and `source`) and `slot` (name,
   `local` and `container`), described in “Env files of Docker environments”;
-- `seed`, backend only: `kind` (`sqlServer`), `path` and `sqlServer` with `image`,
-  `databaseName`, `password`, `memoryLimitMb` and `service`.
+- `docker.migrator`, backend only: the compose service that applies the migrations; empty =
+  Soffritto applies them with `dotnet ef`;
+- `seed`, backend only: `kind` (`sqlServer` or `postgreSql`), `path` and the section of the kind:
+  `sqlServer` with `image`, `databaseName`, `password`, `memoryLimitMb` and `service`, or
+  `postgreSql` with `image`, `databaseName`, `user`, `password` and `service`. Only the section of
+  the chosen kind is written.
 
 The shared `docker` section has `worktreeRoot` (empty = `<root>\SoffrittoData\worktrees`),
 `databasePortBase` (14000) and
@@ -1622,7 +1681,7 @@ update them together.
 
 | The repository | Type | Notes |
 |---|---|---|
-| ASP.NET Core API with EF Core (SQL Server or PostgreSQL) | `backend` | migrations, Kestrel, VS; Docker environments need SQL Server |
+| ASP.NET Core API with EF Core (SQL Server or PostgreSQL) | `backend` | migrations, Kestrel, VS; Docker environments on either engine |
 | Web frontend with a Node dev server (webpack, Vite, Angular CLI) | `frontend` | `startCommand` e.g. `npm run dev`, `devServerProcessHint` e.g. `vite`, `devServerDefaultPort` e.g. `5173` |
 | React Native or Expo app | `app` | `startCommand` e.g. `npx expo start`; Expo needs no `bundlerCommand` |
 | Server of another stack (Go, Node, Python, Java) | `generic` with `startCommand` | `process` when the server is a built exe (e.g. `go build -o bin\server.exe . && bin\server.exe` with `server.exe`) |

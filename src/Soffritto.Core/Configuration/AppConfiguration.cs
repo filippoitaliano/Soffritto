@@ -57,6 +57,10 @@ public sealed partial class AppConfiguration
     [JsonPropertyOrder(5)]
     public TunnelPoolConfiguration TunnelPool { get; set; } = new();
 
+    /// <summary>Compose files separated by ';', trimmed, without empty entries.</summary>
+    public static IReadOnlyList<string> ComposeFilesOf(string compose)
+        => compose.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     /// <summary>The Docker environments, by increasing number.</summary>
     [JsonIgnore]
     public IEnumerable<EnvironmentDefinition> DockerEnvironments
@@ -70,6 +74,9 @@ public sealed partial class AppConfiguration
     /// <summary>The primary backend, if it has a seed configured.</summary>
     public BackendConfiguration? PrimarySeed()
         => Primary(RepositoryType.Backend) is BackendConfiguration { Seed: not null } backend ? backend : null;
+
+    /// <summary>The database of the Docker environments: the primary backend's seed, or a default SQL Server one.</summary>
+    public SlotDatabase SlotDatabase() => (PrimarySeed()?.Seed ?? new SeedConfiguration()).Database;
 
     /// <summary>The template environment: the chosen one, or the first local one; null without local environments.</summary>
     public int? TemplateNumber()
@@ -90,8 +97,8 @@ public sealed partial class AppConfiguration
             return ports;
         }
 
-        var database = PrimarySeed()?.Seed?.SqlServer.Service ?? "db";
-        ports.Add(new SlotPort(database, Docker.DatabasePortBase + environment.Number, 1433));
+        var database = SlotDatabase();
+        ports.Add(new SlotPort(database.Service, Docker.DatabasePortBase + environment.Number, database.ContainerPort));
         foreach (var repository in ContainerizedOf(environment))
         {
             foreach (var text in repository.Repository.DockerPublishedPorts)
@@ -678,7 +685,7 @@ public sealed partial class AppConfiguration
             return;
         }
 
-        foreach (var (field, value) in new[] { ("compose", docker.Compose), ("Dockerfile", docker.Dockerfile) })
+        foreach (var (field, value) in ComposeFilesOf(docker.Compose).Select(f => ("compose", f)).Append(("Dockerfile", docker.Dockerfile)))
         {
             if (value.Length > 0 && !IsRelativeInside(value))
             {
@@ -689,6 +696,11 @@ public sealed partial class AppConfiguration
         if (docker.FilesFallback.Length > 0 && !Path.IsPathFullyQualified(docker.FilesFallback))
         {
             errors.Add($"The fallback Docker files folder of {name} must be a full path.");
+        }
+
+        if (docker.Migrator is not null && repository.Type != RepositoryType.Backend)
+        {
+            errors.Add($"The migrator service belongs only to the backend, not to {name}.");
         }
 
         foreach (var port in docker.PublishedPorts.Where(p => !PortMapping.TryParse(p, out _)))
@@ -803,10 +815,27 @@ public sealed partial class AppConfiguration
             errors.Add($"The database seed belongs only to the backend, not to {name}.");
         }
 
+        var extensions = SeedConfiguration.ExtensionsOf(seed.Kind);
         if (seed.Path.Length > 0
-            && (!Path.IsPathFullyQualified(seed.Path) || !SeedConfiguration.Extensions.Contains(Path.GetExtension(seed.Path), StringComparer.OrdinalIgnoreCase)))
+            && (!Path.IsPathFullyQualified(seed.Path) || !extensions.Contains(Path.GetExtension(seed.Path), StringComparer.OrdinalIgnoreCase)))
         {
-            errors.Add($"The seed of {name} must be a full path to a {string.Join(" or ", SeedConfiguration.Extensions)} file ({seed.Path}).");
+            errors.Add($"The seed of {name} must be a full path to a {string.Join(" or ", extensions)} file ({seed.Path}).");
+        }
+
+        if (seed.Kind == SeedKind.PostgreSql)
+        {
+            var pg = seed.PostgreSql!;
+            if (string.IsNullOrWhiteSpace(pg.Image) || string.IsNullOrWhiteSpace(pg.DatabaseName) || string.IsNullOrWhiteSpace(pg.User) || string.IsNullOrWhiteSpace(pg.Password) || string.IsNullOrWhiteSpace(pg.Service))
+            {
+                errors.Add($"The seed of {name}: PostgreSQL image, database name, user, password and service are all required.");
+            }
+
+            if ($"{pg.DatabaseName}{pg.User}".IndexOfAny(['"', '\'', ';', ' ']) >= 0 || pg.Password.IndexOfAny(['"', ';']) >= 0)
+            {
+                errors.Add($"The PostgreSQL database name, user or password of the seed of {name} contains characters that are not allowed.");
+            }
+
+            return;
         }
 
         var sql = seed.SqlServer;
@@ -954,6 +983,10 @@ public abstract class RepositoryConfiguration
     /// <summary>The slot's compose file, relative to the root: the written value or the type's default.</summary>
     [JsonIgnore]
     public string DockerCompose => Docker?.Compose is { Length: > 0 } compose ? compose : DockerDefaults.Compose(Type);
+
+    /// <summary>The compose files, in merge order: <see cref="DockerCompose"/> split at ';'.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> DockerComposeFiles => AppConfiguration.ComposeFilesOf(DockerCompose);
 
     /// <summary>The Dockerfile, relative to the root and to the context: the written value or the type's default.</summary>
     [JsonIgnore]
