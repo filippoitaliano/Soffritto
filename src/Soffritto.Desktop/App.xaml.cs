@@ -62,29 +62,27 @@ public partial class App : Application
         var viewModel = new MainViewModel(usable ? EnvironmentDiscovery.Discover(ActiveConfiguration.Current) : []);
         var window = new MainWindow(viewModel, setupNotice: notice, openSetup: !usable, firstRun: Installation.IsFirstRun);
         window.RestartRequested += () => Restart(window);
+        UpdatesViewModel.Current.Restart = () => RestartToUpdate(window, viewModel);
         instance.OnShowRequested(() => Dispatcher.InvokeAsync(window.BringToFront));
         window.Show();
-
-        if (Installation.IsInstalled)
-        {
-            _ = CheckForUpdatesAsync(viewModel);
-        }
     }
 
-    private static async Task CheckForUpdatesAsync(MainViewModel viewModel)
+    // The same exit as closing from the tray, with its confirmation for writes in progress: Velopack
+    // installs once the exe is gone (OnExit) and reopens the new version.
+    private string? RestartToUpdate(MainWindow window, MainViewModel viewModel)
     {
-        try
+        if (viewModel.Docker.IsWorking)
         {
-            await Installation.CheckForUpdatesAsync();
-            if (Installation.PendingVersion is { } version)
-            {
-                UiThread.Run(() => viewModel.UpdateNotice = $" · v{version} on exit");
-            }
+            return "A Docker operation is in progress: restart when it's done.";
         }
-        catch
+
+        if (!window.ExitForRestart())
         {
-            // Without a network or a release the app works anyway: it tries again at next startup.
+            return "The app stayed open: the update installs when you close it.";
         }
+
+        Installation.RestartAfterApply();
+        return null;
     }
 
     protected override void OnExit(ExitEventArgs e)

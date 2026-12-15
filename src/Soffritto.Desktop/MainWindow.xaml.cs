@@ -101,6 +101,7 @@ public partial class MainWindow : Window
         PullRequests.SwitchSideRequested += SwitchPullRequestsSide;
         Notifications.CloseRequested += HideNotifications;
         Docker.CloseRequested += HideDocker;
+        Updates.CloseRequested += HideUpdates;
         Tomato.CloseRequested += HideTomato;
     }
 
@@ -121,11 +122,30 @@ public partial class MainWindow : Window
         HidePullRequests();
         HideNotifications();
         HideTomato();
+        HideUpdates();
         ShowFloating(Docker);
         _ = viewModel.Docker.OpenCreateAsync();
     }
 
     private void HideDocker() => HideFloating(Docker);
+
+    // The indicator next to Perf opens and closes the Updates pane.
+    private void OpenUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        if (Updates.Visibility == Visibility.Visible)
+        {
+            HideUpdates();
+            return;
+        }
+
+        HidePullRequests();
+        HideNotifications();
+        HideTomato();
+        HideDocker();
+        ShowFloating(Updates);
+    }
+
+    private void HideUpdates() => HideFloating(Updates);
 
     private Color ChromeTarget() => Scenery.ChromeColor ?? (Color)FindResource("Theme.ChromeBackdrop");
 
@@ -218,6 +238,7 @@ public partial class MainWindow : Window
         (demo?.Meeting ?? viewModel.Meeting).IsLight = !ThemeManager.IsDark;
         PullRequests.Visibility = Visibility.Collapsed;
         Notifications.Visibility = Visibility.Collapsed;
+        Updates.Visibility = Visibility.Collapsed;
         MeetingBackdrop.Visibility = Visibility.Visible;
         MeetingBackdrop.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150)));
     }
@@ -247,6 +268,7 @@ public partial class MainWindow : Window
         HideNotifications();
         HideTomato();
         HideDocker();
+        HideUpdates();
         ShowPullRequests();
     }
 
@@ -271,6 +293,7 @@ public partial class MainWindow : Window
         HidePullRequests();
         HideTomato();
         HideDocker();
+        HideUpdates();
         ShowFloating(Notifications);
     }
 
@@ -331,6 +354,7 @@ public partial class MainWindow : Window
 
         HidePullRequests();
         HideNotifications();
+        HideUpdates();
         tomatoOpen = true;
         Tomato.IsHitTestVisible = true;
         Tomato.EnsurePage();
@@ -407,7 +431,7 @@ public partial class MainWindow : Window
         }
 
         // The two panels' buttons always get through: they open their own and close the other.
-        var onPanelButton = PullRequestsButton.IsMouseOver || NotificationsButton.IsMouseOver || TomatoButton.IsMouseOver || NewDockerButton.IsMouseOver;
+        var onPanelButton = PullRequestsButton.IsMouseOver || NotificationsButton.IsMouseOver || TomatoButton.IsMouseOver || NewDockerButton.IsMouseOver || UpdatesButton.IsMouseOver;
 
         // The “New Docker environment” pane does not close on an outside click: the creation must
         // stay visible while you look at the columns. X, Esc and the “+” close it.
@@ -421,6 +445,12 @@ public partial class MainWindow : Window
         if (Notifications.Visibility == Visibility.Visible && !onPanelButton && !Contains(Notifications, e))
         {
             HideNotifications();
+            e.Handled = true;
+        }
+
+        if (Updates.Visibility == Visibility.Visible && !onPanelButton && !Contains(Updates, e))
+        {
+            HideUpdates();
             e.Handled = true;
         }
 
@@ -491,6 +521,11 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Escape && tomatoOpen)
         {
             HideTomato();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && Updates.Visibility == Visibility.Visible)
+        {
+            HideUpdates();
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && Docker.Visibility == Visibility.Visible)

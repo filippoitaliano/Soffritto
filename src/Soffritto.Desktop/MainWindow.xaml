@@ -7,6 +7,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Soffritto.Desktop"
+        xmlns:vm="clr-namespace:Soffritto.Desktop.ViewModels"
         Title="{Binding WindowTitle}"
         Width="1900"
         Height="950"
@@ -1111,6 +1112,31 @@
             </local:LoadRings.ToolTip>
           </local:LoadRings>
           </StackPanel>
+          <!-- Updates (UpdatesViewModel): a chip like the environment ones, with the installed
+               version and a status dot. Green while the app updates itself and nothing is waiting,
+               pulsing light blue while it checks or downloads, orange with a version ready to
+               install, red when the check fails, grey only in builds that do not update. The
+               tooltip says the state; a click opens the Updates panel. The source is static, like
+               Perf: the Ctrl+D demo shows the real state. -->
+          <StackPanel VerticalAlignment="Center"
+                      RenderTransform="1,0,0,1,0,-1.5"
+                      Margin="12,0,0,0"
+                      DataContext="{x:Static vm:UpdatesViewModel.Current}">
+            <TextBlock Text="Update" Style="{StaticResource GroupCaption}" />
+            <Button x:Name="UpdatesButton"
+                    Click="OpenUpdates_Click"
+                    Style="{StaticResource TextButton}"
+                    Margin="0"
+                    Padding="8,1,9,0"
+                    ToolTip="{Binding StatusLine}"
+                    ToolTipService.InitialShowDelay="100"
+                    AutomationProperties.Name="Updates">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding InstalledVersion}" FontWeight="ExtraBold" VerticalAlignment="Center" />
+                <local:StatusDot Color="{Binding Color}" IsLoading="{Binding IsBusy}" DotSize="8" Width="8" Height="8" Margin="6,0,0,0" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
           <TextBlock DockPanel.Dock="Left"
                      Text="{Binding DemoBanner}"
                      Foreground="{DynamicResource Theme.TagText}"
@@ -1401,6 +1427,27 @@
         </TransformGroup>
       </local:DockerPanel.RenderTransform>
     </local:DockerPanel>
+
+    <!-- The Updates pane, from the indicator next to Perf: floating on the right like the
+         notifications, never open together with the other panes, as tall as its content. -->
+    <local:UpdatesPanel x:Name="Updates"
+                        DataContext="{x:Static vm:UpdatesViewModel.Current}"
+                        Grid.Row="0"
+                        Grid.RowSpan="2"
+                        Width="420"
+                        Margin="0,8,8,8"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Visibility="Collapsed"
+                        RenderTransformOrigin="1,0"
+                        Panel.ZIndex="2">
+      <local:UpdatesPanel.RenderTransform>
+        <TransformGroup>
+          <ScaleTransform />
+          <TranslateTransform />
+        </TransformGroup>
+      </local:UpdatesPanel.RenderTransform>
+    </local:UpdatesPanel>
 
     <!-- No environments configured (first run): instead of the columns, an invitation to the setup. -->
     <StackPanel Grid.Row="1"

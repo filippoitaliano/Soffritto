@@ -16,6 +16,7 @@ public static class Installation
 {
     private static VelopackAsset? pending;
     private static bool applyOnExit = true;
+    private static bool restartAfterApply;
 
     /// <summary>
     /// Update.exe must outlive the exe that launches it: the exe's kill-on-close job
@@ -33,37 +34,50 @@ public static class Installation
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .FirstOrDefault(a => a.Key == "UpdateRepository")?.Value is { Length: > 0 } url ? url : null;
 
+    /// <summary>Installed with Setup.exe and with a release to update from.</summary>
+    public static bool CanUpdate => IsInstalled && UpdateRepository is not null;
+
+    public static string? InstalledVersion => Locator.CurrentlyInstalledVersion?.ToString();
+
     /// <summary>The version downloaded and not yet installed, null if there is none.</summary>
     public static string? PendingVersion => pending?.Version.ToString();
 
-    /// <summary>Checks for and downloads the latest release. Returns the text to show.</summary>
-    public static async Task<string> CheckForUpdatesAsync()
+    /// <summary>The page of a release on GitHub, or the list of releases without a version.</summary>
+    public static Uri? ReleasePage(string? version) => UpdateRepository is null
+        ? null
+        : new Uri(version is null ? $"{UpdateRepository.TrimEnd('/')}/releases" : $"{UpdateRepository.TrimEnd('/')}/releases/tag/v{version}");
+
+    /// <summary>
+    /// Looks for a release newer than the installed one and downloads it, unless it is the one
+    /// already downloaded. Returns the version ready to install, null if the app is up to date.
+    /// </summary>
+    /// <param name="downloading">Called with the version, before a download starts.</param>
+    /// <param name="progress">Download percentage, from a worker thread.</param>
+    public static async Task<string?> CheckAndDownloadAsync(Action<string> downloading, Action<int> progress)
     {
-        if (!IsInstalled)
+        if (!CanUpdate)
         {
-            return "This build does not come from the Setup.exe: update it by rebuilding.";
+            throw new InvalidOperationException("This build does not update itself.");
         }
 
-        if (UpdateRepository is null)
-        {
-            return "The package does not name a release to update from.";
-        }
-
-        var manager = new UpdateManager(new GithubSource(UpdateRepository, accessToken: null, prerelease: false), locator: Locator);
+        var manager = Manager();
         var update = await manager.CheckForUpdatesAsync().ConfigureAwait(false);
-        if (update is null)
+        if (update is null || update.TargetFullRelease.Version == pending?.Version)
         {
-            return pending is null
-                ? $"v{Locator.CurrentlyInstalledVersion}: this is the latest version."
-                : PendingText();
+            return PendingVersion;
         }
 
-        await manager.DownloadUpdatesAsync(update).ConfigureAwait(false);
+        downloading(update.TargetFullRelease.Version.ToString());
+        await manager.DownloadUpdatesAsync(update, progress).ConfigureAwait(false);
         pending = update.TargetFullRelease;
-        return PendingText();
+        return PendingVersion;
     }
 
-    private static string PendingText() => $"v{pending!.Version} is downloaded: it installs when the app closes.";
+    /// <summary>The app is closing to install the downloaded version: once installed, it reopens.</summary>
+    public static void RestartAfterApply() => restartAfterApply = true;
+
+    private static UpdateManager Manager() =>
+        new(new GithubSource(UpdateRepository!, accessToken: null, prerelease: false), locator: Locator);
 
     /// <summary>
     /// The restart after a setup Save opens the new exe right away: installing at that moment
@@ -80,8 +94,7 @@ public static class Installation
 
         try
         {
-            new UpdateManager(new GithubSource(UpdateRepository!, accessToken: null, prerelease: false), locator: Locator)
-                .WaitExitThenApplyUpdates(pending, silent: true, restart: false);
+            Manager().WaitExitThenApplyUpdates(pending, silent: true, restart: restartAfterApply);
         }
         catch
         {

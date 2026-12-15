@@ -1328,16 +1328,27 @@ is not part of the configuration: every button acts immediately.
   user`: a server with the same name is replaced.
 - **Visual Studio extension**: “Install in Visual Studio” opens `VSLauncher.exe` with the
   `.vsix`, like a double-click (see “Installing the extension”).
-- **Updates**: see below.
-
 In a build launched from `bin\` or from `publish\` MCP and VSIX are not there, and the tab says so.
 
 ### Updates
 
-The installed app looks for a new release at every start, in the background, and downloads it;
-the footer shows “vX on close” next to the version, and on close Velopack installs silently
-without reopening the app. “Check now” in the Components tab does the same check. The restart
-after a setup Save does not install: the new copy would start while the files are being replaced.
+The installed app looks for a new release with the global refresh (at startup, then every 5
+minutes), at most every half hour: the GitHub API without a token allows 60 requests an hour per
+IP, shared with the office network. A new release is downloaded as soon as it is found, and on
+close Velopack installs silently without reopening the app.
+
+The state is in the header, in the Update chip next to Perf (`UpdatesViewModel`): the installed
+version (no longer in the window title) and a status dot, green while the app updates itself and
+nothing is waiting, pulsing light blue while it checks or downloads, orange with a version ready
+to install, red when the check fails, grey only in builds that do not update; the tooltip says it
+in words. A click opens the Updates panel: installed and latest version, last check, download
+progress, “Check now” (right away, without the half-hour limit), “Restart and update” when a
+version is ready, and “Release notes”, the release page on GitHub. “Restart and update” closes the
+app the same way as the tray (with its confirmation for writes in progress) and Velopack reopens the
+new version once installed; it refuses while a Docker operation is running.
+
+The restart after a setup Save does not install: the new copy would start while the files are
+being replaced.
 
 Velopack launches `Update.exe`, which must outlive the app to install after it exits. The app's
 kill-on-close job (`ChildProcessJob`) would close it: that is why the app passes Velopack its own

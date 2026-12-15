@@ -33,8 +33,9 @@ configuration, which you fill in from the setup.
 3. On first launch the **Components** tab of the setup offers Git, Dev tunnel and Docker Desktop,
    registers the MCP server in Claude Code and installs the Visual Studio extension.
 
-Updates arrive on their own: Soffritto downloads the new release at startup and installs it when
-you close it.
+Updates arrive on their own: Soffritto looks for a new release with the periodic refresh, downloads
+it and installs it when you close it. The Update indicator next to Perf in the header shows the
+state and opens a panel to check now or restart and update right away.
 
 Just want a look? **Ctrl+D** opens the demo with a made-up team, which works even without clones
 and without a network.

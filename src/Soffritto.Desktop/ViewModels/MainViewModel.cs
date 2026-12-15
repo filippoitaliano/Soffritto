@@ -21,8 +21,8 @@ public sealed class MainViewModel : ObservableObject
     public MainViewModel(IReadOnlyList<EnvironmentLayout> layouts)
     {
         baseTitle = Soffritto.Core.Configuration.ConfigurationFiles.IsDataFolderOverridden
-            ? $"{App.ProductName} {AppVersion} · data: {Soffritto.Core.Configuration.ConfigurationFiles.DataFolder}"
-            : $"{App.ProductName} {AppVersion}";
+            ? $"{App.ProductName} · data: {Soffritto.Core.Configuration.ConfigurationFiles.DataFolder}"
+            : App.ProductName;
 
         // Observable: Docker environments are added and removed without a restart.
         Environments = new ObservableCollection<EnvironmentViewModel>(layouts
@@ -81,7 +81,7 @@ public sealed class MainViewModel : ObservableObject
 
     private readonly string baseTitle;
 
-    public string WindowTitle => baseTitle + UpdateNotice;
+    public string WindowTitle => baseTitle;
 
     /// <summary>With no environments (first launch, configuration to fix) the columns make way for the invitation to the setup.</summary>
     public string EmptyVisibility => Environments.Count == 0 ? "Visible" : "Collapsed";
@@ -89,21 +89,6 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>The app version (the csproj Version) for the window title: "v1.0.0".</summary>
     public string AppVersion { get; } =
         $"v{System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "?"}";
-
-    private string updateNotice = string.Empty;
-
-    /// <summary>Next to the version in the window title: a downloaded update that installs on close.</summary>
-    public string UpdateNotice
-    {
-        get => updateNotice;
-        set
-        {
-            if (SetProperty(ref updateNotice, value))
-            {
-                OnPropertyChanged(nameof(WindowTitle));
-            }
-        }
-    }
 
     public ObservableCollection<EnvironmentViewModel> Environments { get; }
 
@@ -529,7 +514,8 @@ public sealed class MainViewModel : ObservableObject
 
     // Environments with an action in progress are not read again: the session bails out on its own
     // while the gate is busy, and the action rereads when it finishes. PRs are read again even with
-    // the panel closed: notifications must notice what is new.
+    // the panel closed: notifications must notice what is new. Updates are checked here too, at
+    // startup and then at most every half hour (UpdatesViewModel).
     private void RefreshAll()
     {
         foreach (var runtime in runtimes.Values)
@@ -538,6 +524,7 @@ public sealed class MainViewModel : ObservableObject
         }
 
         _ = PullRequests.RefreshAsync();
+        _ = UpdatesViewModel.Current.CheckAutomaticallyAsync();
     }
 
     // Only the app rereads on its own: the VSIX stays on manual refresh.

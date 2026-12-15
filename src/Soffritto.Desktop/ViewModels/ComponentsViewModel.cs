@@ -9,7 +9,7 @@ namespace Soffritto.Desktop.ViewModels;
 
 /// <summary>
 /// The Components tab of the setup: the external programs the app uses, the MCP server and the
-/// VSIX that ship with the installation, and updates. Nothing ends up in config.json: every
+/// VSIX that ship with the installation. Updates have their own panel (UpdatesViewModel). Nothing ends up in config.json: every
 /// button acts right away, almost always in a console where you can watch what happens.
 /// </summary>
 public sealed class ComponentsViewModel : ObservableObject
@@ -18,11 +18,9 @@ public sealed class ComponentsViewModel : ObservableObject
 
     private string mcpStatus = string.Empty;
     private string vsixStatus = string.Empty;
-    private string updateStatus = string.Empty;
     private string wingetStatus = string.Empty;
     private bool canRegisterMcp;
     private bool canInstallVsix;
-    private bool isCheckingUpdates;
     private string? claude;
     private string? visualStudio;
 
@@ -41,11 +39,6 @@ public sealed class ComponentsViewModel : ObservableObject
         RegisterMcpCommand = new RelayCommand(_ => RegisterMcp());
         CopyMcpPathCommand = new RelayCommand(_ => new ClipboardText().TrySetText(McpPath));
         InstallVsixCommand = new RelayCommand(_ => InstallVsix());
-        CheckUpdatesCommand = new AsyncCommand(CheckUpdatesAsync);
-
-        UpdateStatus = Installation.IsInstalled
-            ? Installation.PendingVersion is { } version ? $"v{version} is downloaded: it installs when the app closes." : "Updates are checked when the app starts."
-            : "This build does not come from Setup.exe: rebuild it to update.";
     }
 
     public IReadOnlyList<Prerequisite> Prerequisites { get; }
@@ -64,10 +57,6 @@ public sealed class ComponentsViewModel : ObservableObject
 
     public bool CanInstallVsix { get => canInstallVsix; private set => SetProperty(ref canInstallVsix, value); }
 
-    public string UpdateStatus { get => updateStatus; private set => SetProperty(ref updateStatus, value); }
-
-    public bool CanCheckUpdates => Installation.IsInstalled && !isCheckingUpdates;
-
     public ICommand RefreshCommand { get; }
 
     public ICommand InstallCommand { get; }
@@ -79,8 +68,6 @@ public sealed class ComponentsViewModel : ObservableObject
     public ICommand CopyMcpPathCommand { get; }
 
     public ICommand InstallVsixCommand { get; }
-
-    public ICommand CheckUpdatesCommand { get; }
 
     /// <summary>Reads again what is on the machine: called when the tab opens and from “Check again”.</summary>
     public void Refresh()
@@ -201,26 +188,6 @@ public sealed class ComponentsViewModel : ObservableObject
         }
 
         DetachedLauncher.Start($"\"{launcher}\" \"{VsixPath}\"", AppContext.BaseDirectory, newConsole: false);
-    }
-
-    private async Task CheckUpdatesAsync()
-    {
-        isCheckingUpdates = true;
-        OnPropertyChanged(nameof(CanCheckUpdates));
-        UpdateStatus = "Looking for the latest release…";
-        try
-        {
-            UpdateStatus = await Installation.CheckForUpdatesAsync();
-        }
-        catch (Exception ex)
-        {
-            UpdateStatus = $"Check failed: {ex.Message}";
-        }
-        finally
-        {
-            isCheckingUpdates = false;
-            OnPropertyChanged(nameof(CanCheckUpdates));
-        }
     }
 
     // cmd /k: when the command finishes the console stays open with the outcome. cmd itself strips
