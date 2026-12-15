@@ -45,9 +45,11 @@ public sealed class RepoCardViewModel : ObservableObject
         if (location.IsPart)
         {
             gitActionsVisibility = "Collapsed";
-            repoDetail = $"part of {location.Settings.PartOf} · {location.Settings.PartPath}";
+            repoDetail = PartDetail(location);
         }
     }
+
+    private static string PartDetail(RepoLocation location) => $"part of {location.Settings.PartOf} · {location.Settings.PartPath}";
 
     public RepoLocation Location { get; }
 
@@ -226,6 +228,12 @@ public sealed class RepoCardViewModel : ObservableObject
             RepoLine = $"{Clone} · folder not found";
             RepoDetail = Path;
             UpstreamWarning = string.Empty;
+        }
+        else if (Location.IsPart)
+        {
+            // A part reads no git state that would rewrite the line: a worktree created after the column must restore it here.
+            RepoLine = Location.FolderName;
+            RepoDetail = PartDetail(Location);
         }
 
         return exists;

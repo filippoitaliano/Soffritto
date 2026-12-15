@@ -8,7 +8,8 @@ namespace Soffritto.Core.Docker;
 /// </summary>
 public static class DockerReadinessProbe
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(2) };
+    // A redirect is already an answer: following it (e.g. to an https port the slot does not publish) would fail the probe.
+    private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(2) };
 
     /// <summary>The server accepts a login on the slot's database (which exists only once the restore is done).</summary>
     public static async Task<bool> DatabaseAsync(DockerSlot slot, CancellationToken ct)
