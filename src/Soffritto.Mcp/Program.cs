@@ -22,7 +22,7 @@ builder.Services
         "Numbered development environments, from the same configuration as the desktop app. An environment N "
         + "groups repositories from the catalog (backend, frontend, app, generic). Two kinds. "
         + "LOCAL: clones on this machine, where people also work by hand; the tools do what the app's buttons do. "
-        + "Services (Kestrel, dev server, app, bundler) start and stop with start_local_service / stop_local_service "
+        + "Services (Kestrel, dev server, app, bundler, and the startCommand of a generic repository of any stack) start and stop with start_local_service / stop_local_service "
         + "and start_local_environment / stop_local_environment, in consoles detached from the server. Git: pull_repository "
         + "(fast-forward only), switch_branch, checkout_local_environment (every repository onto a branch, like \"Reset to dev\" and "
         + "\"Open in\": it checks them all first and changes nothing if one is not clean). Irreversible actions go in two steps: "

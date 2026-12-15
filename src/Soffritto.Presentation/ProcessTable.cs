@@ -3,7 +3,8 @@ using System.Runtime.Versioning;
 
 namespace Soffritto.Presentation;
 
-public sealed record ProcessRow(int ProcessId, string Name, string CommandLine, string ExecutablePath);
+/// <param name="ParentProcessId">0 when unknown: lets a service be recognised as a descendant of its console.</param>
+public sealed record ProcessRow(int ProcessId, string Name, string CommandLine, string ExecutablePath, int ParentProcessId = 0);
 
 /// <summary>Snapshot of only the processes the tools can recognise (console, node, devtunnel, Kestrel).</summary>
 public static class ProcessTable
@@ -11,13 +12,16 @@ public static class ProcessTable
     /// <param name="apiProcess">The backend API process (e.g. MyApp.Web.Api.exe); empty if not configured.</param>
     public static IReadOnlyList<ProcessRow> Read(string apiProcess) => Read([apiProcess]);
 
-    /// <param name="apiProcesses">The API processes of all backends; empty ones are ignored.</param>
+    /// <param name="apiProcesses">
+    /// The executables to read besides consoles and node: the backends' API processes and the
+    /// generic repositories' service processes (see <see cref="LocalServices.ApiProcesses"/>); empty ones are ignored.
+    /// </param>
     public static IReadOnlyList<ProcessRow> Read(IEnumerable<string> apiProcesses)
         => OperatingSystem.IsWindows() ? ReadWindows(apiProcesses) : [];
 
     /// <summary>All the machine's processes, for finding who is holding a folder open.</summary>
     public static IReadOnlyList<ProcessRow> ReadAll()
-        => OperatingSystem.IsWindows() ? Query("SELECT ProcessId, Name, CommandLine, ExecutablePath FROM Win32_Process") : [];
+        => OperatingSystem.IsWindows() ? Query("SELECT ProcessId, Name, CommandLine, ExecutablePath, ParentProcessId FROM Win32_Process") : [];
 
     [SupportedOSPlatform("windows")]
     private static List<ProcessRow> ReadWindows(IEnumerable<string> apiProcesses)
@@ -29,7 +33,7 @@ public static class ProcessTable
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(p => !names.Contains(p, StringComparer.OrdinalIgnoreCase)));
 
-        return Query("SELECT ProcessId, Name, CommandLine, ExecutablePath FROM Win32_Process WHERE "
+        return Query("SELECT ProcessId, Name, CommandLine, ExecutablePath, ParentProcessId FROM Win32_Process WHERE "
             + string.Join(" OR ", names.Select(n => $"Name = '{n}'")));
     }
 
@@ -46,7 +50,8 @@ public static class ProcessTable
                 Convert.ToInt32(p["ProcessId"]),
                 p["Name"] as string ?? string.Empty,
                 p["CommandLine"] as string ?? string.Empty,
-                p["ExecutablePath"] as string ?? string.Empty));
+                p["ExecutablePath"] as string ?? string.Empty,
+                Convert.ToInt32(p["ParentProcessId"] ?? 0)));
         }
 
         return rows;

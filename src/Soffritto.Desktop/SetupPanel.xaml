@@ -552,10 +552,6 @@
                             <TextBox Text="{Binding Frontend.StartCommand, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
                           </StackPanel>
                           <StackPanel Style="{StaticResource FormField}">
-                            <local:FieldLabel Text="Extra command" Info="Optional. Adds a button to the card that runs this command, named after its last word (e.g. to regenerate the APIs)." />
-                            <TextBox Text="{Binding Frontend.ExtraCommand, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
-                          </StackPanel>
-                          <StackPanel Style="{StaticResource FormField}">
                             <local:FieldLabel Text="Dev server process" Info="A text found in the command line of the dev server's node (e.g. webpack, vite): it tells it apart from the clone's other node processes, to know whether it is running." />
                             <TextBox Text="{Binding Frontend.DevServerProcessHint, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
                           </StackPanel>
@@ -588,8 +584,22 @@
                         </UniformGrid>
                       </Expander>
 
-                      <!-- Setup -->
-                      <Expander Style="{StaticResource Group}" Header="Setup" Tag="prepare a checkout, e.g. install its dependencies">
+                      <!-- Generic fields -->
+                      <Expander Style="{StaticResource Group}" Header="Service" Tag="optional · a service of any stack, started from the card" Visibility="{Binding GenericVisibility}">
+                        <UniformGrid Columns="3">
+                          <StackPanel Style="{StaticResource FormField}">
+                            <local:FieldLabel Text="Start command" Info="Optional. The command the card's start button runs in a console, in the clone folder (e.g. go run ., npm start, python app.py, dotnet run --project src\MyApp). Empty = the card starts nothing." />
+                            <TextBox Text="{Binding Generic.StartCommand, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
+                          </StackPanel>
+                          <StackPanel Style="{StaticResource FormField}">
+                            <local:FieldLabel Text="Process" Info="Optional. The name of the service's exe (e.g. server.exe, python.exe, MyApp.exe): it is running when such a process lives in the clone or under the service's console. Empty = any process under the console." />
+                            <TextBox Text="{Binding Generic.Process, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
+                          </StackPanel>
+                        </UniformGrid>
+                      </Expander>
+
+                      <!-- Setup and extra command, for every type -->
+                      <Expander Style="{StaticResource Group}" Header="Commands" Tag="prepare a checkout and the card's accessory button">
                         <UniformGrid Columns="3">
                           <StackPanel Style="{StaticResource FormField}">
                             <local:FieldLabel Text="Setup command" Info="Optional. Adds a button to the card, next to the editor one, that runs this command in a console in the checkout folder. In a Docker worktree it also runs on its own before start, bundler and extra command when the marker is missing. Empty = no setup." />
@@ -598,6 +608,10 @@
                           <StackPanel Style="{StaticResource FormField}">
                             <local:FieldLabel Text="Setup marker" Info="A path relative to the checkout that exists once it is prepared (e.g. node_modules). Empty = the setup runs only from the card's button." />
                             <TextBox Text="{Binding SetupMarker, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
+                          </StackPanel>
+                          <StackPanel Style="{StaticResource FormField}">
+                            <local:FieldLabel Text="Extra command" Info="Optional. Adds a button to the card that runs this command in a console, named after its last word (e.g. to regenerate the APIs, run the tests, build the firmware)." />
+                            <TextBox Text="{Binding ExtraCommand, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
                           </StackPanel>
                         </UniformGrid>
                       </Expander>

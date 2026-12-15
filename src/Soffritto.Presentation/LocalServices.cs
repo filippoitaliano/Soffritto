@@ -5,8 +5,8 @@ namespace Soffritto.Presentation;
 
 /// <summary>
 /// The services of a repository of a local environment, by type: Kestrel for the backend, the dev
-/// server for the frontend, the app and its bundler (Metro) for the app; a generic repository has
-/// none. Consoles are marked with the repository key, so the app, the VSIX and the MCP server
+/// server for the frontend, the app and its bundler (Metro) for the app, the command of its own for a
+/// generic repository that has one (none otherwise). Consoles are marked with the repository key, so the app, the VSIX and the MCP server
 /// recognise each other's (see <see cref="ConsoleServices"/>).
 /// </summary>
 public sealed class LocalServices
@@ -25,7 +25,7 @@ public sealed class LocalServices
 
             case FrontendConfiguration frontend:
                 ServiceMarker = ConsoleServices.Marker("frontend", key);
-                IsService = p => RepoProcesses.IsFrontend(p, path, frontend);
+                isService = _ => p => RepoProcesses.IsFrontend(p, path, frontend);
                 StartCommand = frontend.StartCommand;
                 Name = "dev server";
                 break;
@@ -33,14 +33,28 @@ public sealed class LocalServices
             case AppRepoConfiguration app:
                 ServiceMarker = ConsoleServices.Marker("app", key);
                 MetroMarker = ConsoleServices.Marker("metro", key);
-                IsService = p => RepoProcesses.IsApp(p, path);
+                isService = _ => p => RepoProcesses.IsApp(p, path);
                 IsMetro = p => RepoProcesses.IsMetro(p, path);
                 StartCommand = app.StartCommand;
                 BundlerCommand = app.BundlerCommand;
                 Name = "app";
                 break;
+
+            case GenericRepoConfiguration { StartCommand: { Length: > 0 } command } generic:
+                ServiceMarker = ConsoleServices.Marker("service", key);
+                isService = scan =>
+                {
+                    var underConsole = ConsoleServices.UnderConsole(scan, ServiceMarker);
+                    return p => RepoProcesses.IsGenericService(p, underConsole, path, generic.Process);
+                };
+                StartCommand = command;
+                Name = "service";
+                break;
         }
     }
+
+    // The recognised processes of the service, from a snapshot: a generic service is recognised through its console's process tree.
+    private readonly Func<IReadOnlyList<ProcessRow>, Func<ProcessRow, bool>> isService = _ => _ => false;
 
     public static LocalServices Of(EnvironmentRepository repository) => new(repository);
 
@@ -50,8 +64,6 @@ public sealed class LocalServices
 
     public string ServiceMarker { get; } = string.Empty;
 
-    public Func<ProcessRow, bool> IsService { get; } = _ => false;
-
     public string MetroMarker { get; } = string.Empty;
 
     public Func<ProcessRow, bool> IsMetro { get; } = _ => false;
@@ -60,7 +72,7 @@ public sealed class LocalServices
 
     public string BundlerCommand { get; } = string.Empty;
 
-    /// <summary>The service's name (Kestrel, dev server, app); empty for a generic repository.</summary>
+    /// <summary>The service's name (Kestrel, dev server, app, service); empty for a generic repository without a start command.</summary>
     public string Name { get; } = string.Empty;
 
     public bool HasService => Name.Length > 0;
@@ -73,7 +85,7 @@ public sealed class LocalServices
     public ServiceState State(IReadOnlyList<ProcessRow> scan)
         => Backend is not null
             ? Backend.Evaluate(scan, null, false, string.Empty).Kestrel
-            : HasService ? ConsoleServices.StateOf(scan, ServiceMarker, IsService) : ServiceState.Stopped;
+            : HasService ? ConsoleServices.StateOf(scan, ServiceMarker, isService(scan)) : ServiceState.Stopped;
 
     public ServiceState MetroState(IReadOnlyList<ProcessRow> scan)
         => MetroMarker.Length > 0 ? ConsoleServices.StateOf(scan, MetroMarker, IsMetro) : ServiceState.Stopped;
@@ -88,7 +100,7 @@ public sealed class LocalServices
 
         if (!HasService)
         {
-            throw new InvalidOperationException($"{Repository.Id} is a generic repository: it has no service to start");
+            throw new InvalidOperationException($"{Repository.Id} is a generic repository without a start command: it has no service to start");
         }
 
         return Started(ConsoleServices.StartConsole(Repository.Path, ServiceMarker, Prepared(StartCommand)), $"{StartCommand} started");
@@ -120,7 +132,7 @@ public sealed class LocalServices
             ConsoleServices.Stop(ConsoleServices.Pids(scan, MetroMarker, IsMetro));
         }
 
-        ConsoleServices.Stop(ConsoleServices.Pids(scan, ServiceMarker, IsService));
+        ConsoleServices.Stop(ConsoleServices.Pids(scan, ServiceMarker, isService(scan)));
         return $"{Name} stopped";
     }
 
@@ -131,15 +143,15 @@ public sealed class LocalServices
     }
 
     /// <summary>
-    /// The start of a local environment, repository by repository in column order: Kestrel and the
-    /// dev servers that are off. The app is skipped, heavy and often not needed.
+    /// The start of a local environment, repository by repository in column order: Kestrel, the dev
+    /// servers and the generic services that are off. The app is skipped, heavy and often not needed.
     /// </summary>
     public static List<(string Name, Action Act)> StackStarts(IEnumerable<LocalServices> services, IReadOnlyList<ProcessRow> scan)
     {
         var starts = new List<(string Name, Action Act)>();
         foreach (var s in services)
         {
-            if ((s.Backend is not null || s.Repository.Type == RepositoryType.Frontend) && s.State(scan) == ServiceState.Stopped)
+            if ((s.Backend is not null || s.Repository.Type is RepositoryType.Frontend or RepositoryType.Generic) && s.HasService && s.State(scan) == ServiceState.Stopped)
             {
                 starts.Add((s.Label(s.Name), () => s.Start()));
             }
@@ -166,7 +178,7 @@ public sealed class LocalServices
 
             if (s.HasService && s.State(scan) != ServiceState.Stopped)
             {
-                stops.Add((s.Label(s.Name), () => ConsoleServices.Stop(ConsoleServices.Pids(scan, s.ServiceMarker, s.IsService))));
+                stops.Add((s.Label(s.Name), () => ConsoleServices.Stop(ConsoleServices.Pids(scan, s.ServiceMarker, s.isService(scan)))));
             }
 
             if (s.MetroState(scan) != ServiceState.Stopped)
@@ -205,9 +217,23 @@ public sealed class LocalServices
         return (failed.Count > 0 ? $"{line}{(line.Length > 0 ? "; " : string.Empty)}failed: {string.Join(", ", failed)}" : line, failed.Count);
     }
 
-    /// <summary>The API process names to pass to <see cref="ProcessTable.Read"/> so Kestrel is recognised.</summary>
+    /// <summary>
+    /// The process names to pass to <see cref="ProcessTable.Read"/> besides consoles and node: the
+    /// backends' API processes, so Kestrel is recognised, and the generic services' executables.
+    /// </summary>
     public static IReadOnlyList<string> ApiProcesses(IEnumerable<EnvironmentRepository> repositories)
-        => repositories.Select(r => r.Repository).OfType<BackendConfiguration>().Select(b => b.ApiProcess).ToList();
+        => ApiProcesses(repositories.Select(r => r.Repository));
+
+    public static IReadOnlyList<string> ApiProcesses(IEnumerable<RepositoryConfiguration> repositories)
+        => repositories
+            .Select(r => r switch
+            {
+                BackendConfiguration backend => backend.ApiProcess,
+                GenericRepoConfiguration generic => generic.Process ?? string.Empty,
+                _ => string.Empty,
+            })
+            .Where(name => name.Length > 0)
+            .ToList();
 
     private static string Started(bool detached, string notice)
         => detached ? notice : $"{notice} inside the host's job: it will close along with the host";

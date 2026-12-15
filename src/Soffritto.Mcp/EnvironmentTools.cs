@@ -68,6 +68,7 @@ public static class EnvironmentTools
                         primary = r.IsPrimary,
                         folder = r.Path,
                         exists = Directory.Exists(r.Path),
+                        startCommand = r.Repository is GenericRepoConfiguration generic ? generic.StartCommand : null,
                         extraCommand = ExtraCommand.Of(r.Repository),
                     }),
                 };
@@ -76,7 +77,7 @@ public static class EnvironmentTools
     }
 
     [McpServerTool(Name = "environment_status", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Full status of a local environment N: the database the primary backend points to (server, name, file the connection string comes from), EF migrations per context (pending, out of order, unknown), git and dev tunnels of all the environment's repositories, running services (Kestrel, tunnel hosts, dev server, app, Metro), a list of problems and the warnings about the env files (envWarnings, the same as the environment's column in the app; a variable that needs the tunnel is reported only while the environment holds pool ports, because with the tunnel off it is a choice). With protectedDatabase=true pending migrations are reported but not applied: the schema of a protected database is never touched. The backend, frontend and app keys describe the primary repositories; the repository list contains all of them. Read-only; takes a few seconds.")]
+    [Description("Full status of a local environment N: the database the primary backend points to (server, name, file the connection string comes from), EF migrations per context (pending, out of order, unknown), git and dev tunnels of all the environment's repositories, running services (Kestrel, tunnel hosts, dev server, app, Metro, and the service of a generic repository that has a startCommand), a list of problems and the warnings about the env files (envWarnings, the same as the environment's column in the app; a variable that needs the tunnel is reported only while the environment holds pool ports, because with the tunnel off it is a choice). With protectedDatabase=true pending migrations are reported but not applied: the schema of a protected database is never touched. The backend, frontend and app keys describe the primary repositories; the repository list contains all of them. Read-only; takes a few seconds.")]
     public static async Task<string> EnvironmentStatus(
         [Description("Environment number; if missing, it is derived from 'folder'.")] int? number = null,
         [Description("Folder of a repository in the environment, used when 'number' is missing; empty = the server's current folder.")] string? folder = null,
@@ -123,7 +124,7 @@ public static class EnvironmentTools
         var gitTasks = repositories
             .Where(r => Directory.Exists(r.Path))
             .ToDictionary(r => r, r => GitStatusReader.ReadAsync(r.Path, fetch, cancellationToken));
-        var apiProcesses = repositories.Select(r => r.Repository).OfType<BackendConfiguration>().Select(b => b.ApiProcess).ToList();
+        var apiProcesses = LocalServices.ApiProcesses(repositories);
         var scanTask = Task.Run(() => ProcessTable.Read(apiProcesses), cancellationToken);
         var workTask = work ? WorkTools.ReadAsync(configuration, cancellationToken) : null;
         var envWarningsTask = Soffritto.Core.Env.EnvWarnings.ReadAsync(configuration, n, cancellationToken);
@@ -252,6 +253,7 @@ public static class EnvironmentTools
                     devServer = services[r].DevServer,
                     app = services[r].App,
                     metro = services[r].Metro,
+                    service = services[r].Service,
                     tunnelHost = !r.HasTunnel ? null : ConsoleServices.Describe(services[r].HostState),
                 },
             }),
@@ -270,24 +272,26 @@ public static class EnvironmentTools
             case BackendConfiguration backend:
             {
                 var view = new BackendTools(path, backend, key).Evaluate(scan, tunnel?.TunnelId, tunnel?.IsHostConnected == true, string.Empty);
-                return new RepositoryServices(ConsoleServices.Describe(view.Kestrel), null, null, null, hostState, hostToolTip);
+                return new RepositoryServices(ConsoleServices.Describe(view.Kestrel), null, null, null, null, hostState, hostToolTip);
             }
 
             case FrontendConfiguration frontend:
             {
                 var devServer = ConsoleServices.StateOf(scan, ConsoleServices.Marker("frontend", key), p => RepoProcesses.IsFrontend(p, path, frontend));
-                return new RepositoryServices(null, ConsoleServices.Describe(devServer), null, null, hostState, hostToolTip);
+                return new RepositoryServices(null, ConsoleServices.Describe(devServer), null, null, null, hostState, hostToolTip);
             }
 
             case AppRepoConfiguration:
             {
                 var app = ConsoleServices.StateOf(scan, ConsoleServices.Marker("app", key), p => RepoProcesses.IsApp(p, path));
                 var metro = ConsoleServices.StateOf(scan, ConsoleServices.Marker("metro", key), p => RepoProcesses.IsMetro(p, path));
-                return new RepositoryServices(null, null, ConsoleServices.Describe(app), ConsoleServices.Describe(metro), hostState, hostToolTip);
+                return new RepositoryServices(null, null, ConsoleServices.Describe(app), ConsoleServices.Describe(metro), null, hostState, hostToolTip);
             }
 
             default:
-                return new RepositoryServices(null, null, null, null, hostState, hostToolTip);
+                // A generic repository's own service, if it has a start command.
+                var local = LocalServices.Of(repository);
+                return new RepositoryServices(null, null, null, null, local.HasService ? ConsoleServices.Describe(local.State(scan)) : null, hostState, hostToolTip);
         }
     }
 
@@ -608,6 +612,7 @@ public static class EnvironmentTools
         string? DevServer,
         string? App,
         string? Metro,
+        string? Service,
         ServiceState HostState,
         string HostToolTip);
 }

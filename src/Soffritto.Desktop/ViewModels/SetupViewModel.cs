@@ -667,7 +667,8 @@ public sealed partial class SetupViewModel : ObservableObject
             Notice = string.Join(Environment.NewLine, log);
 
             var failed = false;
-            foreach (var row in Preview.SelectMany(r => r.Folders).Where(f => f.WillClone).ToList())
+            // Entries sharing a clone (a monorepo) clone it once.
+            foreach (var row in Preview.SelectMany(r => r.Folders).Where(f => f.WillClone).DistinctBy(f => System.IO.Path.GetFullPath(f.Path), StringComparer.OrdinalIgnoreCase).ToList())
             {
                 log.Add($"git clone {row.CloneUrl} → {row.Path}…");
                 Notice = string.Join(Environment.NewLine, log);
@@ -963,6 +964,7 @@ public sealed class RepositoryCardEditor : ObservableObject
             next.DevTunnel = previous.DevTunnel;
             next.SourceClone = previous.SourceClone;
             next.Docker = previous.Docker;
+            next.ExtraCommand = previous.ExtraCommand;
             cache[value] = next;
             Current = next;
             LoadBackendViews();
@@ -1230,11 +1232,26 @@ public sealed class RepositoryCardEditor : ObservableObject
 
     public AppRepoConfiguration? App => Current as AppRepoConfiguration;
 
+    public GenericRepoConfiguration? Generic => Current as GenericRepoConfiguration;
+
     public string BackendVisibility => Backend is null ? "Collapsed" : "Visible";
 
     public string FrontendVisibility => Frontend is null ? "Collapsed" : "Visible";
 
     public string AppVisibility => App is null ? "Collapsed" : "Visible";
+
+    public string GenericVisibility => Generic is null ? "Collapsed" : "Visible";
+
+    /// <summary>The accessory button's command, for every type; empty = no button.</summary>
+    public string ExtraCommand
+    {
+        get => Current.ExtraCommand ?? string.Empty;
+        set
+        {
+            Current.ExtraCommand = value;
+            changed();
+        }
+    }
 
     /// <summary>The appsettings files to read the connection string from, one per line.</summary>
     public string AppSettingsText

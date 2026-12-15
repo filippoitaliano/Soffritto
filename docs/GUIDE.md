@@ -34,6 +34,9 @@ example `20250402144742_aggiuntaTabellaOrdini.cs` declaring `...AggiuntaTabellaO
 Deriving the ID from the file name produces false "missing" and false "unknown", so the scanner
 reads the attribute and reports the divergence as a note.
 
+The applied migrations are read from `__EFMigrationsHistory` on SQL Server or on PostgreSQL,
+whichever the connection string names (see “Configuration”).
+
 Several contexts of the same backend can share the same `__EFMigrationsHistory` (for example
 `ProjectContext` and `IdentityContext` on the same `DefaultConnection`, without a custom
 `MigrationsHistoryTable`), so a history row is really unknown only if it belongs to **none** of
@@ -290,7 +293,8 @@ environment includes, in catalog order (see “Configuration”), and every card
 branch, commits to pull, local changes, fetch, pull, branch cleanup and the branch switch
 drop-down. The rest depends on the repository type: a backend card has the same content as the
 VSIX panel (migrations per context, server and database), a frontend card the browser preview, an
-app card start and Metro; a generic repository has only the git section and the VS Code button.
+app card start and Metro; a generic repository has the git section, the VS Code button and, if it
+has a `startCommand`, start and stop of its own service.
 For example, with a catalog of one backend, one frontend and one app the cards are `backend-N`,
 `frontend-N` and `app-N`.
 Dev tunnels have no card of their own: a repository with “Shareable” turned on in the “Dev tunnel”
@@ -444,17 +448,19 @@ Next to the name of every repository, in its card:
 - **VS** (backend) opens the solution configured in `solution` (for example `Project.sln`) in the
   most recent Visual Studio installation found by `vswhere`, prereleases included; **Code**
   (frontend and app) opens the folder in VS Code, preferring Insiders.
-- The **accessory command** (frontend, only if `extraCommand` is not empty) opens a console with
+- The **accessory command** (any type, only if `extraCommand` is not empty) opens a console with
   that command in the clone folder; the button takes its name from the last word of the command
-  (for example `npm run codegen` becomes “Codegen”). The console stays open when the command
+  (for example `npm run codegen` becomes “Codegen”, `go test ./...` becomes “./...”: name it with a
+  script if the last word says little, `npm test` becomes “Test”). The console stays open when the command
   ends, so the outcome can be read.
 - The **setup** button (only if the repository has a setup command, see below) opens a console
   with that command in the checkout folder, for example to install the dependencies. It sits
   between the editor and Start, in local and Docker environments alike.
 - **Start**: for the backend it opens a console with `dotnet run --launch-profile Kestrel
   --no-launch-browser` from the `apiProject` folder (for example `src\Project.Api`); for the
-  frontend and the app their `startCommand` (for the frontend `npm run start` by default).
-  None of the three turns on a dev tunnel host.
+  frontend, the app and a generic repository their `startCommand` (for the frontend `npm run
+  start` by default; a generic repository without one has no Start). None of them turns on a dev
+  tunnel host.
 - **Stop** closes the console and its whole process tree, or the recognised processes if they
   were started some other way (for example Kestrel started from Visual Studio).
 - The **dot** shows the state: green running, orange console open but process not (yet) active
@@ -462,7 +468,7 @@ Next to the name of every repository, in its card:
   host dot sits in the card's tunnel section and is described in “Dev tunnel pool”.
 
 The setup command and its marker are set per repository in `setup` (`command`, `marker`), from
-the “Setup” group of the repository's setup. A missing field takes the type's default: `npm ci`
+the “Commands” group of the repository's setup, which also holds the accessory command. A missing field takes the type's default: `npm ci`
 with `node_modules` for frontend and app, nothing for the others; an empty field turns it off. In a
 Docker worktree without the marker, Start, the bundler and the accessory command run the setup
 command first; local clones are left as they are.
@@ -470,9 +476,12 @@ command first; local clones are left as they are.
 In the cards of a Docker environment the default backend and frontend run in a container, and
 Start, Stop, the dot and the “Logs” button act on the container (see “Docker environments”).
 
-Generic repositories start nothing: they only have **Code** and, if configured, their dev tunnel
-section. The environment start/stop on the environment card starts Kestrel and the dev servers of
-all the cards, in column order, but neither the app nor the hosts of the pool tunnels, which are
+A generic repository without `startCommand` starts nothing: it only has **Code** and, if
+configured, its dev tunnel section and accessory command. With `startCommand` (the “Service” group
+of its setup) it has Start, Stop and the dot like the other types: it is how a service of any
+stack goes into a column (a Go or Node server, a Python script, a desktop app). The environment
+start/stop on the environment card starts Kestrel, the dev servers and the generic services of all
+the cards, in column order, but neither the app nor the hosts of the pool tunnels, which are
 shared with the other environments; stop also stops the app and Metro. In a Docker environment
 the environment start/stop starts and stops the containers and the web Compose Watch.
 
@@ -480,8 +489,12 @@ The state is derived from the machine's processes, not from the app's memory: Ke
 process configured in `apiProcess` (for example `Project.Api.exe`) under the backend folder, the
 dev server is the `node` under the frontend folder whose command line contains the text of
 `devServerProcessHint` (for example `webpack`), the app is any `node` under the app folder, the
-host is `devtunnel host` with the tunnel id. Every console opened by the app carries a marker in
+service of a generic repository is a process named as its `process` (for example `server.exe`)
+whose command line or executable lies under its folder or that descends from its console, or,
+without `process`, any process under its console other than another console (npm's `node`
+processes are found this way); the host is `devtunnel host` with the tunnel id. Every console opened by the app carries a marker in
 its title (`AMBIENTI kestrel-N`, `AMBIENTI frontend-N`, `AMBIENTI app-N`, `AMBIENTI metro-N`,
+`AMBIENTI service-N-<id>` for a generic repository's service,
 `AMBIENTI tunnel-pool-<Description>` for the host of a pool tunnel, `AMBIENTI
 watch-web-<key>` and `AMBIENTI log-<service>-<key>` in Docker environments) that makes it
 recognisable even after the app restarts.
@@ -1196,11 +1209,11 @@ Docker environment tools:
 
 Local environment tools:
 
-- `start_local_service`, `stop_local_service` — like Start and Stop on a card: Kestrel, dev server
-  or app (`bundler: true` for Metro), in consoles detached from the server with the usual markers
+- `start_local_service`, `stop_local_service` — like Start and Stop on a card: Kestrel, dev server,
+  app (`bundler: true` for Metro) or a generic repository's `startCommand`, in consoles detached from the server with the usual markers
   (`LocalServices`, shared with the app). The stop of an app also stops its bundler.
 - `start_local_environment`, `stop_local_environment` — like the play and stop of the column:
-  the start brings up Kestrel and the dev servers that are off (not the app) and the environment's
+  the start brings up Kestrel, the dev servers and the generic services that are off (not the app) and the environment's
   tunnel host if it dropped; the stop closes everything, app and bundler included.
 - `pull_repository` — `git pull --ff-only`, like the pull icon.
 - `switch_branch` — `git switch` to a branch among the local and remote ones, like the drop-down.
@@ -1515,6 +1528,38 @@ and the MCP server declares it in `list_environments` and `environment_status`
 (`protectedDatabase`, `protectedDatabaseReason`). Everything else in the environment works as
 usual. A Docker environment always has its own database and does not accept the field.
 
+Catalog entry fields shared by every type, besides `id`, `cloneUrl` and `folder`:
+
+- `extraCommand`: the command of the card's accessory button (and of the MCP tool
+  `run_extra_command`), for example `npm run codegen`, `npm test`, `dotnet test`, `make`;
+  absent = no button;
+- `setup`: `command` and `marker`, see “Repository tools”.
+
+The fields of each type:
+
+- `backend` (.NET with EF Core): `solution`, `apiProject`, `apiProcess`, `launchProfile`,
+  `connectionStringName`, `appSettings`, `contexts`. The connection string may point to SQL Server
+  or to PostgreSQL: the provider is recognised from the string itself (`Host`, `Username` or `Port`
+  are PostgreSQL's keys), with nothing to configure. Docker environments and the seed remain SQL
+  Server only;
+- `frontend` (a Node dev server: webpack, Vite, …): `startCommand`, `envFile`,
+  `devServerPortVariable`, `devServerDefaultPort`, `devServerProcessHint`;
+- `app` (React Native, Expo): `startCommand`, `bundlerCommand`;
+- `generic` (any stack, or no service at all: docs, firmware, CAD, configuration): optionally
+  `startCommand`, the service started from the card, and `process`, the name of its executable,
+  needed only when the service is not a descendant of its console that the snapshot can follow
+  (for example a desktop app started by `dotnet run`, recognised by its Debug exe in the clone).
+
+**One clone, several entries (a monorepo).** Two entries of the same environment may resolve to
+the same folder only if they declare the same `cloneUrl` (with or without `.git`): they are parts
+of one repository, for example a backend at the root and a frontend in a subfolder. The clone is
+cloned once; each card shows the same git state, and pull and branch switch act on the whole
+clone. Their commands run in the clone folder, so the part in a subfolder says so in its own
+commands (`npm run dev --prefix web`, a `setup` with `npm ci --prefix web` and marker
+`web\node_modules`, `envFile` `web\.env`). A Docker environment gives every entry a worktree of its
+own, so it includes only one of them. Without the same `cloneUrl` two entries in the same folder
+remain an error.
+
 Catalog entry fields related to tunnels and Docker:
 
 - `devTunnel`: when present, the repository is shared through a pool port; `ports`, optional,
@@ -1561,6 +1606,36 @@ read (empty = the first local environment). `tunnelPool.tunnels` lists the pool 
 read: app, VSIX, CLI and MCP server reject it with a message saying which `schemaVersion` the
 running version reads. An app or a VSIX of an earlier version does not read the current format:
 update them together.
+
+### Choosing a type
+
+| The repository | Type | Notes |
+|---|---|---|
+| ASP.NET Core API with EF Core (SQL Server or PostgreSQL) | `backend` | migrations, Kestrel, VS; Docker environments need SQL Server |
+| Web frontend with a Node dev server (webpack, Vite, Angular CLI) | `frontend` | `startCommand` e.g. `npm run dev`, `devServerProcessHint` e.g. `vite`, `devServerDefaultPort` e.g. `5173` |
+| React Native or Expo app | `app` | `startCommand` e.g. `npx expo start`; Expo needs no `bundlerCommand` |
+| Server of another stack (Go, Node, Python, Java) | `generic` with `startCommand` | `process` when the server is a built exe (e.g. `go build -o bin\server.exe . && bin\server.exe` with `server.exe`) |
+| Desktop app (WPF, WinForms, Electron) | `generic` with `startCommand` and `process` | the Debug exe in the clone is recognised, an installed copy elsewhere is not |
+| Static site, library, docs, firmware, CAD, configuration | `generic` | git, VS Code, `extraCommand` for the build or the tests |
+| Several of the above in one repository | one entry per part, same `folder` and `cloneUrl` | see “One clone, several entries” |
+
+**Developing Soffritto with Soffritto.** Soffritto is itself a generic repository with a service:
+the Debug build runs next to the installed app (see “Building and publishing”), and `process`
+tells the clone's `bin\Debug` exe apart from the installed one.
+
+```json
+{ "type": "generic", "id": "soffritto", "cloneUrl": "https://github.com/<owner>/Soffritto.git",
+  "folder": "soffritto-{n}",
+  "startCommand": "dotnet run --project src\\Soffritto.Desktop",
+  "process": "Soffritto.exe",
+  "extraCommand": "dotnet build" }
+```
+
+Each environment then holds its own clone and Debug build; an agent works on one through the MCP
+server (`start_local_service`, `run_extra_command`, `environment_status`) while the installed app
+keeps showing them all. A Debug Soffritto reads the same configuration as the installed one:
+to try changes on isolated data, put `SOFFRITTO_DATA` in its start command
+(`set SOFFRITTO_DATA=C:\Data\Soffritto-test&& dotnet run --project src\Soffritto.Desktop`).
 
 ### Where it lives
 

@@ -312,7 +312,55 @@ public sealed partial class AppConfiguration
             warnings.Add("With more than one backend, open the VSIX only on an environment's primary backend: on another backend its consoles would take the primary's kestrel-N marker.");
         }
 
+        foreach (var repository in Repositories)
+        {
+            warnings.AddRange(TypeWarnings(repository));
+        }
+
+        var reported = new HashSet<RepositoryConfiguration>();
+        foreach (var repository in Repositories.Where(r => !reported.Contains(r)))
+        {
+            if (SharingCloneWith(repository) is { Count: > 0 } others && Environments.Any(e => e.Repositories.Contains(repository.Id, StringComparer.OrdinalIgnoreCase) && others.Any(o => e.Repositories.Contains(o.Id, StringComparer.OrdinalIgnoreCase))))
+            {
+                reported.UnionWith(others);
+                warnings.Add($"{string.Join(", ", others.Prepend(repository).Select(r => r.Id))} share the same clone (a monorepo): pull and branch switch on one card act on all of them; their commands run in the clone folder, so a part in a subfolder says so in its commands (e.g. npm run dev --prefix web).");
+            }
+        }
+
         return warnings;
+    }
+
+    // The fields a type needs to do its job: allowed empty (the file stays valid), but worth knowing about.
+    private static IEnumerable<string> TypeWarnings(RepositoryConfiguration repository)
+    {
+        var name = repository.Id;
+        switch (repository)
+        {
+            case BackendConfiguration backend when backend.ApiProject.Trim().Length == 0:
+                yield return $"Backend {name} has no API project: the card's start cannot run Kestrel.";
+                break;
+
+            case FrontendConfiguration frontend:
+                if (frontend.StartCommand.Trim().Length == 0)
+                {
+                    yield return $"Frontend {name} has no start command: the card's start has nothing to run.";
+                }
+
+                if (frontend.DevServerDefaultPort is < 1 or > 65535)
+                {
+                    yield return $"Frontend {name}: the default dev server port ({frontend.DevServerDefaultPort}) is not a port (1-65535).";
+                }
+
+                break;
+
+            case AppRepoConfiguration app when app.StartCommand.Trim().Length == 0:
+                yield return $"App {name} has no start command: the card's start has nothing to run.";
+                break;
+
+            case GenericRepoConfiguration { StartCommand: null, Process: { Length: > 0 } }:
+                yield return $"Generic repository {name} has a process but no start command: the process is used only to recognise a running service.";
+                break;
+        }
     }
 
     public static string TypeName(RepositoryType type) => type switch
@@ -420,20 +468,48 @@ public sealed partial class AppConfiguration
 
         if (Path.IsPathFullyQualified(Root))
         {
-            var folders = Environments
+            var groups = Environments
                 .Where(e => e.Root is null || Path.IsPathFullyQualified(e.Root))
                 .SelectMany(e => RepositoriesOf(e))
                 .Where(r => r.Repository.Folder.Length > 0 && r.Repository.Folder.IndexOfAny(Path.GetInvalidPathChars()) < 0)
                 .GroupBy(r => Path.GetFullPath(r.Path), StringComparer.OrdinalIgnoreCase)
                 .Where(g => g.Count() > 1)
-                .Select(g => g.Key)
                 .ToList();
+
+            // Entries of the same clone (a monorepo: e.g. backend at the root and frontend in a
+            // subfolder) share it on purpose, in the same environment: they say so with the same clone URL.
+            var folders = groups.Where(g => !IsSharedClone(g.ToList())).Select(g => g.Key).ToList();
             if (folders.Count > 0)
             {
-                errors.Add($"Two repositories would end up in the same folder: {string.Join(", ", folders)}.");
+                errors.Add($"Two repositories would end up in the same folder: {string.Join(", ", folders)}. If they are parts of the same repository (a monorepo), give them the same clone URL.");
+            }
+
+            foreach (var group in groups.Where(g => IsSharedClone(g.ToList()) && g.First().Environment.Kind == EnvironmentKind.Docker))
+            {
+                errors.Add($"Docker environment {group.First().Number}: {string.Join(", ", group.Select(r => r.Id))} share the clone {group.Key}, but every repository of a Docker environment gets a worktree of its own: include only one of them.");
             }
         }
     }
+
+    // The same clone: entries of one environment with the same, non-empty clone URL.
+    private static bool IsSharedClone(IReadOnlyList<EnvironmentRepository> group)
+        => group.Select(r => r.Number).Distinct().Count() == 1
+            && group.Select(r => NormalizedCloneUrl(r.Repository)).Distinct(StringComparer.OrdinalIgnoreCase).ToList() is [{ Length: > 0 }];
+
+    private static string NormalizedCloneUrl(RepositoryConfiguration repository)
+    {
+        var url = repository.CloneUrl.Trim().TrimEnd('/');
+        return url.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? url[..^4] : url;
+    }
+
+    /// <summary>The other catalog entries that share this entry's clone in some environment (a monorepo).</summary>
+    public IReadOnlyList<RepositoryConfiguration> SharingCloneWith(RepositoryConfiguration repository)
+        => Repositories
+            .Where(r => !ReferenceEquals(r, repository)
+                && string.Equals(r.Folder, repository.Folder, StringComparison.OrdinalIgnoreCase)
+                && NormalizedCloneUrl(r).Length > 0
+                && string.Equals(NormalizedCloneUrl(r), NormalizedCloneUrl(repository), StringComparison.OrdinalIgnoreCase))
+            .ToList();
 
     private void ValidateTunnels(List<string> errors)
     {
@@ -803,6 +879,13 @@ public abstract class RepositoryConfiguration
     [JsonPropertyOrder(-5)]
     public string? SourceClone { get; set; }
 
+    /// <summary>
+    /// Command of the card's accessory button, named after its last word (e.g. regenerating the
+    /// APIs, running the tests, building the firmware); empty = no button. Every type can have one.
+    /// </summary>
+    [JsonPropertyOrder(48)]
+    public string? ExtraCommand { get; set => field = NullIfBlank(value); }
+
     /// <summary>The command that prepares a checkout (e.g. installs its dependencies); null = the type's defaults.</summary>
     [JsonPropertyOrder(49)]
     public SetupConfiguration? Setup { get; set; }
@@ -840,6 +923,9 @@ public abstract class RepositoryConfiguration
 
     [JsonIgnore]
     public IReadOnlyList<string> DockerPublishedPorts => Docker?.PublishedPorts is { Count: > 0 } ports ? ports : DockerDefaults.PublishedPorts(Type);
+
+    /// <summary>Optional text fields keep null for "none": an emptied field disappears from the file instead of being written empty.</summary>
+    protected static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>The repository name on the server (last segment of the URL), to recognize its pull requests.</summary>
     [JsonIgnore]
@@ -900,9 +986,6 @@ public sealed class FrontendConfiguration : RepositoryConfiguration
 
     public string StartCommand { get; set; } = "npm run start";
 
-    /// <summary>Command of the accessory button (e.g. regenerating the APIs); empty = no button.</summary>
-    public string ExtraCommand { get; set; } = string.Empty;
-
     /// <summary>Env file to read the dev server port from, relative to the clone.</summary>
     public string EnvFile { get; set; } = string.Empty;
 
@@ -947,11 +1030,25 @@ public sealed class SetupConfiguration
         => type is RepositoryType.Frontend or RepositoryType.App ? "node_modules" : string.Empty;
 }
 
-/// <summary>A repository with no fields or actions of its own: git card, VS Code and optional tunnel.</summary>
+/// <summary>
+/// A repository of any stack: git card, VS Code and optional tunnel. With a start command it also
+/// has a service of its own (a Go or Node server, a Python script, a desktop app), started in a
+/// console like the other types'; without one it starts nothing, as it always has.
+/// </summary>
 public sealed class GenericRepoConfiguration : RepositoryConfiguration
 {
     [JsonPropertyOrder(-10)]
     public override RepositoryType Type => RepositoryType.Generic;
+
+    /// <summary>The command the card's start button runs in a console, in the clone folder; empty = no service.</summary>
+    public string? StartCommand { get; set => field = NullIfBlank(value); }
+
+    /// <summary>
+    /// The name of the service's executable (e.g. server.exe, python.exe, MyApp.exe): it is running
+    /// when such a process lives in the clone or under the service's console. Empty = any process
+    /// under the console (node processes started through npm are recognised that way).
+    /// </summary>
+    public string? Process { get; set => field = NullIfBlank(value); }
 }
 
 /// <summary>

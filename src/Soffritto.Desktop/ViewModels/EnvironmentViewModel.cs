@@ -221,13 +221,13 @@ public sealed class EnvironmentViewModel : ObservableObject
     /// <summary>After every opening or closing of the column: the grid's minimum width changes.</summary>
     public event Action? CollapsedChanged;
 
-    // Each card carries the tools and sections of its type; a generic one opens VS Code and starts nothing.
+    // Each card carries the tools and sections of its type; a generic one opens VS Code and starts only its own command, if it has one.
     private static RepoCardViewModel CreateCard(int number, RepoLocation location)
     {
         var card = new RepoCardViewModel(location);
         card.Tool = location.Settings is BackendConfiguration backend
             ? new ToolGroupViewModel("VS", $"Open {backend.Solution} in Visual Studio")
-            : new ToolGroupViewModel("VSC", "Open the folder in VS Code") { HasToggle = location.Type != RepositoryType.Generic };
+            : new ToolGroupViewModel("VSC", "Open the folder in VS Code") { HasToggle = location.Settings is not GenericRepoConfiguration { StartCommand: null } };
 
         if (location.Settings.DevTunnel is not null)
         {

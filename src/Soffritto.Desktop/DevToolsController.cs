@@ -142,6 +142,17 @@ public sealed class DevToolsController
 
         var local = LocalServices.Of(location.Entry);
         tools.Local = local;
+
+        // Every type can have an accessory command; in a Docker worktree the setup runs first if the checkout lacks it.
+        if (ExtraCommand.Of(location.Settings) is { } extra)
+        {
+            var word = ExtraCommand.Name(extra);
+            tool.ExtraText = LaneTags.Capitalize(word);
+            tool.ExtraToolTip = $"{extra} in a console";
+            tool.ExtraCommand = new AsyncCommand(() => Run(() =>
+                StartConsole(location.Path, ConsoleServices.Marker(word, key), RepositorySetup.CommandLine(location.Settings, extra, location.Entry.Environment.Kind), $"{extra} started")));
+        }
+
         switch (location.Settings)
         {
             case BackendConfiguration backend:
@@ -150,19 +161,10 @@ public sealed class DevToolsController
                 tool.StopCommand = new AsyncCommand(() => Run(() => Report(local.Stop(lastScan))));
                 break;
 
-            case FrontendConfiguration frontend:
+            case FrontendConfiguration:
                 tool.OpenCommand = new AsyncCommand(() => Run(() => OpenVisualStudioCode(location)));
                 tool.StartCommand = new AsyncCommand(() => Run(() => Report(local.Start())));
                 tool.StopCommand = new AsyncCommand(() => Run(() => Report(local.Stop(lastScan))));
-
-                if (ExtraCommand.Of(frontend) is { } extra)
-                {
-                    var word = ExtraCommand.Name(extra);
-                    tool.ExtraText = LaneTags.Capitalize(word);
-                    tool.ExtraToolTip = $"{extra} in a console";
-                    tool.ExtraCommand = new AsyncCommand(() => Run(() =>
-                        StartConsole(location.Path, ConsoleServices.Marker(word, key), RepositorySetup.CommandLine(frontend, extra, EnvironmentKind.Local), $"{extra} started")));
-                }
 
                 if (card.Preview is { } preview)
                 {
@@ -196,6 +198,12 @@ public sealed class DevToolsController
 
             default:
                 tool.OpenCommand = new AsyncCommand(() => Run(() => OpenVisualStudioCode(location)));
+                if (local.HasService)
+                {
+                    tool.StartCommand = new AsyncCommand(() => Run(() => Report(local.Start())));
+                    tool.StopCommand = new AsyncCommand(() => Run(() => Report(local.Stop(lastScan))));
+                }
+
                 break;
         }
 
@@ -256,17 +264,18 @@ public sealed class DevToolsController
         };
 
         // Dependencies installed in the worktree on first use also serve VS Code (imports, ESLint).
-        if (location.Settings is FrontendConfiguration frontend && ExtraCommand.Of(frontend) is { } extra)
+        if (ExtraCommand.Of(location.Settings) is { } extra)
         {
+            var settings = location.Settings;
             var word = ExtraCommand.Name(extra);
             tool.ExtraText = LaneTags.Capitalize(word);
-            tool.ExtraToolTip = RepositorySetup.Of(frontend) is { } setup && frontend.SetupMarker.Length > 0
-                ? $"{extra} in a console; without {frontend.SetupMarker} in the worktree, {setup} first"
+            tool.ExtraToolTip = RepositorySetup.Of(settings) is { } setup && settings.SetupMarker.Length > 0
+                ? $"{extra} in a console; without {settings.SetupMarker} in the worktree, {setup} first"
                 : $"{extra} in a console";
             tool.ExtraCommand = new AsyncCommand(() => Run(() => StartConsole(
                 location.Path,
                 ConsoleServices.Marker(word, location.Key),
-                RepositorySetup.CommandLine(frontend, extra, EnvironmentKind.Docker),
+                RepositorySetup.CommandLine(settings, extra, EnvironmentKind.Docker),
                 $"{extra} started")));
         }
 
@@ -465,6 +474,17 @@ public sealed class DevToolsController
                         metro == ServiceState.Stopped
                             ? $"{app.BundlerCommand} in a console: starts the bundler"
                             : "The bundler is already running: the app's stop button stops it");
+                    break;
+                }
+
+                case GenericRepoConfiguration when local.HasService:
+                {
+                    var state = local.State(scan);
+                    tool.SetState(state, "service");
+                    tool.SetActions(
+                        canStart: state == ServiceState.Stopped,
+                        canStop: state != ServiceState.Stopped,
+                        startToolTip: $"{local.StartCommand} in a console");
                     break;
                 }
             }

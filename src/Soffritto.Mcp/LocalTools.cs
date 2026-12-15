@@ -22,7 +22,7 @@ public static class LocalTools
     private const string ConfirmDescription = "Confirmation code returned by the previous call without it, after the person has seen the plan and agreed; empty = only compute the plan, touching nothing.";
 
     [McpServerTool(Name = "start_local_service", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Starts the service of a repository of a local environment in a console detached from the server, like Start on its card in the app: Kestrel for a backend, the dev server for a frontend, the app for an app (with bundler = true the app's bundler, like the Metro button). The console survives the server and the client session; environment_status shows its state.")]
+    [Description("Starts the service of a repository of a local environment in a console detached from the server, like Start on its card in the app: Kestrel for a backend, the dev server for a frontend, the app for an app (with bundler = true the app's bundler, like the Metro button), the startCommand of a generic repository that has one (list_environments shows it). The console survives the server and the client session; environment_status shows its state.")]
     public static string StartLocalService(
         [Description("Local environment number.")] int number,
         [Description("Catalog id of the repository (see list_environments).")] string repository,
@@ -69,7 +69,7 @@ public static class LocalTools
         var services = LocalServices.Of(entry);
         if (!services.HasService)
         {
-            return EnvironmentTools.Serialize(new { error = $"{entry.Id} is a generic repository: it has no service" });
+            return EnvironmentTools.Serialize(new { error = $"{entry.Id} is a generic repository without a start command: it has no service" });
         }
 
         var scan = ProcessTable.Read(LocalServices.ApiProcesses([entry]));
@@ -77,7 +77,7 @@ public static class LocalTools
     }
 
     [McpServerTool(Name = "start_local_environment", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Starts a local environment like the play button on its column in the app: Kestrel and the dev servers that are off, repository by repository (not the app), and the host of the environment's tunnel if it has its tunnel on and the host went down. Everything runs in consoles detached from the server.")]
+    [Description("Starts a local environment like the play button on its column in the app: Kestrel, the dev servers and the generic services that are off, repository by repository (not the app), and the host of the environment's tunnel if it has its tunnel on and the host went down. Everything runs in consoles detached from the server.")]
     public static string StartLocalEnvironment([Description("Local environment number.")] int number)
     {
         if (LocalWork.ResolveEnvironment(number, out var configuration, out var environment) is { } error)
@@ -100,7 +100,7 @@ public static class LocalTools
     }
 
     [McpServerTool(Name = "stop_local_environment", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Stops a local environment like the stop button on its column in the app: Kestrel, dev servers, app and bundler. The tunnel hosts stay on: they are turned off with disable_tunnel.")]
+    [Description("Stops a local environment like the stop button on its column in the app: Kestrel, dev servers, generic services, app and bundler. The tunnel hosts stay on: they are turned off with disable_tunnel.")]
     public static string StopLocalEnvironment([Description("Local environment number.")] int number)
     {
         if (LocalWork.ResolveEnvironment(number, out var configuration, out var environment) is { } error)
