@@ -25,13 +25,21 @@ public static class ScrollEdgeFade
     private static void OnIsEnabledChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         // Text boxes scroll their own text: a faded caret or selection would look like a glitch.
-        if (d is not ScrollViewer viewer || e.NewValue is not true || viewer.TemplatedParent is TextBoxBase)
+        if (d is not ScrollViewer viewer || viewer.TemplatedParent is TextBoxBase)
         {
             return;
         }
 
-        viewer.ScrollChanged += (_, _) => Update(viewer);
+        // The style turns it on for every area before an area's own False arrives: the handler has to come off.
+        viewer.ScrollChanged -= OnScrollChanged;
+        if (e.NewValue is true)
+        {
+            viewer.ScrollChanged += OnScrollChanged;
+        }
     }
+
+    // ScrollChanged bubbles: an area inside this one raises it here too.
+    private static void OnScrollChanged(object sender, ScrollChangedEventArgs e) => Update((ScrollViewer)sender);
 
     private static void Update(ScrollViewer viewer)
     {

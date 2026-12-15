@@ -29,9 +29,17 @@
       <Style.Triggers>
         <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
           <Setter Property="Background" Value="#8764B8" />
+          <Setter Property="local:AppButton.Glow" Value="#4DFFFFFF" />
           <Setter Property="Foreground" Value="White" />
         </DataTrigger>
       </Style.Triggers>
+    </Style>
+
+    <!-- Chips and plain buttons of the top bar: TextButton in the bar's own colours. -->
+    <Style x:Key="BarButton" TargetType="Button" BasedOn="{StaticResource TextButton}">
+      <Setter Property="Background" Value="{DynamicResource Theme.BarControl}" />
+      <Setter Property="Foreground" Value="{DynamicResource Theme.BarText}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Theme.BarOutline}" />
     </Style>
 
     <!-- Separator of the top bar, Animal Crossing style: a vertical row of round dots. -->
@@ -40,7 +48,7 @@
       <Setter Property="X2" Value="1.5" />
       <Setter Property="Y1" Value="1.5" />
       <Setter Property="Y2" Value="21.3" />
-      <Setter Property="Stroke" Value="{DynamicResource Theme.MeterSeparator}" />
+      <Setter Property="Stroke" Value="{DynamicResource Theme.BarTrack}" />
       <Setter Property="StrokeThickness" Value="3" />
       <Setter Property="StrokeDashArray" Value="0 2.2" />
       <Setter Property="StrokeDashCap" Value="Round" />
@@ -61,7 +69,7 @@
       <Setter Property="ToolTip" Value="Drag to narrow or widen the section on the left; double click to show it all" />
       <Style.Triggers>
         <Trigger Property="IsMouseOver" Value="True">
-          <Setter Property="Background" Value="{DynamicResource Theme.MeterTrack}" />
+          <Setter Property="Background" Value="{DynamicResource Theme.BarHover}" />
         </Trigger>
       </Style.Triggers>
     </Style>
@@ -69,8 +77,8 @@
     <Style x:Key="GroupCaption" TargetType="TextBlock">
       <Setter Property="FontSize" Value="10" />
       <Setter Property="FontWeight" Value="ExtraBold" />
-      <Setter Property="Foreground" Value="{DynamicResource Theme.TextSoft}" />
-      <Setter Property="Opacity" Value="0.55" />
+      <Setter Property="Foreground" Value="{DynamicResource Theme.BarText}" />
+      <Setter Property="Opacity" Value="0.65" />
       <Setter Property="Height" Value="13" />
       <!-- Part of the group: caption and chips are centred together in the bar, as one block. -->
       <Setter Property="Margin" Value="3,0,0,1" />
@@ -912,443 +920,452 @@
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
-    <!-- Window background under the header and the cards: a still pixel-art image in warm greys
-         (PixelBackdrop). It also covers the header row, so it shows in the rounded corners. -->
-    <local:PixelBackdrop Grid.Row="0" Grid.RowSpan="2" />
-
-    <!-- Ctrl+T easter egg: a pixel-art landscape over the gradient, under the header and the
-         cards, with the ground on the window's bottom edge like the kitten's feet. -->
-    <local:PixelScenery x:Name="Scenery" Grid.Row="0" Grid.RowSpan="2" />
-
-    <!-- Fixed header (app row and column headers): a single card, on the same plane as the
-         column cards: same background, border, radius and distance from the window edge
-         (Section style), and 8 px from the first card as between cards. No shadow. Shadows
-         belong to the panels, which sit on top. -->
-    <Border x:Name="HeaderCard"
-            Grid.Row="0"
-            Margin="8,8,8,0"
-            CornerRadius="20"
-            Background="{DynamicResource Theme.CardBackground}"
-            BorderBrush="{DynamicResource Theme.CardBorder}"
-            BorderThickness="1,1,1,3"
-            TextElement.Foreground="{DynamicResource Theme.Text}">
-      <StackPanel>
-        <!-- App row, in the spirit of the Animal Crossing phone: one button per panel (round colored
-             icon and label), all on the left, then a dotted separator, the environment chips, another
-             separator, the machine-resources rings, the Update chip and the plain “Refresh all” and
-             “Setup” buttons. Every element is 10 px from the next. If the window is too narrow the
-             buttons and the chips shrink instead of wrapping (TopBar_SizeChanged). -->
-        <Grid x:Name="TopBar" Margin="5,9,5,9" SizeChanged="TopBar_SizeChanged">
-          <!-- The buttons and the chips can be narrowed with the dotted handle on their right (ShrinkGrip). -->
-          <local:ShrinkBox x:Name="TopBarLeftBox" SettingsKey="TopBar.Buttons" HorizontalAlignment="Left" SizeChanged="TopBar_SizeChanged">
-          <StackPanel x:Name="TopBarLeft" Orientation="Horizontal">
-          <Button x:Name="NotificationsButton"
-                  Click="OpenNotifications_Click"
-                  ToolTip="New work on pull requests, until you read it"
-                  Style="{StaticResource AppButton}"
-                  Tag="#A98BE3"
-                  Content="&#xEA8F;"
-                  local:AppButton.Label="Notifications"
-                  local:AppButton.Badge="{Binding Notifications.BadgeText}" />
-          <Button x:Name="PullRequestsButton"
-                  Click="OpenPullRequests_Click"
-                  ToolTip="The pull requests that concern you, grouped by work item"
-                  Style="{StaticResource AppButton}"
-                  Tag="#3FB8A0"
-                  Content="&#xE943;"
-                  local:AppButton.Label="Pull request" />
-          <Button Click="OpenMeeting_Click"
-                  ToolTip="A timed, turn-based game to give points to user stories"
-                  Style="{StaticResource AppButton}"
-                  Tag="#E07A9B"
-                  Content="&#xE716;"
-                  local:AppButton.Label="Story points" />
-          <Button x:Name="TomatoButton"
-                  Click="OpenTomato_Click"
-                  ToolTip="The garden's tomato timer, in a panel that doesn't stop the timer when closed"
-                  Style="{StaticResource AppButton}"
-                  Tag="#D9544D"
-                  Content="&#xE916;"
-                  local:AppButton.Label="Pomodoro" />
+    <!-- The fixed top bar: a strip on the window's frame (FramePanel), as far from the window's
+         edge and from the stage as the stage is from the edge. No shadow. Shadows belong to the
+         panels, which sit on top. -->
+    <local:FramePanel x:Name="Bar"
+                      Grid.Row="0"
+                      Margin="8,8,8,0"
+                      Padding="4,6,9,6"
+                      TextElement.Foreground="{DynamicResource Theme.BarText}">
+      <!-- App row, in the spirit of the Animal Crossing phone: one button per panel (round colored
+           icon and label), all on the left, then a dotted separator, the environment chips, another
+           separator, the machine-resources rings, the Update chip and the plain “Refresh all” and
+           “Setup” buttons. Every element is 10 px from the next. If the window is too narrow the
+           buttons and the chips shrink instead of wrapping (TopBar_SizeChanged). -->
+      <Grid x:Name="TopBar" SizeChanged="TopBar_SizeChanged">
+        <!-- The buttons and the chips can be narrowed with the dotted handle on their right (ShrinkGrip). -->
+        <local:ShrinkBox x:Name="TopBarLeftBox" SettingsKey="TopBar.Buttons" Surface="{Binding Surface, ElementName=Bar}" HorizontalAlignment="Left" SizeChanged="TopBar_SizeChanged">
+        <StackPanel x:Name="TopBarLeft" Orientation="Horizontal">
+        <Button x:Name="NotificationsButton"
+                Click="OpenNotifications_Click"
+                ToolTip="New work on pull requests, until you read it"
+                Style="{StaticResource AppButton}"
+                Tag="#A98BE3"
+                Content="&#xEA8F;"
+                local:AppButton.Label="Notifications"
+                local:AppButton.Badge="{Binding Notifications.BadgeText}" />
+        <Button x:Name="PullRequestsButton"
+                Click="OpenPullRequests_Click"
+                ToolTip="The pull requests that concern you, grouped by work item"
+                Style="{StaticResource AppButton}"
+                Tag="#3FB8A0"
+                Content="&#xE943;"
+                local:AppButton.Label="Pull request" />
+        <Button Click="OpenMeeting_Click"
+                ToolTip="A timed, turn-based game to give points to user stories"
+                Style="{StaticResource AppButton}"
+                Tag="#E07A9B"
+                Content="&#xE716;"
+                local:AppButton.Label="Story points" />
+        <Button x:Name="TomatoButton"
+                Click="OpenTomato_Click"
+                ToolTip="The garden's tomato timer, in a panel that doesn't stop the timer when closed"
+                Style="{StaticResource AppButton}"
+                Tag="#D9544D"
+                Content="&#xE916;"
+                local:AppButton.Label="Pomodoro" />
+        </StackPanel>
+        </local:ShrinkBox>
+        <StackPanel x:Name="TopBarChips" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" SizeChanged="TopBar_SizeChanged">
+        <Border x:Name="TopBarLeadSeparator" Style="{StaticResource GripArea}" Margin="5,0,10,0" local:ShrinkGrip.Target="{Binding ElementName=TopBarLeftBox}">
+          <Line Style="{StaticResource DotSeparator}" />
+        </Border>
+        <!-- One chip per environment, always visible even when scrolling the columns horizontally.
+             From the left: number, the environment markers only when they apply (a purple
+             layer stack for Docker, a red padlock for the protected database) and, last, the
+             status dot (pulsing light blue while the environment reads or the containers start).
+             The background only tells whether the column is shown (filled) or hidden
+             (transparent, outline only).
+             Hovering opens the environment's card (ChipCard, at the bottom of the window). A
+             click shows or hides the column, with the chip flipping over like a toggle
+             (StatusChip_Click); showing it scrolls it into view. -->
+        <!-- No frame around the chips: a caption above (GroupCaption) says what they are. -->
+        <!-- 2 px up: the caption's line box has room above the letters, so the block looks
+             centred in the bar when its box sits higher. A whole pixel, because a render
+             transform is not rounded and half a pixel blurs the chips' borders. -->
+        <StackPanel VerticalAlignment="Center" RenderTransform="1,0,0,1,0,-2">
+          <TextBlock Text="Envs"
+                     Style="{StaticResource GroupCaption}"
+                     Background="Transparent"
+                     ToolTip="Click a chip to show or hide its column, hover it to see the environment" />
+          <local:ShrinkBox x:Name="EnvsBox" SettingsKey="TopBar.Envs" Surface="{Binding Surface, ElementName=Bar}" HorizontalAlignment="Left" SizeChanged="TopBar_SizeChanged">
+          <StackPanel Orientation="Horizontal">
+        <ItemsControl ItemsSource="{Binding Environments}" VerticalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Click="StatusChip_Click"
+                      MouseEnter="StatusChip_MouseEnter"
+                      MouseLeave="ChipCard_MouseLeave"
+                      AutomationProperties.Name="{Binding Title}"
+                      AutomationProperties.HelpText="{Binding StatusLine}"
+                      Margin="0,0,5,0"
+                      Padding="8,1,9,0">
+                <Button.Style>
+                  <Style TargetType="Button" BasedOn="{StaticResource BarButton}">
+                    <Style.Triggers>
+                      <!-- Hidden column: only the outline of the chip (the thin border every button
+                           has, plus the lip) on a transparent background. -->
+                      <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
+                        <Setter Property="Background" Value="Transparent" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Button.Style>
+                <!-- SmoothWidth: a marker appearing or disappearing widens or narrows the chip
+                     with a short animation instead of a jump. -->
+                <local:SmoothWidth>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Number}" FontWeight="ExtraBold" VerticalAlignment="Center" />
+                    <TextBlock Text="&#xE81E;" Visibility="{Binding KindBadgeVisibility}" Foreground="{DynamicResource Theme.BarDocker}" Style="{StaticResource ChipGlyph}" />
+                    <TextBlock Text="&#xE72E;" Visibility="{Binding ProtectedDatabaseVisibility}" Foreground="{DynamicResource Theme.BarProtectedDatabase}" Style="{StaticResource ChipGlyph}" />
+                    <!-- The status dot always last, on the right edge of the chip. -->
+                    <local:StatusDot Color="{Binding StatusColor}" IsLoading="{Binding IsHeaderBusy}" DotSize="8" Width="8" Height="8" Margin="6,0,0,0" />
+                  </StackPanel>
+                </local:SmoothWidth>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <!-- After the environment chips: opens the Docker environment creation pane. -->
+        <Button x:Name="NewDockerButton"
+                DockPanel.Dock="Left"
+                Click="OpenDocker_Click"
+                Visibility="{Binding NewDockerVisibility}"
+                ToolTip="New Docker environment: worktrees from the source clones, database from the seed and the slot's containers"
+                Style="{StaticResource BarButton}"
+                Margin="0"
+                Padding="11,0,11,0"
+                VerticalAlignment="Center"
+                FontWeight="Bold"
+                Content="+" />
           </StackPanel>
           </local:ShrinkBox>
-          <StackPanel x:Name="TopBarChips" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" SizeChanged="TopBar_SizeChanged">
-          <Border x:Name="TopBarLeadSeparator" Style="{StaticResource GripArea}" Margin="5,0,10,0" local:ShrinkGrip.Target="{Binding ElementName=TopBarLeftBox}">
-            <Line Style="{StaticResource DotSeparator}" />
-          </Border>
-          <!-- One chip per environment, always visible even when scrolling the columns horizontally.
-               From the left: number, the environment markers only when they apply (a purple
-               layer stack for Docker, a red padlock for the protected database) and, last, the
-               status dot (pulsing light blue while the environment reads or the containers start).
-               The background only tells whether the column is shown (warm beige) or hidden
-               (transparent, outline only).
-               Hovering opens the environment's card (ChipCard, at the bottom of the window). A
-               click shows or hides the column, with the chip flipping over like a toggle
-               (StatusChip_Click); showing it scrolls it into view. -->
-          <!-- No frame around the chips: a caption above (GroupCaption) says what they are. -->
-          <!-- 2 px up: the caption's line box has room above the letters, so the block looks
-               centred in the bar when its box sits higher. A whole pixel, because a render
-               transform is not rounded and half a pixel blurs the chips' borders. -->
-          <StackPanel VerticalAlignment="Center" RenderTransform="1,0,0,1,0,-2">
-            <TextBlock Text="Envs"
-                       Style="{StaticResource GroupCaption}"
-                       Background="Transparent"
-                       ToolTip="Click a chip to show or hide its column, hover it to see the environment" />
-            <local:ShrinkBox x:Name="EnvsBox" SettingsKey="TopBar.Envs" HorizontalAlignment="Left" SizeChanged="TopBar_SizeChanged">
+        </StackPanel>
+        <Border Style="{StaticResource GripArea}" Margin="10,0" local:ShrinkGrip.Target="{Binding ElementName=EnvsBox}">
+          <Line Style="{StaticResource DotSeparator}" />
+        </Border>
+        <!-- Machine resources (SystemLoad: system disk and RAM) as two thick rings with no
+             text: the outer one is the RAM, the inner one the disk, each filled by how much is
+             used and coloured by how full it is. Hovering shows the two bars with their figures.
+             The source is static: it stays even when the Ctrl+D demo changes the DataContext. -->
+        <StackPanel VerticalAlignment="Center" RenderTransform="1,0,0,1,0,-2">
+        <TextBlock Text="Perf" Style="{StaticResource GroupCaption}" HorizontalAlignment="Center" Margin="0,0,0,1" />
+        <!-- As tall as the chips, so caption and gauge make a block as tall as “Envs” and its chips. -->
+        <local:LoadGauge x:Name="TopBarMeter"
+                         DataContext="{x:Static local:SystemLoad.Current}"
+                         RamPercent="{Binding RamPercent}"
+                         DiskPercent="{Binding DiskPercent}"
+                         DiskBrush="{Binding DiskBrush}"
+                         RamBrush="{Binding RamBrush}"
+                         Width="26" Height="26"
+                         VerticalAlignment="Center"
+                         ToolTipService.InitialShowDelay="100"
+                         ToolTipService.ShowDuration="60000">
+          <local:LoadGauge.ToolTip>
+            <ToolTip TextElement.Foreground="{DynamicResource Theme.TextSoft}">
+              <StackPanel Margin="2,2,2,1">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                  </Grid.RowDefinitions>
+                  <TextBlock Text="{Binding DiskLabel}" Style="{StaticResource MeterLabel}" Margin="0,0,0,6" />
+                  <ProgressBar Grid.Column="1" Value="{Binding DiskPercent, Mode=OneWay}" Foreground="{Binding DiskBrush}" Style="{StaticResource Meter}" Width="110" Margin="10,1,10,6" />
+                  <TextBlock Grid.Column="2" Text="{Binding DiskText}" Style="{StaticResource MeterValue}" Margin="0,0,0,6" />
+                  <TextBlock Grid.Row="1" Text="RAM" Style="{StaticResource MeterLabel}" />
+                  <ProgressBar Grid.Row="1" Grid.Column="1" Value="{Binding RamPercent, Mode=OneWay}" Foreground="{Binding RamBrush}" Style="{StaticResource Meter}" Width="110" Margin="10,1,10,0" />
+                  <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding RamText}" Style="{StaticResource MeterValue}" />
+                </Grid>
+              </StackPanel>
+            </ToolTip>
+          </local:LoadGauge.ToolTip>
+        </local:LoadGauge>
+        </StackPanel>
+        <!-- Updates (UpdatesViewModel): a chip like the environment ones, with the installed
+             version and a status dot. Green while the app updates itself and nothing is waiting,
+             pulsing light blue while it checks or downloads, orange with a version ready to
+             install, red when the check fails, grey only in builds that do not update. The
+             tooltip says the state; a click opens the Updates panel. The source is static, like
+             Perf: the Ctrl+D demo shows the real state. -->
+        <StackPanel VerticalAlignment="Center"
+                    RenderTransform="1,0,0,1,0,-2"
+                    Margin="12,0,0,0"
+                    DataContext="{x:Static vm:UpdatesViewModel.Current}">
+          <TextBlock Text="Update" Style="{StaticResource GroupCaption}" />
+          <Button x:Name="UpdatesButton"
+                  Click="OpenUpdates_Click"
+                  Style="{StaticResource BarButton}"
+                  Margin="0"
+                  Padding="8,1,9,0"
+                  ToolTip="{Binding StatusLine}"
+                  ToolTipService.InitialShowDelay="100"
+                  AutomationProperties.Name="Updates">
             <StackPanel Orientation="Horizontal">
-          <ItemsControl ItemsSource="{Binding Environments}" VerticalAlignment="Center">
+              <TextBlock Text="{Binding InstalledVersion}" FontWeight="ExtraBold" VerticalAlignment="Center" />
+              <local:StatusDot Color="{Binding Color}" IsLoading="{Binding IsBusy}" DotSize="8" Width="8" Height="8" Margin="6,0,0,0" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <!-- A caption above, like Envs, Perf and Update. -->
+        <StackPanel VerticalAlignment="Center"
+                    RenderTransform="1,0,0,1,0,-2"
+                    Margin="10,0,0,0">
+        <TextBlock Text="Actions" Style="{StaticResource GroupCaption}" />
+        <StackPanel Orientation="Horizontal">
+          <Button Command="{Binding RefreshAllCommand}"
+                  ToolTip="Reload all idle environments: git fetch, migrations and dev tunnels"
+                  Style="{StaticResource BarButton}"
+                  Margin="0,0,5,0"
+                  Content="Refresh all" />
+          <!-- The badge counts the dev migrations missing from the seed: sync it from the “Docker” tab. -->
+          <Button x:Name="SetupButton"
+                  Click="OpenSetup_Click"
+                  ToolTip="App preferences (theme, kitten, background, demo), environments, repositories, Docker (seed, disk space, logs), tunnels and DevOps"
+                  Style="{StaticResource BarButton}"
+                  Margin="0"
+                  Content="Setup"
+                  local:AppButton.Badge="{Binding Docker.MissingBadge}" />
+        </StackPanel>
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Left"
+                   Text="{Binding DemoBanner}"
+                   Foreground="{DynamicResource Theme.BarLink}"
+                   FontWeight="Bold"
+                   FontSize="13"
+                   VerticalAlignment="Center"
+                   Margin="10,0,0,0" />
+        </StackPanel>
+      </Grid>
+    </local:FramePanel>
+
+    <!-- The stage: a rounded container, like the content area of blindtales.app, with the columns,
+         their background and the kitten inside. It is 8 px from the window and from the header; its
+         radius is the cards' 20 plus the 8 px around them, so the two curves run parallel. The 1 px padding leaves the panel's line in view. -->
+    <local:FramePanel x:Name="Stage" Grid.Row="1" Margin="8" Padding="1" Radius="28">
+      <local:RoundedStage Radius="27">
+        <!-- A still pixel-art image in stone greys. -->
+        <local:PixelBackdrop />
+
+        <!-- Ctrl+T easter egg: a pixel-art landscape over the gradient, under the cards, with the
+             ground on the stage's bottom edge like the kitten's feet. -->
+        <local:PixelScenery x:Name="Scenery" />
+
+        <!-- A single scroll for all columns, environment cards included: they scroll together, and the
+             grid row is as tall as the longest column. The scrollbar appears only if there is
+             something to scroll. Horizontally the grid is as wide as the viewport, but never less
+             than ColumnsMinWidth (MinWidth wins over Width): below that threshold the columns don't
+             shrink and the horizontal scroll appears. The viewport fills the stage,
+             without the edge fade of the panels: the stage's rounded border is already the cut, and
+             ScrollEdgeShade marks the sides where the columns continue. Dragging the background
+             scrolls on both axes (DragScroll), which is what the Transparent background is for. -->
+        <ScrollViewer x:Name="BodyScroll" Background="Transparent" local:DragScroll.IsEnabled="True" local:ScrollEdgeFade.IsEnabled="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FocusVisualStyle="{x:Null}" TextElement.Foreground="{DynamicResource Theme.Text}">
+          <ItemsControl x:Name="BodyColumns"
+                        HorizontalAlignment="Left"
+                        ItemsSource="{Binding Environments}"
+                        MinWidth="{Binding ColumnsMinWidth}"
+                        Width="{Binding ViewportWidth, ElementName=BodyScroll}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
-                <StackPanel Orientation="Horizontal" />
+                <local:ColumnsPanel />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemContainerStyle>
+              <Style TargetType="ContentPresenter">
+                <Setter Property="local:ColumnsPanel.IsCollapsed" Value="{Binding IsCollapsed}" />
+              </Style>
+            </ItemsControl.ItemContainerStyle>
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Button Click="StatusChip_Click"
-                        MouseEnter="StatusChip_MouseEnter"
-                        MouseLeave="ChipCard_MouseLeave"
-                        AutomationProperties.Name="{Binding Title}"
-                        AutomationProperties.HelpText="{Binding StatusLine}"
-                        Margin="0,0,5,0"
-                        Padding="8,1,9,0">
-                  <Button.Style>
-                    <Style TargetType="Button" BasedOn="{StaticResource TextButton}">
-                      <Style.Triggers>
-                        <!-- Hidden column: only the outline of the chip (the thin border every button
-                             has, plus the lip) on a transparent background. -->
-                        <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
-                          <Setter Property="Background" Value="Transparent" />
-                        </DataTrigger>
-                      </Style.Triggers>
-                    </Style>
-                  </Button.Style>
-                  <!-- SmoothWidth: a marker appearing or disappearing widens or narrows the chip
-                       with a short animation instead of a jump. -->
-                  <local:SmoothWidth>
-                    <StackPanel Orientation="Horizontal">
-                      <TextBlock Text="{Binding Number}" FontWeight="ExtraBold" VerticalAlignment="Center" />
-                      <TextBlock Text="&#xE81E;" Visibility="{Binding KindBadgeVisibility}" Foreground="{DynamicResource Theme.DockerTagText}" Style="{StaticResource ChipGlyph}" />
-                      <TextBlock Text="&#xE72E;" Visibility="{Binding ProtectedDatabaseVisibility}" Foreground="{DynamicResource Theme.ProtectedDatabaseTagText}" Style="{StaticResource ChipGlyph}" />
-                      <!-- The status dot always last, on the right edge of the chip. -->
-                      <local:StatusDot Color="{Binding StatusColor}" IsLoading="{Binding IsHeaderBusy}" DotSize="8" Width="8" Height="8" Margin="6,0,0,0" />
-                    </StackPanel>
-                  </local:SmoothWidth>
-                </Button>
+                <!-- The first row is the environment card, as tall as its content: each column has
+                     its own. A hidden column disappears entirely and reopens from its chip in the header. -->
+                <Grid x:Name="Column"
+                      Margin="8,8,8,3">
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                  </Grid.RowDefinitions>
+                    <!-- The environment card, at the top of the column: name, dot, activity, environment
+                         actions, eye to hide the column, and note. -->
+                    <!-- IsHighlighted (the environment of an “Open in”) lights the border green as on the PR
+                         panel's cards: the thicker border eats into the margin, so the content does not move. -->
+                    <Border x:Name="EnvironmentCard"
+                            Style="{StaticResource Section}"
+                            BorderBrush="{DynamicResource Theme.CardBorder}"
+                            local:CardBusy.IsBusy="{Binding IsHeaderBusy}">
+                      <StackPanel>
+                        <DockPanel Style="{StaticResource CardHeader}" Cursor="Arrow">
+                          <!-- Pulsing light blue while the environment reads, runs an action or (Docker) the
+                               containers start; red if a container is in error. -->
+                          <local:StatusDot DockPanel.Dock="Right"
+                                           Color="{Binding StatusColor}"
+                                           IsLoading="{Binding IsHeaderBusy}"
+                                           ToolTip="{Binding StatusLine}" />
+                          <Button DockPanel.Dock="Right"
+                                  Command="{Binding ToggleCollapseCommand}"
+                                  ToolTip="Hide the column: reopen it from its number in the header"
+                                  Style="{StaticResource IconButton}"
+                                  Content="&#xED1A;" />
+                          <Button DockPanel.Dock="Right"
+                                  Command="{Binding RefreshCommand}"
+                                  ToolTip="Reload the environment, run git fetch and query the dev tunnels"
+                                  Style="{StaticResource IconButton}"
+                                  Content="&#xE72C;" />
+                          <!-- Environment start/stop: Kestrel, dev server and tunnel hosts of all the
+                               cards; stop also stops the app and Metro, start does not (see DevToolsController). -->
+                          <Button DockPanel.Dock="Right"
+                                  Command="{Binding Tools.Stack.ToggleCommand}"
+                                  IsEnabled="{Binding Tools.Stack.ToggleEnabled}"
+                                  ToolTip="{Binding Tools.Stack.ToggleToolTip}"
+                                  ToolTipService.ShowOnDisabled="True"
+                                  Tag="{Binding Tools.Stack.IsStop}"
+                                  Style="{StaticResource ServiceToggle}"
+                                  Content="{Binding Tools.Stack.ToggleGlyph}" />
+                          <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" FontWeight="ExtraBold" FontSize="15" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
+                          <ContentControl Panel.ZIndex="1" DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource EnvironmentTags}" Focusable="False" IsTabStop="False" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource MatchedWorkList}" Focusable="False" IsTabStop="False" />
+                        <!-- Docker not responding (Docker environments only) and warnings about the env files (names, never values). -->
+                        <local:Reveal Shown="{Binding Docker.UnreachableVisibility, FallbackValue=Collapsed}">
+                          <local:FlashCard Kind="Error"
+                                           Content="{Binding Docker.UnreachableText}"
+                                           Margin="0,6,0,0" />
+                        </local:Reveal>
+                        <local:Reveal Shown="{Binding EnvWarningVisibility}">
+                          <local:FlashCard Kind="Warning"
+                                           Content="{Binding EnvWarningText}"
+                                           Margin="0,6,0,0" />
+                        </local:Reveal>
+                        <!-- Free-form environment note, shared with the VSIX: typed here, it saves
+                             itself. The placeholder sits under the transparent box. -->
+                        <Border Margin="0,6,0,2" CornerRadius="10" Background="{DynamicResource Theme.Note}">
+                          <Grid>
+                            <!-- While typing the placeholder disappears: the centered caret would land in the middle of it. -->
+                            <TextBlock Text="Note"
+                                       Visibility="{Binding NotePlaceholderVisibility}">
+                              <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource NotePlaceholder}">
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=NoteInput}" Value="True">
+                                      <Setter Property="Opacity" Value="0" />
+                                    </DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </TextBlock.Style>
+                            </TextBlock>
+                            <TextBox x:Name="NoteInput"
+                                     Text="{Binding Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource NoteBox}" />
+                          </Grid>
+                        </Border>
+                        <!-- Secondary actions under the note: the header keeps only start/stop, reload and
+                             eye, so name, tags and status have room. The tunnel switch is on the left,
+                             the actions on the right. -->
+                        <DockPanel LastChildFill="False" Margin="0,6,0,0">
+                          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                            <!-- The environment's tunnel: when checked, the environment has a pool tunnel with a
+                                 port for each repository that exposes one. -->
+                            <TextBlock Text="Tunnel"
+                                       FontSize="12"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource Theme.TextStrong}"
+                                       VerticalAlignment="Center"
+                                       ToolTip="{Binding TunnelToolTip}"
+                                       Margin="0" />
+                            <CheckBox Style="{StaticResource Switch}"
+                                      IsChecked="{Binding TunnelOn, Mode=OneWay}"
+                                      Command="{Binding TunnelCommand}"
+                                      IsEnabled="{Binding TunnelEnabled}"
+                                      ToolTip="{Binding TunnelToolTip}"
+                                      ToolTipService.ShowOnDisabled="True"
+                                      VerticalAlignment="Center"
+                                      Margin="6,0,4,0" />
+                          </StackPanel>
+                          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <!-- Only in Docker environments: “Destroy” and “Reset vars”. The env files of local
+                                 environments realign by themselves on every full reload (EnvironmentController.Refresh). -->
+                            <Button Command="{Binding Docker.DestroyCommand}"
+                                    IsEnabled="{Binding IsNotBusy}"
+                                    Visibility="{Binding KindBadgeVisibility}"
+                                    ToolTip="Destroy the environment: containers and database volume, worktrees (only if they have no code to lose), slot folder, api and web images, pool ports and entry. Branches and the note remain"
+                                    ToolTipService.ShowOnDisabled="True"
+                                    Style="{StaticResource TextButton}"
+                                    Content="Destroy" />
+                            <Button Command="{Binding Docker.RepairEnvCommand}"
+                                    IsEnabled="{Binding IsNotBusy}"
+                                    Visibility="{Binding KindBadgeVisibility}"
+                                    ToolTip="Rewrite the worktrees' env files and the containers' env_file from the configuration; values set by hand that the slot cannot compute are kept"
+                                    ToolTipService.ShowOnDisabled="True"
+                                    Style="{StaticResource TextButton}"
+                                    Content="Reset vars" />
+                            <!-- Reset: same logic as the PR checkout, with every repository on dev. -->
+                            <Button Command="{Binding ResetCommand}"
+                                    ToolTip="Stop the whole environment, app included, and if the repositories are clean bring them back to dev with a pull"
+                                    Style="{StaticResource TextButton}"
+                                    Content="Reset to dev" />
+                          </StackPanel>
+                        </DockPanel>
+                        <!-- Only in Docker environments: the environment's operations log
+                             (create, start, stop, reset vars, destroy). -->
+                        <ContentControl Content="{Binding OperationLog}"
+                                        ContentTemplate="{StaticResource LogSectionTemplate}"
+                                        Visibility="{Binding KindBadgeVisibility}"
+                                        Focusable="False" />
+                      </StackPanel>
+                    </Border>
+                    <!-- The catalog cards the environment includes, in catalog order. -->
+                    <ItemsControl Grid.Row="1" ItemsSource="{Binding Repos}" ItemTemplate="{StaticResource RepoCardTemplate}" ItemContainerStyle="{StaticResource EnterSoftly}" />
+                </Grid>
+                <DataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                    <Setter TargetName="EnvironmentCard" Property="BorderThickness" Value="2,2,2,4" />
+                    <Setter TargetName="EnvironmentCard" Property="Margin" Value="-1,-1,-1,7" />
+                    <DataTrigger.EnterActions>
+                      <BeginStoryboard>
+                        <Storyboard>
+                          <ColorAnimation Storyboard.TargetName="EnvironmentCard" Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)" To="#6BB36B" Duration="0:0:0.2" />
+                        </Storyboard>
+                      </BeginStoryboard>
+                    </DataTrigger.EnterActions>
+                    <DataTrigger.ExitActions>
+                      <BeginStoryboard>
+                        <Storyboard>
+                          <ColorAnimation Storyboard.TargetName="EnvironmentCard" Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)" Duration="0:0:0.8" />
+                        </Storyboard>
+                      </BeginStoryboard>
+                    </DataTrigger.ExitActions>
+                  </DataTrigger>
+                </DataTemplate.Triggers>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <!-- After the environment chips: opens the Docker environment creation pane. -->
-          <Button x:Name="NewDockerButton"
-                  DockPanel.Dock="Left"
-                  Click="OpenDocker_Click"
-                  Visibility="{Binding NewDockerVisibility}"
-                  ToolTip="New Docker environment: worktrees from the source clones, database from the seed and the slot's containers"
-                  Style="{StaticResource TextButton}"
-                  Margin="0"
-                  Padding="11,0,11,0"
-                  VerticalAlignment="Center"
-                  FontWeight="Bold"
-                  Content="+" />
-            </StackPanel>
-            </local:ShrinkBox>
-          </StackPanel>
-          <Border Style="{StaticResource GripArea}" Margin="10,0" local:ShrinkGrip.Target="{Binding ElementName=EnvsBox}">
-            <Line Style="{StaticResource DotSeparator}" />
-          </Border>
-          <!-- Machine resources (SystemLoad: system disk and RAM) as two concentric rings with no
-               text: the outer one is the disk, the inner one the RAM, each filled by how much is
-               used and coloured by how full it is. Hovering shows the two bars with their figures.
-               The source is static: it stays even when the Ctrl+D demo changes the DataContext. -->
-          <StackPanel VerticalAlignment="Center" RenderTransform="1,0,0,1,0,-2">
-          <TextBlock Text="Perf" Style="{StaticResource GroupCaption}" HorizontalAlignment="Center" Margin="0,0,0,1" />
-          <!-- As tall as the chips, so caption and rings make a block as tall as “Envs” and its chips. -->
-          <local:LoadRings x:Name="TopBarMeter"
-                           DataContext="{x:Static local:SystemLoad.Current}"
-                           DiskPercent="{Binding DiskPercent}"
-                           RamPercent="{Binding RamPercent}"
-                           DiskBrush="{Binding DiskBrush}"
-                           RamBrush="{Binding RamBrush}"
-                           Track="{DynamicResource Theme.MeterBar}"
-                           Width="26" Height="26"
-                           VerticalAlignment="Center"
-                           ToolTipService.InitialShowDelay="100"
-                           ToolTipService.ShowDuration="60000">
-            <local:LoadRings.ToolTip>
-              <ToolTip TextElement.Foreground="{DynamicResource Theme.TextSoft}">
-                <StackPanel Margin="2,2,2,1">
-                  <Grid>
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="Auto" />
-                      <ColumnDefinition Width="Auto" />
-                      <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <TextBlock Text="{Binding DiskLabel}" Style="{StaticResource MeterLabel}" Margin="0,0,0,6" />
-                    <ProgressBar Grid.Column="1" Value="{Binding DiskPercent, Mode=OneWay}" Foreground="{Binding DiskBrush}" Style="{StaticResource Meter}" Width="110" Margin="10,1,10,6" />
-                    <TextBlock Grid.Column="2" Text="{Binding DiskText}" Style="{StaticResource MeterValue}" Margin="0,0,0,6" />
-                    <TextBlock Grid.Row="1" Text="RAM" Style="{StaticResource MeterLabel}" />
-                    <ProgressBar Grid.Row="1" Grid.Column="1" Value="{Binding RamPercent, Mode=OneWay}" Foreground="{Binding RamBrush}" Style="{StaticResource Meter}" Width="110" Margin="10,1,10,0" />
-                    <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding RamText}" Style="{StaticResource MeterValue}" />
-                  </Grid>
-                </StackPanel>
-              </ToolTip>
-            </local:LoadRings.ToolTip>
-          </local:LoadRings>
-          </StackPanel>
-          <!-- Updates (UpdatesViewModel): a chip like the environment ones, with the installed
-               version and a status dot. Green while the app updates itself and nothing is waiting,
-               pulsing light blue while it checks or downloads, orange with a version ready to
-               install, red when the check fails, grey only in builds that do not update. The
-               tooltip says the state; a click opens the Updates panel. The source is static, like
-               Perf: the Ctrl+D demo shows the real state. -->
-          <StackPanel VerticalAlignment="Center"
-                      RenderTransform="1,0,0,1,0,-2"
-                      Margin="12,0,0,0"
-                      DataContext="{x:Static vm:UpdatesViewModel.Current}">
-            <TextBlock Text="Update" Style="{StaticResource GroupCaption}" />
-            <Button x:Name="UpdatesButton"
-                    Click="OpenUpdates_Click"
-                    Style="{StaticResource TextButton}"
-                    Margin="0"
-                    Padding="8,1,9,0"
-                    ToolTip="{Binding StatusLine}"
-                    ToolTipService.InitialShowDelay="100"
-                    AutomationProperties.Name="Updates">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="{Binding InstalledVersion}" FontWeight="ExtraBold" VerticalAlignment="Center" />
-                <local:StatusDot Color="{Binding Color}" IsLoading="{Binding IsBusy}" DotSize="8" Width="8" Height="8" Margin="6,0,0,0" />
-              </StackPanel>
-            </Button>
-          </StackPanel>
-          <!-- A caption above, like Envs, Perf and Update. -->
-          <StackPanel VerticalAlignment="Center"
-                      RenderTransform="1,0,0,1,0,-2"
-                      Margin="10,0,0,0">
-          <TextBlock Text="Actions" Style="{StaticResource GroupCaption}" />
-          <StackPanel Orientation="Horizontal">
-            <Button Command="{Binding RefreshAllCommand}"
-                    ToolTip="Reload all idle environments: git fetch, migrations and dev tunnels"
-                    Style="{StaticResource TextButton}"
-                    Margin="0,0,5,0"
-                    Content="Refresh all" />
-            <!-- The badge counts the dev migrations missing from the seed: sync it from the “Docker” tab. -->
-            <Button x:Name="SetupButton"
-                    Click="OpenSetup_Click"
-                    ToolTip="App preferences (theme, kitten, background, demo), environments, repositories, Docker (seed, disk space, logs), tunnels and DevOps"
-                    Style="{StaticResource TextButton}"
-                    Margin="0"
-                    Content="Setup"
-                    local:AppButton.Badge="{Binding Docker.MissingBadge}" />
-          </StackPanel>
-          </StackPanel>
-          <TextBlock DockPanel.Dock="Left"
-                     Text="{Binding DemoBanner}"
-                     Foreground="{DynamicResource Theme.TagText}"
-                     FontWeight="Bold"
-                     FontSize="13"
-                     VerticalAlignment="Center"
-                     Margin="10,0,0,0" />
-          </StackPanel>
-        </Grid>
-      </StackPanel>
-    </Border>
+        </ScrollViewer>
 
-    <!-- A single scroll for all columns, environment cards included: they scroll together, and the
-         grid row is as tall as the longest column. The scrollbar appears only if there is
-         something to scroll. Horizontally the grid is as wide as the viewport, but never less
-         than ColumnsMinWidth (MinWidth wins over Width): below that threshold the columns don't
-         shrink and the horizontal scroll appears. The viewport stays 8 from the window's sides, like
-         the header card: scrolling sideways, the columns are cut there and not against the window
-         edge. The -8 margin hands the first and last column's own outer margin to that strip, so at
-         rest the cards line up with the header as before. -->
-    <ScrollViewer x:Name="BodyScroll" Grid.Row="1" Padding="8,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FocusVisualStyle="{x:Null}" TextElement.Foreground="{DynamicResource Theme.Text}">
-      <ItemsControl x:Name="BodyColumns"
-                    Margin="-8,0"
-                    HorizontalAlignment="Left"
-                    ItemsSource="{Binding Environments}"
-                    MinWidth="{Binding ColumnsMinWidth}"
-                    Width="{Binding ViewportWidth, ElementName=BodyScroll}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <local:ColumnsPanel />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemContainerStyle>
-          <Style TargetType="ContentPresenter">
-            <Setter Property="local:ColumnsPanel.IsCollapsed" Value="{Binding IsCollapsed}" />
-          </Style>
-        </ItemsControl.ItemContainerStyle>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate>
-            <!-- The first row is the environment card, as tall as its content: each column has
-                 its own. A hidden column disappears entirely and reopens from its chip in the header. -->
-            <Grid x:Name="Column"
-                  Margin="8,8,8,3">
-              <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-              </Grid.RowDefinitions>
-                <!-- The environment card, at the top of the column: name, dot, activity, environment
-                     actions, eye to hide the column, and note. -->
-                <!-- IsHighlighted (the environment of an “Open in”) lights the border green as on the PR
-                     panel's cards: the thicker border eats into the margin, so the content does not move. -->
-                <Border x:Name="EnvironmentCard"
-                        Style="{StaticResource Section}"
-                        BorderBrush="{DynamicResource Theme.CardBorder}"
-                        local:CardBusy.IsBusy="{Binding IsHeaderBusy}">
-                  <StackPanel>
-                    <DockPanel Style="{StaticResource CardHeader}" Cursor="Arrow">
-                      <!-- Pulsing light blue while the environment reads, runs an action or (Docker) the
-                           containers start; red if a container is in error. -->
-                      <local:StatusDot DockPanel.Dock="Right"
-                                       Color="{Binding StatusColor}"
-                                       IsLoading="{Binding IsHeaderBusy}"
-                                       ToolTip="{Binding StatusLine}" />
-                      <Button DockPanel.Dock="Right"
-                              Command="{Binding ToggleCollapseCommand}"
-                              ToolTip="Hide the column: reopen it from its number in the header"
-                              Style="{StaticResource IconButton}"
-                              Content="&#xED1A;" />
-                      <Button DockPanel.Dock="Right"
-                              Command="{Binding RefreshCommand}"
-                              ToolTip="Reload the environment, run git fetch and query the dev tunnels"
-                              Style="{StaticResource IconButton}"
-                              Content="&#xE72C;" />
-                      <!-- Environment start/stop: Kestrel, dev server and tunnel hosts of all the
-                           cards; stop also stops the app and Metro, start does not (see DevToolsController). -->
-                      <Button DockPanel.Dock="Right"
-                              Command="{Binding Tools.Stack.ToggleCommand}"
-                              IsEnabled="{Binding Tools.Stack.ToggleEnabled}"
-                              ToolTip="{Binding Tools.Stack.ToggleToolTip}"
-                              ToolTipService.ShowOnDisabled="True"
-                              Tag="{Binding Tools.Stack.IsStop}"
-                              Style="{StaticResource ServiceToggle}"
-                              Content="{Binding Tools.Stack.ToggleGlyph}" />
-                      <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" FontWeight="ExtraBold" FontSize="15" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
-                      <ContentControl Panel.ZIndex="1" DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource EnvironmentTags}" Focusable="False" IsTabStop="False" VerticalAlignment="Center" />
-                    </DockPanel>
-                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource MatchedWorkList}" Focusable="False" IsTabStop="False" />
-                    <!-- Docker not responding (Docker environments only) and warnings about the env files (names, never values). -->
-                    <local:Reveal Shown="{Binding Docker.UnreachableVisibility, FallbackValue=Collapsed}">
-                      <local:FlashCard Kind="Error"
-                                       Content="{Binding Docker.UnreachableText}"
-                                       Margin="0,6,0,0" />
-                    </local:Reveal>
-                    <local:Reveal Shown="{Binding EnvWarningVisibility}">
-                      <local:FlashCard Kind="Warning"
-                                       Content="{Binding EnvWarningText}"
-                                       Margin="0,6,0,0" />
-                    </local:Reveal>
-                    <!-- Free-form environment note, shared with the VSIX: typed here, it saves
-                         itself. The placeholder sits under the transparent box. -->
-                    <Border Margin="0,6,0,2" CornerRadius="10" Background="{DynamicResource Theme.Note}">
-                      <Grid>
-                        <!-- While typing the placeholder disappears: the centered caret would land in the middle of it. -->
-                        <TextBlock Text="Note"
-                                   Visibility="{Binding NotePlaceholderVisibility}">
-                          <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource NotePlaceholder}">
-                              <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=NoteInput}" Value="True">
-                                  <Setter Property="Opacity" Value="0" />
-                                </DataTrigger>
-                              </Style.Triggers>
-                            </Style>
-                          </TextBlock.Style>
-                        </TextBlock>
-                        <TextBox x:Name="NoteInput"
-                                 Text="{Binding Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource NoteBox}" />
-                      </Grid>
-                    </Border>
-                    <!-- Secondary actions under the note: the header keeps only start/stop, reload and
-                         eye, so name, tags and status have room. The tunnel switch is on the left,
-                         the actions on the right. -->
-                    <DockPanel LastChildFill="False" Margin="0,6,0,0">
-                      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                        <!-- The environment's tunnel: when checked, the environment has a pool tunnel with a
-                             port for each repository that exposes one. -->
-                        <TextBlock Text="Tunnel"
-                                   FontSize="12"
-                                   FontWeight="Bold"
-                                   Foreground="{DynamicResource Theme.TextStrong}"
-                                   VerticalAlignment="Center"
-                                   ToolTip="{Binding TunnelToolTip}"
-                                   Margin="0" />
-                        <CheckBox Style="{StaticResource Switch}"
-                                  IsChecked="{Binding TunnelOn, Mode=OneWay}"
-                                  Command="{Binding TunnelCommand}"
-                                  IsEnabled="{Binding TunnelEnabled}"
-                                  ToolTip="{Binding TunnelToolTip}"
-                                  ToolTipService.ShowOnDisabled="True"
-                                  VerticalAlignment="Center"
-                                  Margin="6,0,4,0" />
-                      </StackPanel>
-                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <!-- Only in Docker environments: “Destroy” and “Reset vars”. The env files of local
-                             environments realign by themselves on every full reload (EnvironmentController.Refresh). -->
-                        <Button Command="{Binding Docker.DestroyCommand}"
-                                IsEnabled="{Binding IsNotBusy}"
-                                Visibility="{Binding KindBadgeVisibility}"
-                                ToolTip="Destroy the environment: containers and database volume, worktrees (only if they have no code to lose), slot folder, api and web images, pool ports and entry. Branches and the note remain"
-                                ToolTipService.ShowOnDisabled="True"
-                                Style="{StaticResource TextButton}"
-                                Content="Destroy" />
-                        <Button Command="{Binding Docker.RepairEnvCommand}"
-                                IsEnabled="{Binding IsNotBusy}"
-                                Visibility="{Binding KindBadgeVisibility}"
-                                ToolTip="Rewrite the worktrees' env files and the containers' env_file from the configuration; values set by hand that the slot cannot compute are kept"
-                                ToolTipService.ShowOnDisabled="True"
-                                Style="{StaticResource TextButton}"
-                                Content="Reset vars" />
-                        <!-- Reset: same logic as the PR checkout, with every repository on dev. -->
-                        <Button Command="{Binding ResetCommand}"
-                                ToolTip="Stop the whole environment, app included, and if the repositories are clean bring them back to dev with a pull"
-                                Style="{StaticResource TextButton}"
-                                Content="Reset to dev" />
-                      </StackPanel>
-                    </DockPanel>
-                    <!-- Only in Docker environments: the environment's operations log
-                         (create, start, stop, reset vars, destroy). -->
-                    <ContentControl Content="{Binding OperationLog}"
-                                    ContentTemplate="{StaticResource LogSectionTemplate}"
-                                    Visibility="{Binding KindBadgeVisibility}"
-                                    Focusable="False" />
-                  </StackPanel>
-                </Border>
-                <!-- The catalog cards the environment includes, in catalog order. -->
-                <ItemsControl Grid.Row="1" ItemsSource="{Binding Repos}" ItemTemplate="{StaticResource RepoCardTemplate}" ItemContainerStyle="{StaticResource EnterSoftly}" />
-            </Grid>
-            <DataTemplate.Triggers>
-              <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
-                <Setter TargetName="EnvironmentCard" Property="BorderThickness" Value="2,2,2,4" />
-                <Setter TargetName="EnvironmentCard" Property="Margin" Value="-1,-1,-1,7" />
-                <DataTrigger.EnterActions>
-                  <BeginStoryboard>
-                    <Storyboard>
-                      <ColorAnimation Storyboard.TargetName="EnvironmentCard" Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)" To="#6BB36B" Duration="0:0:0.2" />
-                    </Storyboard>
-                  </BeginStoryboard>
-                </DataTrigger.EnterActions>
-                <DataTrigger.ExitActions>
-                  <BeginStoryboard>
-                    <Storyboard>
-                      <ColorAnimation Storyboard.TargetName="EnvironmentCard" Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)" Duration="0:0:0.8" />
-                    </Storyboard>
-                  </BeginStoryboard>
-                </DataTrigger.ExitActions>
-              </DataTrigger>
-            </DataTemplate.Triggers>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
+        <local:ScrollEdgeShade Viewer="{Binding ElementName=BodyScroll}" />
 
-    <!-- Ctrl+G easter egg: above the content, with its feet on the window's bottom edge. -->
-    <local:PixelCat x:Name="Cat" Grid.Row="1" VerticalAlignment="Bottom" Panel.ZIndex="2" />
+        <!-- Ctrl+G easter egg: above the cards, with its feet on the stage's bottom edge. The side
+             margin keeps its paws out of the rounded corners. -->
+        <local:PixelCat x:Name="Cat" Margin="16,0" VerticalAlignment="Bottom" />
+
+        <!-- No environments configured (first run): instead of the columns, an invitation to the setup. -->
+        <StackPanel HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Visibility="{Binding EmptyVisibility}">
+          <TextBlock Text="No environments configured" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Theme.TextStrong}" HorizontalAlignment="Center" />
+          <TextBlock Text="Open the setup to choose repositories, folders and the number of environments." Opacity="0.7" Margin="0,4,0,0" HorizontalAlignment="Center" />
+        </StackPanel>
+      </local:RoundedStage>
+    </local:FramePanel>
 
     <!-- Pull requests panel: a card floating on one side (left at startup, “Switch side” moves it:
          MainWindow.SwitchPullRequestsSide), above the header and the columns (which don't shrink
@@ -1455,15 +1472,6 @@
         </TransformGroup>
       </local:UpdatesPanel.RenderTransform>
     </local:UpdatesPanel>
-
-    <!-- No environments configured (first run): instead of the columns, an invitation to the setup. -->
-    <StackPanel Grid.Row="1"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Visibility="{Binding EmptyVisibility}">
-      <TextBlock Text="No environments configured" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Theme.TextStrong}" HorizontalAlignment="Center" />
-      <TextBlock Text="Open the setup to choose repositories, folders and the number of environments." Opacity="0.7" Margin="0,4,0,0" HorizontalAlignment="Center" />
-    </StackPanel>
 
     <!-- Setup: a large card in the center, above everything, with a veil separating it from the
          columns. A click on the veil does not close it: there is unsaved work inside. -->

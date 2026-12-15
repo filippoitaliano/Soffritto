@@ -16,7 +16,7 @@
   <Color x:Key="Theme.SpotLightClear">#00FFFBEF</Color>
   <Color x:Key="Theme.SpotWarm">#66F2E0CD</Color>
   <Color x:Key="Theme.SpotWarmClear">#00F2E0CD</Color>
-  <Color x:Key="Theme.ChromeBackdrop">#3B3D3F</Color>
+  <Color x:Key="Theme.ChromeBackdrop">#BCBDBB</Color>
   <SolidColorBrush x:Key="Theme.Text" Color="#2E2820" />
   <SolidColorBrush x:Key="Theme.TextStrong" Color="#3B3226" />
   <SolidColorBrush x:Key="Theme.TextSoft" Color="#4A4033" />
@@ -78,11 +78,24 @@
   <SolidColorBrush x:Key="Theme.NeutralTagText" Color="#55524C" />
   <SolidColorBrush x:Key="Theme.OpaqueTagBackground" Color="#E5F1FB" />
   <SolidColorBrush x:Key="Theme.OpaqueTagBorder" Color="#B2D6F2" />
-  <SolidColorBrush x:Key="Theme.MeterTrack" Color="#0D4A4033" />
-  <SolidColorBrush x:Key="Theme.MeterSeparator" Color="#334A4033" />
   <!-- Stripes over a panel's base (CardBusy.Palette="Theme.PanelBusy"): clear bands and slightly
        warmer ones, so the background keeps its tone and only the stripes appear, as on the cards. -->
   <Color x:Key="Theme.PanelBusyLight">#00FFFFFF</Color>
   <Color x:Key="Theme.PanelBusyWarm">#12A47E48</Color>
   <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#A65A4C38" />
+  <!-- The relief of the small buttons (IconButton): outline, lip below, light along the top. -->
+  <SolidColorBrush x:Key="Theme.ButtonOutline" Color="#70866535" />
+  <SolidColorBrush x:Key="Theme.ButtonLip" Color="#4D7A5418" />
+  <SolidColorBrush x:Key="Theme.ButtonShine" Color="#CCFFFFFF" />
+  <SolidColorBrush x:Key="Theme.ButtonGlow" Color="#CCFFE08F" />
+  <Thickness x:Key="Theme.ButtonShineInset">1,1,1,0</Thickness>
+  <!-- Inside the top bar (FramePanel): chips, captions, separators. -->
+  <SolidColorBrush x:Key="Theme.BarText" Color="#4A4033" />
+  <SolidColorBrush x:Key="Theme.BarControl" Color="#F2E6CB" />
+  <SolidColorBrush x:Key="Theme.BarOutline" Color="#70866535" />
+  <SolidColorBrush x:Key="Theme.BarTrack" Color="#334A4033" />
+  <SolidColorBrush x:Key="Theme.BarHover" Color="#144A4033" />
+  <SolidColorBrush x:Key="Theme.BarLink" Color="#0F6CBD" />
+  <SolidColorBrush x:Key="Theme.BarDocker" Color="#6D28D9" />
+  <SolidColorBrush x:Key="Theme.BarProtectedDatabase" Color="#B91C1C" />
 </ResourceDictionary>

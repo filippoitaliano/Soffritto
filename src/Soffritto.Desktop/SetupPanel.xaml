@@ -44,16 +44,19 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Pill" CornerRadius="13" Padding="14,5" Background="Transparent">
-              <StackPanel Orientation="Horizontal">
-                <ContentPresenter VerticalAlignment="Center" />
-                <!-- AppButton.Badge: the count behind the badge of the header's “Setup” button,
-                     so the tab it comes from can be told apart. -->
-                <Border x:Name="Count" Style="{StaticResource CountBadge}" Margin="7,0,0,0">
-                  <TextBlock Text="{Binding (local:AppButton.Badge), RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource CountBadgeText}" />
-                </Border>
-              </StackPanel>
-            </Border>
+            <Grid x:Name="Root">
+              <Border x:Name="Veil" CornerRadius="13" Background="{DynamicResource Theme.Hover}" Opacity="0" />
+              <Border x:Name="Pill" CornerRadius="13" Padding="14,5" Background="Transparent">
+                <StackPanel Orientation="Horizontal">
+                  <ContentPresenter VerticalAlignment="Center" />
+                  <!-- AppButton.Badge: the count behind the badge of the header's “Setup” button,
+                       so the tab it comes from can be told apart. -->
+                  <Border x:Name="Count" Style="{StaticResource CountBadge}" Margin="7,0,0,0">
+                    <TextBlock Text="{Binding (local:AppButton.Badge), RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource CountBadgeText}" />
+                  </Border>
+                </StackPanel>
+              </Border>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="local:AppButton.Badge" Value="">
                 <Setter TargetName="Count" Property="Visibility" Value="Collapsed" />
@@ -62,7 +65,7 @@
                 <Setter TargetName="Count" Property="Visibility" Value="Collapsed" />
               </Trigger>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Pill" Property="Background" Value="{DynamicResource Theme.Hover}" />
+                <Setter TargetName="Root" Property="local:ButtonMotion.State" Value="Hover" />
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="Pill" Property="Background" Value="{DynamicResource Theme.CardBorder}" />

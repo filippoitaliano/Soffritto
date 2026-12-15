@@ -15,6 +15,9 @@ public sealed class ShrinkBox : Decorator
     public static readonly DependencyProperty SettingsKeyProperty = DependencyProperty.Register(
         nameof(SettingsKey), typeof(string), typeof(ShrinkBox), new PropertyMetadata(null, OnSettingsKeyChanged));
 
+    public static readonly DependencyProperty SurfaceProperty = DependencyProperty.Register(
+        nameof(Surface), typeof(Brush), typeof(ShrinkBox), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsArrange));
+
     /// <summary>The narrowest the handle can make it.</summary>
     public const double MinimumWidth = 40;
 
@@ -25,7 +28,7 @@ public sealed class ShrinkBox : Decorator
     private double offset;
     private double natural;
 
-    // The fade is painted on top of the content in the card's colour, not made with an OpacityMask:
+    // The fade is painted on top of the content in the bar's colour (Surface), not made with an OpacityMask:
     // a mask renders the content through an intermediate surface, and the chips came out smeared there.
     private readonly FadeVisual fadeLayer = new();
 
@@ -41,6 +44,9 @@ public sealed class ShrinkBox : Decorator
     protected override Visual GetVisualChild(int index) => Child is not null && index == 0 ? Child : fadeLayer;
 
     public Brush Background { get; }
+
+    /// <summary>The colour behind the box, the one the fade blends into.</summary>
+    public Brush? Surface { get => (Brush?)GetValue(SurfaceProperty); set => SetValue(SurfaceProperty, value); }
 
     public string? SettingsKey { get => (string?)GetValue(SettingsKeyProperty); set => SetValue(SettingsKeyProperty, value); }
 
@@ -141,7 +147,7 @@ public sealed class ShrinkBox : Decorator
         e.Handled = true;
     }
 
-    // The side where something is hidden fades into the card over Fade px.
+    // The side where something is hidden fades into the bar over Fade px.
     private void UpdateMask(double width)
     {
         var hiddenLeft = offset > 0.5;
@@ -152,31 +158,25 @@ public sealed class ShrinkBox : Decorator
             return;
         }
 
-        var card = CardColor();
-        var clear = Color.FromArgb(0, card.R, card.G, card.B);
-        var height = RenderSize.Height;
+        // The surface is painted through a mask instead of being read into a gradient: it is a live
+        // brush, and the fade follows it while it animates.
+        var fade = Math.Min(Fade, width);
         if (hiddenLeft)
         {
-            dc.DrawRectangle(new LinearGradientBrush(card, clear, 0), null, new Rect(0, 0, Math.Min(Fade, width), height));
+            Paint(new Rect(0, 0, fade, RenderSize.Height), Colors.Black, Colors.Transparent);
         }
 
         if (hiddenRight)
         {
-            var fade = Math.Min(Fade, width);
-            dc.DrawRectangle(new LinearGradientBrush(clear, card, 0), null, new Rect(width - fade, 0, fade, height));
+            Paint(new Rect(width - fade, 0, fade, RenderSize.Height), Colors.Transparent, Colors.Black);
         }
-    }
 
-    // The colour of the card the bar sits on (Theme.CardBackground, a near-flat gradient), made opaque.
-    private Color CardColor()
-    {
-        var color = TryFindResource("Theme.CardBackground") switch
+        void Paint(Rect area, Color left, Color right)
         {
-            SolidColorBrush solid => solid.Color,
-            GradientBrush { GradientStops.Count: > 0 } gradient => gradient.GradientStops[0].Color,
-            _ => Colors.White,
-        };
-        return Color.FromRgb(color.R, color.G, color.B);
+            dc.PushOpacityMask(new LinearGradientBrush(left, right, 0));
+            dc.DrawRectangle(Surface, null, area);
+            dc.Pop();
+        }
     }
 
     // Painted over the content but transparent to the mouse: the chips under the fade stay clickable.

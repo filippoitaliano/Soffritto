@@ -18,8 +18,8 @@ public partial class MainWindow : Window
     private SnipShortcutHook? snipHook;
     private bool exiting;
 
-    // With the default background the color comes from the theme (Theme.ChromeBackdrop): slate grey by day, darker at night.
-    private readonly SolidColorBrush chrome = new(Color.FromRgb(0x3B, 0x3D, 0x3F));
+    // With the default background the color comes from the theme (Theme.ChromeBackdrop): light grey by day, dark at night.
+    private readonly SolidColorBrush chrome = new(Color.FromRgb(0xBC, 0xBD, 0xBB));
 
     /// <param name="setupNotice">What happened to the configuration at startup (import, errors): the setup reports it.</param>
     /// <param name="openSetup">No usable configuration: the setup opens right away and cannot be closed.</param>
@@ -34,6 +34,10 @@ public partial class MainWindow : Window
         // raises Changed on every frame.
         chrome.Changed += (_, _) => TitleBar.SetCaption(this, chrome.Color);
         Overlay.HeaderBackground = chrome;
+        // The frame around the top bar and the stage continues the title bar.
+        Background = chrome;
+        Bar.Frame = chrome;
+        Stage.Frame = chrome;
         Scenery.AppearanceChanged += () =>
         {
             AnimateChrome();
@@ -147,7 +151,23 @@ public partial class MainWindow : Window
 
     private void HideUpdates() => HideFloating(Updates);
 
-    private Color ChromeTarget() => Scenery.ChromeColor ?? (Color)FindResource("Theme.ChromeBackdrop");
+    // Light in the light theme and dark in the dark one, also over a scenery: its colour is dark, so
+    // by day it only tints the grey.
+    private Color ChromeTarget()
+    {
+        var grey = (Color)FindResource("Theme.ChromeBackdrop");
+        if (Scenery.ChromeColor is not { } scene)
+        {
+            return grey;
+        }
+
+        return ThemeManager.IsDark ? scene : Mix(grey, scene, 0.12);
+
+        static Color Mix(Color from, Color to, double share) => Color.FromRgb(
+            (byte)(from.R + ((to.R - from.R) * share)),
+            (byte)(from.G + ((to.G - from.G) * share)),
+            (byte)(from.B + ((to.B - from.B) * share)));
+    }
 
     private void AnimateChrome() => chrome.BeginAnimation(
         SolidColorBrush.ColorProperty,

@@ -78,11 +78,25 @@
   <SolidColorBrush x:Key="Theme.NeutralTagText" Color="#B5B0A6" />
   <SolidColorBrush x:Key="Theme.OpaqueTagBackground" Color="#23303D" />
   <SolidColorBrush x:Key="Theme.OpaqueTagBorder" Color="#3F5E7A" />
-  <SolidColorBrush x:Key="Theme.MeterTrack" Color="#14FFFFFF" />
-  <SolidColorBrush x:Key="Theme.MeterSeparator" Color="#33FFFFFF" />
   <!-- Stripes over a panel's base (CardBusy.Palette="Theme.PanelBusy"): clear bands and slightly
        lighter ones, so the background keeps its tone and only the stripes appear, as on the cards. -->
   <Color x:Key="Theme.PanelBusyLight">#00FFFFFF</Color>
   <Color x:Key="Theme.PanelBusyWarm">#0EFFE6CC</Color>
   <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#80CDBDA6" />
+  <!-- The relief of the small buttons (IconButton): outline, lip below, light along the top. -->
+  <SolidColorBrush x:Key="Theme.ButtonOutline" Color="#24FFFFFF" />
+  <SolidColorBrush x:Key="Theme.ButtonLip" Color="#2E000000" />
+  <SolidColorBrush x:Key="Theme.ButtonShine" Color="#40FFFFFF" />
+  <SolidColorBrush x:Key="Theme.ButtonGlow" Color="#4DFFFFFF" />
+  <Thickness x:Key="Theme.ButtonShineInset">0</Thickness>
+  <!-- Inside the top bar (FramePanel): chips, captions, separators. Translucent, so they take the
+       bar's tint when it follows the scenery. -->
+  <SolidColorBrush x:Key="Theme.BarText" Color="#F2FFFFFF" />
+  <SolidColorBrush x:Key="Theme.BarControl" Color="#26FFFFFF" />
+  <SolidColorBrush x:Key="Theme.BarOutline" Color="#1FFFFFFF" />
+  <SolidColorBrush x:Key="Theme.BarTrack" Color="#33FFFFFF" />
+  <SolidColorBrush x:Key="Theme.BarHover" Color="#1AFFFFFF" />
+  <SolidColorBrush x:Key="Theme.BarLink" Color="#A9D2FF" />
+  <SolidColorBrush x:Key="Theme.BarDocker" Color="#CDBBFF" />
+  <SolidColorBrush x:Key="Theme.BarProtectedDatabase" Color="#FFABA3" />
 </ResourceDictionary>

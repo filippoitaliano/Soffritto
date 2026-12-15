@@ -56,6 +56,11 @@ public partial class StoryPointsMeetingPanel : UserControl
         Set("Tile", light ? "#EFE6D2" : "#3B332E");
         Set("Theme.Control", light ? "#F2E6CB" : "#3B332E");
         Set("Theme.ChipOutline", light ? "#26000000" : "#24FFFFFF");
+        Set("Theme.ButtonOutline", light ? "#70866535" : "#24FFFFFF");
+        Set("Theme.ButtonLip", light ? "#4D7A5418" : "#2E000000");
+        Set("Theme.ButtonShine", light ? "#CCFFFFFF" : "#40FFFFFF");
+        Set("Theme.ButtonGlow", light ? "#CCFFE08F" : "#4DFFFFFF");
+        Resources["Theme.ButtonShineInset"] = light ? new Thickness(1, 1, 1, 0) : new Thickness(0);
         Set("Theme.TextSoft", light ? "#4A4033" : "#DACDBA");
         Set("Field", light ? "#FFFEFA" : "#1F1B1B");
         Set("Line", light ? "#A8946F" : "#8A7A68");

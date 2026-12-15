@@ -17,7 +17,6 @@ public sealed class PreviewOverlay : Grid
     private readonly ContentControl host = new();
     private readonly TextBlock title = new()
     {
-        Foreground = Brushes.White,
         FontWeight = FontWeights.Bold,
         FontSize = 14,
         VerticalAlignment = VerticalAlignment.Center,
@@ -32,10 +31,12 @@ public sealed class PreviewOverlay : Grid
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
+        // The bar takes the window frame's colour, light or dark with the theme.
+        title.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextStrong");
+
         var exit = new Button
         {
             Content = "",
-            Foreground = Brushes.White,
             ToolTip = "Back to the columns (Esc)",
         };
         exit.SetResourceReference(StyleProperty, "IconButton");

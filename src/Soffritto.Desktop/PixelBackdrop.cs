@@ -6,7 +6,7 @@ using System.Windows.Media.Imaging;
 namespace Soffritto.Desktop;
 
 /// <summary>
-/// Default window background when the Ctrl+T scenery is off: a still pixel-art image on the same
+/// Default background of the columns when the Ctrl+T scenery is off: a still pixel-art image on the same
 /// 4 DIP grid as the sceneries, in stone greys: a dithered diagonal gradient, lighter at the top
 /// left. Redrawn only on resize and theme change.
 /// </summary>
@@ -24,9 +24,10 @@ public sealed class PixelBackdrop : Canvas
         15 / 16.0, 7 / 16.0, 13 / 16.0, 5 / 16.0,
     ];
 
-    private static readonly uint[] Light = [0xFFF1F1EE, 0xFFECECE9, 0xFFE6E6E3, 0xFFE1E1DE, 0xFFDBDBD8];
+    private static readonly uint[] Light = [0xFFECECE8, 0xFFE6E6E2, 0xFFE0E0DC, 0xFFDADAD6, 0xFFD4D4D0];
 
-    private static readonly uint[] Dark = [0xFF1F1F1E, 0xFF1C1C1C, 0xFF1A1A1A, 0xFF171717, 0xFF151515];
+    // Fewer shades, further apart: so close to black, smaller steps cannot be told from each other.
+    private static readonly uint[] Dark = [0xFF2B2B2A, 0xFF222222, 0xFF191919, 0xFF101010];
 
     private readonly Image image = new() { Stretch = Stretch.Fill };
 

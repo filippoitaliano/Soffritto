@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 
 namespace Soffritto.Desktop;
 
@@ -22,4 +23,12 @@ public static class AppButton
     public static string GetBadge(DependencyObject element) => (string)element.GetValue(BadgeProperty);
 
     public static void SetBadge(DependencyObject element, string value) => element.SetValue(BadgeProperty, value);
+
+    /// <summary>The light over a small button (IconButton) under the mouse, translucent.</summary>
+    public static readonly DependencyProperty GlowProperty = DependencyProperty.RegisterAttached(
+        "Glow", typeof(Brush), typeof(AppButton), new PropertyMetadata(null));
+
+    public static Brush? GetGlow(DependencyObject element) => (Brush?)element.GetValue(GlowProperty);
+
+    public static void SetGlow(DependencyObject element, Brush? value) => element.SetValue(GlowProperty, value);
 }

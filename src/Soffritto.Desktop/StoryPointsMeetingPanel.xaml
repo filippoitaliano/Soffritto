@@ -24,6 +24,11 @@
     <!-- The app button colors, redefined here: the meeting has its own theme, chosen at the start. -->
     <SolidColorBrush x:Key="Theme.Control" Color="#3B332E" />
     <SolidColorBrush x:Key="Theme.ChipOutline" Color="#24FFFFFF" />
+    <SolidColorBrush x:Key="Theme.ButtonOutline" Color="#24FFFFFF" />
+    <SolidColorBrush x:Key="Theme.ButtonLip" Color="#2E000000" />
+    <SolidColorBrush x:Key="Theme.ButtonShine" Color="#40FFFFFF" />
+    <SolidColorBrush x:Key="Theme.ButtonGlow" Color="#4DFFFFFF" />
+    <Thickness x:Key="Theme.ButtonShineInset">0</Thickness>
     <SolidColorBrush x:Key="Theme.TextSoft" Color="#DACDBA" />
     <SolidColorBrush x:Key="Field" Color="#1F1B1B" />
     <SolidColorBrush x:Key="Line" Color="#8A7A68" />

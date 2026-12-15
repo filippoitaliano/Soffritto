@@ -100,11 +100,14 @@
       <Setter Property="Foreground" Value="{DynamicResource Theme.TextSoft}" />
       <!-- A thin outline on every button, the same as the hidden-column chips: it separates the
            button from the card even where the background is close to the card's. -->
-      <Setter Property="BorderBrush" Value="{DynamicResource Theme.ChipOutline}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Theme.ButtonOutline}" />
+      <!-- White on the dark buttons; golden on the cream ones, where white would not show. -->
+      <Setter Property="local:AppButton.Glow" Value="{DynamicResource Theme.ButtonGlow}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Width" Value="26" />
       <Setter Property="Height" Value="26" />
-      <Setter Property="Padding" Value="0" />
+      <!-- With the 1 px the template leaves for the lip, it centres the glyph on the face above the lip. -->
+      <Setter Property="Padding" Value="0,0,0,1" />
       <Setter Property="Margin" Value="4,0,0,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Cursor" Value="Hand" />
@@ -112,22 +115,21 @@
       <Setter Property="FontWeight" Value="Normal" />
       <!-- Even, like the 26 px button: an odd glyph box lands on half a pixel and layout rounding
            moves it up and left. -->
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontSize" Value="14" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-              <Grid.RenderTransform>
-                <ScaleTransform />
-              </Grid.RenderTransform>
+            <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5" local:ButtonMotion.HoverScale="1.08">
               <Border Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ButtonRadius}" />
-              <Border x:Name="Veil" Background="White" Opacity="0" CornerRadius="{DynamicResource ButtonRadius}" />
-              <Border BorderBrush="#2E000000" BorderThickness="0,0,0,3" CornerRadius="{DynamicResource ButtonRadius}" />
-              <Border BorderBrush="#40FFFFFF" BorderThickness="0,1,0,0" CornerRadius="{DynamicResource ButtonRadius}" />
+              <Border x:Name="Veil" Background="{Binding (local:AppButton.Glow), RelativeSource={RelativeSource TemplatedParent}}" Opacity="0" CornerRadius="{DynamicResource ButtonRadius}" />
+              <Border x:Name="Press" Background="#24000000" Opacity="0" CornerRadius="{DynamicResource ButtonRadius}" />
+              <Border BorderBrush="{DynamicResource Theme.ButtonLip}" BorderThickness="0,0,0,3" CornerRadius="{DynamicResource ButtonRadius}" />
+              <!-- The light along the top edge: by day it sits inside the outline, which is dark and would cover it. -->
+              <Border BorderBrush="{DynamicResource Theme.ButtonShine}" BorderThickness="0,1,0,0" Margin="{DynamicResource Theme.ButtonShineInset}" CornerRadius="{DynamicResource ButtonRadius}" />
               <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource ButtonRadius}" />
               <!-- 1 px at the bottom for the lip, as in the app buttons. -->
               <Border Margin="0,0,0,1">
-                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False" />
+                <ContentPresenter x:Name="Face" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False" />
               </Border>
               <!-- AppButton.Badge: the same notification badge as the app buttons (AppButton). -->
               <Border x:Name="Badge"
@@ -152,85 +154,23 @@
               </Border>
             </Grid>
             <ControlTemplate.Triggers>
+              <!-- The play triangle weighs on its left side: 1 px to the right to look centred. -->
+              <Trigger Property="Content" Value="&#xE768;">
+                <Setter TargetName="Face" Property="Margin" Value="2,0,0,1" />
+              </Trigger>
               <Trigger Property="local:AppButton.Badge" Value="">
                 <Setter TargetName="Badge" Property="Visibility" Value="Collapsed" />
               </Trigger>
               <Trigger Property="local:AppButton.Badge" Value="{x:Null}">
                 <Setter TargetName="Badge" Property="Visibility" Value="Collapsed" />
               </Trigger>
+              <!-- Declared in this order: pressed wins over hover. -->
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Veil" Property="Opacity" Value="0.3" />
-                <Trigger.EnterActions>
-                  <BeginStoryboard>
-                    <Storyboard>
-                      <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.08" Duration="0:0:0.28">
-                        <DoubleAnimation.EasingFunction>
-                          <BackEase EasingMode="EaseOut" Amplitude="0.6" />
-                        </DoubleAnimation.EasingFunction>
-                      </DoubleAnimation>
-                      <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.08" Duration="0:0:0.28">
-                        <DoubleAnimation.EasingFunction>
-                          <BackEase EasingMode="EaseOut" Amplitude="0.6" />
-                        </DoubleAnimation.EasingFunction>
-                      </DoubleAnimation>
-                    </Storyboard>
-                  </BeginStoryboard>
-                </Trigger.EnterActions>
-                <Trigger.ExitActions>
-                  <BeginStoryboard>
-                    <Storyboard>
-                      <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.18" />
-                      <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.18" />
-                    </Storyboard>
-                  </BeginStoryboard>
-                </Trigger.ExitActions>
+                <Setter TargetName="Root" Property="local:ButtonMotion.State" Value="Hover" />
               </Trigger>
               <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="Veil" Property="Background" Value="Black" />
-                <Setter TargetName="Veil" Property="Opacity" Value="0.1" />
-                <Trigger.EnterActions>
-                  <BeginStoryboard>
-                    <Storyboard>
-                      <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleX" To="0.92" Duration="0:0:0.08" />
-                      <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleY" To="0.92" Duration="0:0:0.08" />
-                    </Storyboard>
-                  </BeginStoryboard>
-                </Trigger.EnterActions>
-                <Trigger.ExitActions>
-                  <BeginStoryboard>
-                    <Storyboard>
-                      <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.08" Duration="0:0:0.22">
-                        <DoubleAnimation.EasingFunction>
-                          <BackEase EasingMode="EaseOut" Amplitude="0.8" />
-                        </DoubleAnimation.EasingFunction>
-                      </DoubleAnimation>
-                      <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.08" Duration="0:0:0.22">
-                        <DoubleAnimation.EasingFunction>
-                          <BackEase EasingMode="EaseOut" Amplitude="0.8" />
-                        </DoubleAnimation.EasingFunction>
-                      </DoubleAnimation>
-                    </Storyboard>
-                  </BeginStoryboard>
-                </Trigger.ExitActions>
+                <Setter TargetName="Root" Property="local:ButtonMotion.State" Value="Pressed" />
               </Trigger>
-              <!-- Leaving IsPressed bounces to 1.08 assuming the mouse is over the button: if the
-                   release happens with the mouse outside (space bar on the focused button, mouse
-                   gone before the release) the button stayed enlarged. Declared after IsPressed
-                   so that its storyboard starts last and wins. -->
-              <MultiTrigger>
-                <MultiTrigger.Conditions>
-                  <Condition Property="IsMouseOver" Value="False" />
-                  <Condition Property="IsPressed" Value="False" />
-                </MultiTrigger.Conditions>
-                <MultiTrigger.EnterActions>
-                  <BeginStoryboard>
-                    <Storyboard>
-                      <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.18" />
-                      <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.18" />
-                    </Storyboard>
-                  </BeginStoryboard>
-                </MultiTrigger.EnterActions>
-              </MultiTrigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -324,14 +264,12 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Grid x:Name="Pill" Height="34" RenderTransformOrigin="0.5,0.5">
-              <Grid.RenderTransform>
-                <ScaleTransform />
-              </Grid.RenderTransform>
+            <Grid x:Name="Pill" Height="34" RenderTransformOrigin="0.5,0.5" local:ButtonMotion.HoverScale="1.05">
               <Border CornerRadius="13" Background="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
-              <Border x:Name="Veil" CornerRadius="13" Background="White" Opacity="0" />
+              <Border x:Name="Veil" CornerRadius="13" Background="#24FFFFFF" Opacity="0" />
+              <Border x:Name="Press" CornerRadius="13" Background="#24000000" Opacity="0" />
               <Border CornerRadius="13" BorderBrush="#2E000000" BorderThickness="0,0,0,3" />
-              <Border CornerRadius="13" BorderBrush="#40FFFFFF" BorderThickness="0,1,0,0" />
+              <Border CornerRadius="13" BorderBrush="#40FFFFFF" BorderThickness="0,1,0,0" Margin="{DynamicResource Theme.ButtonShineInset}" />
               <!-- The thin outline of every button (IconButton), around the colored pill too. -->
               <Border CornerRadius="13" BorderBrush="{DynamicResource Theme.ChipOutline}" BorderThickness="1" />
               <!-- Equal side margins. 1 px at the bottom: halfway between the center of the face (above
@@ -375,76 +313,13 @@
               <Trigger Property="local:AppButton.Badge" Value="">
                 <Setter TargetName="Badge" Property="Visibility" Value="Collapsed" />
               </Trigger>
+              <!-- Declared in this order: pressed wins over hover. -->
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Veil" Property="Opacity" Value="0.14" />
-                <Trigger.EnterActions>
-                  <BeginStoryboard>
-                    <Storyboard>
-                      <DoubleAnimation Storyboard.TargetName="Pill" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.05" Duration="0:0:0.28">
-                        <DoubleAnimation.EasingFunction>
-                          <BackEase EasingMode="EaseOut" Amplitude="0.6" />
-                        </DoubleAnimation.EasingFunction>
-                      </DoubleAnimation>
-                      <DoubleAnimation Storyboard.TargetName="Pill" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.05" Duration="0:0:0.28">
-                        <DoubleAnimation.EasingFunction>
-                          <BackEase EasingMode="EaseOut" Amplitude="0.6" />
-                        </DoubleAnimation.EasingFunction>
-                      </DoubleAnimation>
-                    </Storyboard>
-                  </BeginStoryboard>
-                </Trigger.EnterActions>
-                <Trigger.ExitActions>
-                  <BeginStoryboard>
-                    <Storyboard>
-                      <DoubleAnimation Storyboard.TargetName="Pill" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.18" />
-                      <DoubleAnimation Storyboard.TargetName="Pill" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.18" />
-                    </Storyboard>
-                  </BeginStoryboard>
-                </Trigger.ExitActions>
+                <Setter TargetName="Pill" Property="local:ButtonMotion.State" Value="Hover" />
               </Trigger>
               <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="Veil" Property="Background" Value="Black" />
-                <Setter TargetName="Veil" Property="Opacity" Value="0.1" />
-                <Trigger.EnterActions>
-                  <BeginStoryboard>
-                    <Storyboard>
-                      <DoubleAnimation Storyboard.TargetName="Pill" Storyboard.TargetProperty="RenderTransform.ScaleX" To="0.95" Duration="0:0:0.08" />
-                      <DoubleAnimation Storyboard.TargetName="Pill" Storyboard.TargetProperty="RenderTransform.ScaleY" To="0.95" Duration="0:0:0.08" />
-                    </Storyboard>
-                  </BeginStoryboard>
-                </Trigger.EnterActions>
-                <Trigger.ExitActions>
-                  <BeginStoryboard>
-                    <Storyboard>
-                      <DoubleAnimation Storyboard.TargetName="Pill" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.05" Duration="0:0:0.22">
-                        <DoubleAnimation.EasingFunction>
-                          <BackEase EasingMode="EaseOut" Amplitude="0.8" />
-                        </DoubleAnimation.EasingFunction>
-                      </DoubleAnimation>
-                      <DoubleAnimation Storyboard.TargetName="Pill" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.05" Duration="0:0:0.22">
-                        <DoubleAnimation.EasingFunction>
-                          <BackEase EasingMode="EaseOut" Amplitude="0.8" />
-                        </DoubleAnimation.EasingFunction>
-                      </DoubleAnimation>
-                    </Storyboard>
-                  </BeginStoryboard>
-                </Trigger.ExitActions>
+                <Setter TargetName="Pill" Property="local:ButtonMotion.State" Value="Pressed" />
               </Trigger>
-              <!-- As in IconButton: brings the pill back to 1 if the release happens with the mouse outside. -->
-              <MultiTrigger>
-                <MultiTrigger.Conditions>
-                  <Condition Property="IsMouseOver" Value="False" />
-                  <Condition Property="IsPressed" Value="False" />
-                </MultiTrigger.Conditions>
-                <MultiTrigger.EnterActions>
-                  <BeginStoryboard>
-                    <Storyboard>
-                      <DoubleAnimation Storyboard.TargetName="Pill" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.18" />
-                      <DoubleAnimation Storyboard.TargetName="Pill" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.18" />
-                    </Storyboard>
-                  </BeginStoryboard>
-                </MultiTrigger.EnterActions>
-              </MultiTrigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -575,8 +450,9 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Grid Background="Transparent">
-              <Border x:Name="Chip" Margin="2" CornerRadius="10" Background="{DynamicResource Theme.Control}" Opacity="0" />
+            <Grid x:Name="Root" Background="Transparent">
+              <Border x:Name="Veil" Margin="2" CornerRadius="10" Background="{DynamicResource Theme.Control}" Opacity="0" />
+              <Border x:Name="Press" Margin="2" CornerRadius="10" Background="{DynamicResource Theme.ControlHover}" Opacity="0" />
               <ContentPresenter x:Name="Glyph"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
@@ -585,14 +461,13 @@
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Chip" Property="Opacity" Value="1" />
-                <Setter TargetName="Glyph" Property="Opacity" Value="1" />
+                <Setter TargetName="Root" Property="local:ButtonMotion.State" Value="Hover" />
               </Trigger>
               <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Theme.ControlHover}" />
+                <Setter TargetName="Root" Property="local:ButtonMotion.State" Value="Pressed" />
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Glyph" Property="Opacity" Value="0.25" />
+                <Setter TargetName="Root" Property="Opacity" Value="0.35" />
                 <Setter Property="Cursor" Value="Arrow" />
               </Trigger>
             </ControlTemplate.Triggers>
@@ -790,15 +665,17 @@
       </Setter>
     </Style>
 
-    <!-- Branch drop-down: a rounded white box like the lanes, with a border that darkens on hover
-         and turns blue on focus like the note; rounded white menu. The highlighted item (arrows or
-         mouse, see BranchComboBox) only changes the border; the selected branch is bold with a
-         check mark. -->
+    <!-- Branch drop-down: a rounded box with the same plain border as the lists (LaneFrame),
+         which darkens on hover and turns green on focus. The menu is a card that slides
+         down from it; the highlighted item (arrows or mouse, see BranchComboBox) gets a soft fill and
+         the selected branch is bold with a check mark. Every change is eased (Motion). -->
     <Style x:Key="BranchComboText" TargetType="TextBox">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Foreground" Value="{DynamicResource Theme.FieldText}" />
       <Setter Property="CaretBrush" Value="{DynamicResource Theme.FieldText}" />
+      <Setter Property="SelectionBrush" Value="#3E9B78" />
+      <Setter Property="SelectionOpacity" Value="0.3" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TextBox">
@@ -812,22 +689,17 @@
     </Style>
 
     <Style x:Key="BranchComboItem" TargetType="ComboBoxItem">
-      <Setter Property="Padding" Value="10,6" />
-      <Setter Property="Margin" Value="0,2" />
+      <Setter Property="Padding" Value="11,7" />
+      <Setter Property="Margin" Value="0,1" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="FocusVisualStyle" Value="{x:Null}" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ComboBoxItem">
-            <Border x:Name="Chrome"
-                    Background="{DynamicResource Theme.Field}"
-                    BorderBrush="Transparent"
-                    BorderThickness="2"
-                    CornerRadius="11"
-                    Padding="{TemplateBinding Padding}"
-                    TextElement.Foreground="{DynamicResource Theme.FieldText}">
-              <DockPanel>
+            <Grid Background="Transparent" TextElement.Foreground="{DynamicResource Theme.FieldText}">
+              <Border x:Name="Veil" Background="{DynamicResource Theme.Hover}" CornerRadius="11" local:Motion.Opacity="0" />
+              <DockPanel Margin="{TemplateBinding Padding}">
                 <TextBlock x:Name="Check"
                            DockPanel.Dock="Right"
                            Text="&#xE73E;"
@@ -839,10 +711,10 @@
                            Visibility="Collapsed" />
                 <ContentPresenter x:Name="Content" VerticalAlignment="Center" />
               </DockPanel>
-            </Border>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="local:BranchComboBox.IsHighlightedItem" Value="True">
-                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Theme.FieldBorderHover}" />
+                <Setter TargetName="Veil" Property="local:Motion.Opacity" Value="1" />
               </Trigger>
               <Trigger Property="IsSelected" Value="True">
                 <Setter TargetName="Check" Property="Visibility" Value="Visible" />
@@ -866,12 +738,12 @@
         <Setter.Value>
           <ControlTemplate TargetType="local:BranchComboBox">
             <Grid>
-              <Border x:Name="Chrome"
-                      Background="{TemplateBinding Background}"
-                      BorderBrush="{TemplateBinding BorderBrush}"
-                      BorderThickness="{TemplateBinding BorderThickness}"
-                      CornerRadius="14">
-                <DockPanel>
+              <Grid x:Name="Chrome">
+                <Border Background="{TemplateBinding Background}" CornerRadius="14" />
+                <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14" />
+                <Border x:Name="Hover" BorderBrush="{DynamicResource Theme.FieldBorderHover}" BorderThickness="2" CornerRadius="14" local:Motion.Opacity="0" />
+                <Border x:Name="Focus" BorderBrush="#3E9B78" BorderThickness="2" CornerRadius="14" local:Motion.Opacity="0" />
+                <DockPanel Margin="2">
                   <ToggleButton DockPanel.Dock="Right"
                                 Width="26"
                                 Focusable="False"
@@ -885,17 +757,18 @@
                                      Text="&#xE70D;"
                                      FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal"
                                      FontSize="10"
-                                     Opacity="0.55"
+                                     RenderTransformOrigin="0.5,0.5"
+                                     local:Motion.Opacity="0.55"
                                      Foreground="{DynamicResource Theme.FieldText}"
                                      HorizontalAlignment="Center"
                                      VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                           <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Chevron" Property="Text" Value="&#xE70E;" />
+                            <Setter TargetName="Chevron" Property="local:Motion.Angle" Value="180" />
                           </Trigger>
                           <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Chevron" Property="Opacity" Value="0.9" />
+                            <Setter TargetName="Chevron" Property="local:Motion.Opacity" Value="0.9" />
                           </Trigger>
                         </ControlTemplate.Triggers>
                       </ControlTemplate>
@@ -907,23 +780,30 @@
                            VerticalAlignment="Center"
                            IsReadOnly="{TemplateBinding IsReadOnly}" />
                 </DockPanel>
-              </Border>
+              </Grid>
               <Popup x:Name="PART_Popup"
                      AllowsTransparency="True"
                      Focusable="False"
                      Placement="Bottom"
                      PlacementTarget="{Binding ElementName=Chrome}"
-                     VerticalOffset="4"
-                     PopupAnimation="None"
+                     VerticalOffset="-4"
+                     HorizontalOffset="-8"
+                     PopupAnimation="Fade"
+                     local:Motion.Drops="True"
                      IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
-                <Border Background="{DynamicResource Theme.Field}"
+                <!-- The margins leave room for the shadow; the offsets above take them back. -->
+                <Border Margin="8,8,8,10"
+                        Background="{DynamicResource Theme.Field}"
                         BorderBrush="{DynamicResource Theme.FieldBorder}"
-                        BorderThickness="2"
+                        BorderThickness="1,1,1,3"
                         CornerRadius="16"
-                        Padding="5"
+                        Padding="4"
                         MinWidth="{Binding ActualWidth, ElementName=Chrome}"
                         MaxWidth="600"
                         MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                  <Border.Effect>
+                    <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#5C4A2A" />
+                  </Border.Effect>
                   <ScrollViewer>
                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                   </ScrollViewer>
@@ -932,10 +812,10 @@
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Theme.FieldBorderHover}" />
+                <Setter TargetName="Hover" Property="local:Motion.Opacity" Value="1" />
               </Trigger>
               <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                <Setter TargetName="Chrome" Property="BorderBrush" Value="#3E9B78" />
+                <Setter TargetName="Focus" Property="local:Motion.Opacity" Value="1" />
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="Chrome" Property="Opacity" Value="0.5" />
@@ -1238,16 +1118,17 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ComboBoxItem">
-            <Border x:Name="Chrome" Background="Transparent" CornerRadius="8" Padding="{TemplateBinding Padding}">
-              <DockPanel>
+            <Grid Background="Transparent">
+              <Border x:Name="Veil" Background="{DynamicResource Theme.Hover}" CornerRadius="8" local:Motion.Opacity="0" />
+              <DockPanel Margin="{TemplateBinding Padding}">
                 <TextBlock x:Name="Check" DockPanel.Dock="Right" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="11"
                            Foreground="#3E9B78" VerticalAlignment="Center" Margin="12,0,0,0" Visibility="Hidden" />
                 <ContentPresenter VerticalAlignment="Center" />
               </DockPanel>
-            </Border>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsHighlighted" Value="True">
-                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Theme.Hover}" />
+                <Setter TargetName="Veil" Property="local:Motion.Opacity" Value="1" />
               </Trigger>
               <Trigger Property="IsSelected" Value="True">
                 <Setter TargetName="Check" Property="Visibility" Value="Visible" />
@@ -1279,7 +1160,7 @@
                 <DockPanel>
                   <Grid DockPanel.Dock="Right" Width="26">
                     <TextBlock x:Name="Chevron" Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal"
-                               FontSize="10" Opacity="0.55" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,1,2,0" />
+                               FontSize="10" RenderTransformOrigin="0.5,0.5" local:Motion.Opacity="0.55" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,1,2,0" />
                     <ToggleButton x:Name="Arrow" Visibility="Collapsed" Focusable="False" ClickMode="Press" Cursor="Hand" Template="{StaticResource FormComboToggle}"
                                   IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
                   </Grid>
@@ -1294,12 +1175,14 @@
                   </Grid>
                 </DockPanel>
               </Border>
+              <Border x:Name="Hover" BorderBrush="{DynamicResource Theme.FieldBorderHover}" BorderThickness="1" CornerRadius="10" IsHitTestVisible="False" local:Motion.Opacity="0" />
+              <Border x:Name="Focus" BorderBrush="#3E9B78" BorderThickness="1" CornerRadius="10" IsHitTestVisible="False" local:Motion.Opacity="0" />
               <ToggleButton x:Name="Cover" Focusable="False" ClickMode="Press" Template="{StaticResource FormComboToggle}"
                             IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
-              <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" Placement="Bottom" VerticalOffset="2" HorizontalOffset="-8" PopupAnimation="Fade"
+              <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" Placement="Bottom" VerticalOffset="-4" HorizontalOffset="-8" PopupAnimation="Fade" local:Motion.Drops="True"
                      IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                 <Grid MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
-                  <Border Margin="8,2,8,10" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1,1,1,3" CornerRadius="12" Padding="4"
+                  <Border Margin="8,8,8,10" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1,1,1,3" CornerRadius="12" Padding="4"
                           MaxHeight="{TemplateBinding MaxDropDownHeight}">
                     <Border.Effect>
                       <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#5C4A2A" />
@@ -1320,15 +1203,15 @@
                 <Setter Property="IsTabStop" Value="False" />
               </Trigger>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Theme.FieldBorderHover}" />
-                <Setter TargetName="Chevron" Property="Opacity" Value="0.9" />
+                <Setter TargetName="Hover" Property="local:Motion.Opacity" Value="1" />
+                <Setter TargetName="Chevron" Property="local:Motion.Opacity" Value="0.9" />
               </Trigger>
               <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                <Setter TargetName="Frame" Property="BorderBrush" Value="#3E9B78" />
+                <Setter TargetName="Focus" Property="local:Motion.Opacity" Value="1" />
               </Trigger>
               <Trigger Property="IsDropDownOpen" Value="True">
-                <Setter TargetName="Frame" Property="BorderBrush" Value="#3E9B78" />
-                <Setter TargetName="Chevron" Property="Text" Value="&#xE70E;" />
+                <Setter TargetName="Focus" Property="local:Motion.Opacity" Value="1" />
+                <Setter TargetName="Chevron" Property="local:Motion.Angle" Value="180" />
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="Frame" Property="Opacity" Value="0.5" />
@@ -1342,6 +1225,7 @@
     <!-- Same size as every other button (TextButton): only the color changes. -->
     <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource TextButton}">
       <Setter Property="Background" Value="#2F8A68" />
+      <Setter Property="local:AppButton.Glow" Value="#4DFFFFFF" />
       <Setter Property="Foreground" Value="White" />
     </Style>
 

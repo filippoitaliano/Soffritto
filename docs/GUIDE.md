@@ -334,10 +334,12 @@ round button on the right.
 
 Every open column is 550 px wide, always: with few columns the leftover space stays empty on the
 right, and when the open columns do not fit in the window a horizontal scroll bar appears, which
-moves the columns with their environment cards. Hidden columns take no space.
+moves the columns with their environment cards. Holding the left button on the background between
+the cards and dragging scrolls the columns in both directions. Hidden columns take no space.
 
-Ctrl+G brings up a pixel-art kitten that strolls above the footer or stops to wag its tail, doze
-and send hearts; pressing Ctrl+G again makes it disappear. It does not intercept clicks.
+Ctrl+G brings up a pixel-art kitten that strolls along the bottom edge of the columns' container or
+stops to wag its tail, doze and send hearts; pressing Ctrl+G again makes it disappear. It does not
+intercept clicks.
 
 While it is visible the kitten also acts as a lookout: when a new alert appears it stops and says
 it in a speech bubble, one at a time. It reports card errors (the red box and folders not found)
