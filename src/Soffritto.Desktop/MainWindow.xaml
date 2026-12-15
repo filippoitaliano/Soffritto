@@ -1127,9 +1127,14 @@
          grid row is as tall as the longest column. The scrollbar appears only if there is
          something to scroll. Horizontally the grid is as wide as the viewport, but never less
          than ColumnsMinWidth (MinWidth wins over Width): below that threshold the columns don't
-         shrink and the horizontal scroll appears. -->
-    <ScrollViewer x:Name="BodyScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FocusVisualStyle="{x:Null}" TextElement.Foreground="{DynamicResource Theme.Text}">
+         shrink and the horizontal scroll appears. The viewport stays 8 from the window's sides, like
+         the header card: scrolling sideways, the columns are cut there and not against the window
+         edge. The -8 margin hands the first and last column's own outer margin to that strip, so at
+         rest the cards line up with the header as before. -->
+    <ScrollViewer x:Name="BodyScroll" Grid.Row="1" Padding="8,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FocusVisualStyle="{x:Null}" TextElement.Foreground="{DynamicResource Theme.Text}">
       <ItemsControl x:Name="BodyColumns"
+                    Margin="-8,0"
+                    HorizontalAlignment="Left"
                     ItemsSource="{Binding Environments}"
                     MinWidth="{Binding ColumnsMinWidth}"
                     Width="{Binding ViewportWidth, ElementName=BodyScroll}">

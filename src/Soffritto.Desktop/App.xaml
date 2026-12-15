@@ -1542,19 +1542,24 @@
 
     <!-- The bars sit over the content, not beside it: the viewport is as wide as the
          ScrollViewer and the margins stay the ones the content sets, without a strip reserved
-         for the bar. No grey corner between the two bars. -->
+         for the bar. No grey corner between the two bars. The content fades at the edges where
+         it continues (ScrollEdgeFade): vertically on the presenter, horizontally on HorizontalFade,
+         because a single gradient runs in one direction only. -->
     <Style TargetType="ScrollViewer">
+      <Setter Property="local:ScrollEdgeFade.IsEnabled" Value="True" />
+      <Setter Property="local:ShiftWheelScroll.IsEnabled" Value="True" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ScrollViewer">
             <Grid Background="{TemplateBinding Background}">
-              <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
-                                      Margin="{TemplateBinding Padding}"
-                                      CanContentScroll="{TemplateBinding CanContentScroll}"
-                                      CanHorizontallyScroll="False"
-                                      CanVerticallyScroll="False"
-                                      Content="{TemplateBinding Content}"
-                                      ContentTemplate="{TemplateBinding ContentTemplate}" />
+              <Border x:Name="HorizontalFade" Margin="{TemplateBinding Padding}">
+                <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                        CanContentScroll="{TemplateBinding CanContentScroll}"
+                                        CanHorizontallyScroll="False"
+                                        CanVerticallyScroll="False"
+                                        Content="{TemplateBinding Content}"
+                                        ContentTemplate="{TemplateBinding ContentTemplate}" />
+              </Border>
               <ScrollBar x:Name="PART_VerticalScrollBar"
                          HorizontalAlignment="Right"
                          Cursor="Arrow"

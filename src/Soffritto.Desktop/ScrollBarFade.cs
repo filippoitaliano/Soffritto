@@ -9,7 +9,7 @@ namespace Soffritto.Desktop;
 /// The auto-hiding scrollbar (ScrollBar style in App.xaml): the thumb shows while scrolling,
 /// for <see cref="Linger"/> after the last scroll, and while the mouse is over the bar.
 /// The hover that blindtales.app lacks (in Chrome the bar style does not follow hover) is needed
-/// here: horizontally the wheel does not scroll, so the bar is dragged and has to be found.
+/// here: horizontally the wheel scrolls only with Shift, so the bar is often dragged and has to be found.
 /// </summary>
 public static class ScrollBarFade
 {
