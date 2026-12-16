@@ -106,8 +106,9 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Width" Value="26" />
       <Setter Property="Height" Value="26" />
-      <!-- With the 1 px the template leaves for the lip, it centres the glyph on the face above the lip. -->
-      <Setter Property="Padding" Value="0,0,0,1" />
+      <!-- No bottom padding on top of the 1 px the template leaves for the lip: it would put the 14 px
+           glyphs 1 px higher than the 16 px git icons (Codicons). -->
+      <Setter Property="Padding" Value="0" />
       <Setter Property="Margin" Value="4,0,0,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Cursor" Value="Hand" />
@@ -116,6 +117,7 @@
       <!-- Even, like the 26 px button: an odd glyph box lands on half a pixel and layout rounding
            moves it up and left. -->
       <Setter Property="FontSize" Value="14" />
+      <Setter Property="local:ButtonMotion.FaceGrowth" Value="1" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
@@ -129,7 +131,7 @@
               <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource ButtonRadius}" />
               <!-- 1 px at the bottom for the lip, as in the app buttons. -->
               <Border Margin="0,0,0,1">
-                <ContentPresenter x:Name="Face" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False" />
+                <ContentPresenter x:Name="Face" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" RecognizesAccessKey="False" />
               </Border>
               <!-- AppButton.Badge: the same notification badge as the app buttons (AppButton). -->
               <Border x:Name="Badge"
@@ -156,7 +158,7 @@
             <ControlTemplate.Triggers>
               <!-- The play triangle weighs on its left side: 1 px to the right to look centred. -->
               <Trigger Property="Content" Value="&#xE768;">
-                <Setter TargetName="Face" Property="Margin" Value="2,0,0,1" />
+                <Setter TargetName="Face" Property="Margin" Value="2,0,0,0" />
               </Trigger>
               <Trigger Property="local:AppButton.Badge" Value="">
                 <Setter TargetName="Badge" Property="Visibility" Value="Collapsed" />
@@ -200,6 +202,7 @@
     <Style x:Key="CloseButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
       <Setter Property="Content" Value="Close" />
       <Setter Property="ContentTemplate" Value="{StaticResource CloseGlyph}" />
+      <Setter Property="local:ButtonMotion.FaceGrowth" Value="0" />
     </Style>
 
     <!-- 1 px up: button labels (Reset, VS, Genapi…) almost never have descenders and Nunito
@@ -209,6 +212,7 @@
       <Setter Property="Width" Value="NaN" />
       <Setter Property="MinWidth" Value="26" />
       <Setter Property="Padding" Value="11,1,11,0" />
+      <Setter Property="local:ButtonMotion.FaceGrowth" Value="0" />
       <Setter Property="FontFamily" Value="{StaticResource Rounded}" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="FontWeight" Value="Bold" />
