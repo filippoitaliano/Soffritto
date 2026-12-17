@@ -98,17 +98,13 @@
         </StackPanel>
       </DockPanel>
 
-      <ScrollViewer Style="{StaticResource PanelScroll}">
-        <StackPanel Margin="16,0,12,4">
-          <TextBlock Text="No new work on pull requests"
-                     Visibility="{Binding EmptyVisibility}"
-                     Opacity="0.5"
-                     FontSize="12"
-                     FontStyle="Italic"
-                     Margin="6,4,0,0" />
-          <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource NotificationTemplate}" ItemContainerStyle="{StaticResource EnterSoftly}" />
-        </StackPanel>
-      </ScrollViewer>
+      <Grid>
+        <ScrollViewer Style="{StaticResource PanelScroll}">
+          <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource NotificationTemplate}" ItemContainerStyle="{StaticResource EnterSoftly}" Margin="16,0,12,4" />
+        </ScrollViewer>
+        <!-- Nothing to read: the header already says it. -->
+        <local:GreekKey Visibility="{Binding EmptyVisibility}" />
+      </Grid>
     </DockPanel>
   </Grid>
 </UserControl>

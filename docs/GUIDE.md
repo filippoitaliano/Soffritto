@@ -319,7 +319,7 @@ column, and showing it brings it into view; a hidden column has the crossed-out 
 After the chips, the “+” opens the “New Docker environment” panel.
 
 The panels (pull requests, notifications, Pomodoro, “New Docker environment”, Updates and the
-Setup) open in the centre of the window, which dims a little behind them. Dragging the header or an empty
+Setup) open in the centre of the window, which dims a little behind them, title bar included. Dragging the header or an empty
 spot moves a panel, and dragging an edge or a corner resizes it (Updates, a few lines, has a fixed
 size). Place and size last until the panel closes: at the next opening it is back in the centre at
 its initial size.
@@ -477,7 +477,8 @@ Next to the name of every repository, in its card:
 - **Stop** closes the console and its whole process tree, or the recognised processes if they
   were started some other way (for example Kestrel started from Visual Studio).
 - The **dot** shows the state: green running, orange console open but process not (yet) active
-  (build, install, or ended with an error readable in the console), grey stopped. The tunnel
+  (build, install, or ended with an error readable in the console), a barely visible grey when
+  stopped (“Idle” in the tooltip). The tunnel
   host dot sits in the card's tunnel section and is described in “Dev tunnel pool”.
 
 The setup command and its marker are set per repository in `setup` (`command`, `marker`), from
@@ -546,15 +547,23 @@ steps of one action read as a single one.
 
 Grey text is for the normal state of the work; errors go in the card's red FlashCard. Migrations
 not read stay collapsed, with no text: the dot is grey and pulses while the database starts, grey
-while it is off, red when it is down or unreachable, and its tooltip says why. A database down, a
+while it is off, red when it is down or unreachable, and when red its tooltip says why. A database down, a
 connection error, a git error and a dev tunnel that cannot be read also go in the FlashCard.
 
 The only grey line of a card is the one under the repository, with the git state (“working tree
 clean”, untracked files, the upstream warning): it is read all the time. The other sections have
 no hint text: the migrations' notes (protected database, file names, out-of-order) are in their dot's
-tooltip, why a dev tunnel is not read or not shared is in its dot's tooltip, and a log's line count
-is in its title's tooltip. A section opened with nothing inside shows a small, thin Greek key in
-the middle, in the colour of the card border.
+tooltip, and a log's line count is in its title's tooltip. A grey dot means nothing is going on: it is almost
+invisible and its tooltip is always just “Idle”.
+
+When there is nothing to show, the choice between a text and the ornament follows one rule:
+
+- **a text** where it tells something: it explains, reassures or suggests what to do. So do the empty
+  logs and the Playwright preview without a browser;
+- **the Greek key** (`GreekKey`), small and thin in the middle, in the colour of the card border,
+  where the data is simply not there, with no problem and no sensible hint to give: a section opened
+  with nothing inside, the notifications panel with nothing to read and the empty lists of the PR panel
+  (the line next to their title already says so).
 
 **Work on the environment.** A PR panel card shows in a blue tag (“Env 1”, “Env 1, 3”) the environments that sit exactly on
 its PRs' branches, the other repositories on `dev`: the state “Open in” leaves. The environment

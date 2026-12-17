@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -32,7 +33,16 @@ public partial class MainWindow : Window
         InitializeComponent();
         // The title bar follows the backdrop during the fade too: the animated brush
         // raises Changed on every frame.
-        chrome.Changed += (_, _) => TitleBar.SetCaption(this, chrome.Color);
+        chrome.Changed += (_, _) => TitleBar.SetCaption(this, CaptionColor());
+        foreach (var veil in (Border[])[PanelVeil, SetupBackdrop, MeetingBackdrop])
+        {
+            foreach (var property in (DependencyProperty[])[OpacityProperty, VisibilityProperty])
+            {
+                DependencyPropertyDescriptor.FromProperty(property, typeof(Border))
+                    .AddValueChanged(veil, (_, _) => TitleBar.SetCaption(this, CaptionColor()));
+            }
+        }
+
         Overlay.HeaderBackground = chrome;
         // The frame around the top bar and the stage continues the title bar.
         Background = chrome;
@@ -68,7 +78,7 @@ public partial class MainWindow : Window
             ShowNotifications();
         };
 
-        SourceInitialized += (_, _) => TitleBar.Apply(this, chrome.Color);
+        SourceInitialized += (_, _) => TitleBar.Apply(this, CaptionColor());
         Loaded += (_, _) =>
         {
             // WindowState="Maximized" in the XAML is sometimes ignored at startup (the window
@@ -179,6 +189,25 @@ public partial class MainWindow : Window
             (byte)(from.R + ((to.R - from.R) * share)),
             (byte)(from.G + ((to.G - from.G) * share)),
             (byte)(from.B + ((to.B - from.B) * share)));
+    }
+
+    // The veils behind the panels stop at the client area: Windows draws the title bar, so it takes the
+    // frame's colour with the same veils laid over it, at every step of their fade.
+    private Color CaptionColor()
+    {
+        var color = chrome.Color;
+        foreach (var veil in (Border[])[PanelVeil, SetupBackdrop, MeetingBackdrop])
+        {
+            if (veil.Visibility == Visibility.Visible && veil.Background is SolidColorBrush { Color: var over })
+            {
+                var share = over.A / 255.0 * veil.Opacity;
+                color = Color.FromRgb(Mix(color.R, over.R, share), Mix(color.G, over.G, share), Mix(color.B, over.B, share));
+            }
+        }
+
+        return color;
+
+        static byte Mix(byte from, byte to, double share) => (byte)Math.Round(from + ((to - from) * share));
     }
 
     private void AnimateChrome() => chrome.BeginAnimation(

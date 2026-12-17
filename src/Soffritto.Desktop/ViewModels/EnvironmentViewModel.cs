@@ -345,11 +345,13 @@ public sealed class EnvironmentViewModel : ObservableObject
 
     /// <summary>
     /// Header dot when idle: red with a failed container, green if the last action ended well
-    /// ("ready") and the Docker environment is not off, grey otherwise.
+    /// ("ready"), off if the Docker environment is. Any other line is a message to read, so its grey
+    /// is the neutral one, which the dot does not turn into “Idle”.
     /// </summary>
     public string StatusColor => Docker?.HasFailure == true
         ? StatusBadge.ErrorColor
-        : activityLine == StatusText.IdleActivity && Docker?.IsOff != true ? StatusBadge.OkColor : StatusBadge.OffColor;
+        : activityLine != StatusText.IdleActivity ? StatusBadge.NeutralColor
+        : Docker?.IsOff == true ? StatusBadge.OffColor : StatusBadge.OkColor;
 
     public bool IsNotBusy { get => isNotBusy; set => SetProperty(ref isNotBusy, value); }
 

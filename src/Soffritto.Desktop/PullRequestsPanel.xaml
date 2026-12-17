@@ -22,13 +22,6 @@
       <Setter Property="Margin" Value="10,0,0,2" />
     </Style>
 
-    <Style x:Key="EmptyText" TargetType="TextBlock">
-      <Setter Property="Opacity" Value="0.5" />
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="FontStyle" Value="Italic" />
-      <Setter Property="Margin" Value="2,0,0,4" />
-    </Style>
-
     <!-- A PR: blue bar on the left if there is something to do, layer tag, title and context, and on
          the right the muted vote status. The whole row opens the PR. -->
     <DataTemplate x:Key="RowTemplate">
@@ -252,14 +245,14 @@
             <TextBlock Text="My PRs" Style="{StaticResource SectionTitle}" />
             <TextBlock Text="{Binding CreatedSummary}" Style="{StaticResource SectionSummary}" />
           </StackPanel>
-          <TextBlock Text="No active PRs opened by you" Visibility="{Binding CreatedEmptyVisibility}" Style="{StaticResource EmptyText}" />
+          <local:GreekKey Visibility="{Binding CreatedEmptyVisibility}" Margin="0,4" />
           <ItemsControl x:Name="CreatedList" ItemsSource="{Binding Created}" ItemTemplate="{StaticResource GroupTemplate}" />
 
           <StackPanel Orientation="Horizontal" Margin="2,14,0,8">
             <TextBlock Text="To review" Style="{StaticResource SectionTitle}" />
             <TextBlock Text="{Binding ToReviewSummary}" Style="{StaticResource SectionSummary}" />
           </StackPanel>
-          <TextBlock Text="No PRs where you are a reviewer" Visibility="{Binding ToReviewEmptyVisibility}" Style="{StaticResource EmptyText}" />
+          <local:GreekKey Visibility="{Binding ToReviewEmptyVisibility}" Margin="0,4" />
           <ItemsControl x:Name="ToReviewList" ItemsSource="{Binding ToReview}" ItemTemplate="{StaticResource GroupTemplate}" />
         </StackPanel>
       </ScrollViewer>

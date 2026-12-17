@@ -919,12 +919,14 @@
     </Grid.RowDefinitions>
 
     <!-- The fixed top bar: a strip on the window's frame (FramePanel), as far from the window's
-         edge and from the stage as the stage is from the edge. No shadow. Shadows belong to the
-         panels, which sit on top. -->
+         edge and from the stage as the stage is from the edge. Its radius is the buttons' 13 plus the
+         9 px around them, so the two curves run parallel, as in the stage. No shadow. Shadows belong
+         to the panels, which sit on top. -->
     <local:FramePanel x:Name="Bar"
                       Grid.Row="0"
                       Margin="8,8,8,0"
                       Padding="4,6,9,6"
+                      Radius="22"
                       TextElement.Foreground="{DynamicResource Theme.BarText}">
       <!-- App row, in the spirit of the Animal Crossing phone: one button per panel (round colored
            icon and label), all on the left, then a dotted separator, the environment chips, another
@@ -1364,15 +1366,20 @@
              margin keeps its paws out of the rounded corners. -->
         <local:PixelCat x:Name="Cat" Margin="16,0" VerticalAlignment="Bottom" />
 
-        <!-- The canvas' zoom and its way back. -->
+        <!-- The canvas' zoom and its way back: a thin, flat strip, opaque because the columns pass
+             under it. Its radius of 14 plus the 13 px margin is the stage's 27. -->
         <Border HorizontalAlignment="Left"
                 VerticalAlignment="Bottom"
-                Margin="16"
-                Padding="6,5,6,3"
-                CornerRadius="20"
+                Margin="13"
+                CornerRadius="14"
                 Background="{DynamicResource Theme.Surface}"
                 BorderBrush="{DynamicResource Theme.CardBorder}"
-                BorderThickness="1,1,1,3">
+                BorderThickness="1">
+          <Border.Resources>
+            <Style x:Key="ZoomButton" TargetType="Button" BasedOn="{StaticResource LaneActionButton}">
+              <Setter Property="Focusable" Value="True" />
+            </Style>
+          </Border.Resources>
           <Border.Style>
             <Style TargetType="Border">
               <Style.Triggers>
@@ -1382,24 +1389,20 @@
               </Style.Triggers>
             </Style>
           </Border.Style>
-          <Border.Effect>
-            <DropShadowEffect Direction="270" ShadowDepth="3" BlurRadius="14" Opacity="0.2" Color="#5C4A2A" />
-          </Border.Effect>
           <StackPanel Orientation="Horizontal">
-            <Button Click="ZoomOut_Click" Style="{StaticResource IconButton}" Margin="0" Content="&#xE738;"
+            <Button Click="ZoomOut_Click" Style="{StaticResource ZoomButton}" Content="&#xE738;"
                     AutomationProperties.Name="Zoom out" ToolTip="Zoom out (Ctrl+wheel, Ctrl+-)" />
             <TextBlock Text="{Binding ZoomText, ElementName=Canvas}"
-                       Width="46"
+                       Width="36"
                        TextAlignment="Center"
                        VerticalAlignment="Center"
-                       FontSize="12"
-                       FontWeight="Bold"
-                       Foreground="{DynamicResource Theme.TextStrong}" />
-            <Button Click="ZoomIn_Click" Style="{StaticResource IconButton}" Margin="0" Content="&#xE710;"
+                       FontSize="11"
+                       Foreground="{DynamicResource Theme.TextSoft}" />
+            <Button Click="ZoomIn_Click" Style="{StaticResource ZoomButton}" Content="&#xE710;"
                     AutomationProperties.Name="Zoom in" ToolTip="Zoom in (Ctrl+wheel, Ctrl++)" />
-            <Button Click="ZoomFit_Click" Style="{StaticResource IconButton}" Margin="10,0,0,0" Content="&#xE9A6;"
+            <Button Click="ZoomFit_Click" Style="{StaticResource ZoomButton}" Content="&#xE9A6;"
                     AutomationProperties.Name="Show all environments" ToolTip="Show all the environments" />
-            <Button Click="ZoomReset_Click" Style="{StaticResource IconButton}" Content="&#xE80F;"
+            <Button Click="ZoomReset_Click" Style="{StaticResource ZoomButton}" Content="&#xE80F;"
                     AutomationProperties.Name="Reset view" ToolTip="Back to 100% and to the initial position (Ctrl+0)" />
           </StackPanel>
         </Border>

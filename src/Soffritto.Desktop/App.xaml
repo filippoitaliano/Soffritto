@@ -387,7 +387,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="local:StatusDot">
-            <Grid Background="Transparent">
+            <Grid x:Name="Area" Background="Transparent" local:Motion.Opacity="1">
               <Ellipse x:Name="Dot"
                        Width="{TemplateBinding DotSize}"
                        Height="{TemplateBinding DotSize}"
@@ -396,6 +396,10 @@
                        Fill="{TemplateBinding Color}" />
             </Grid>
             <ControlTemplate.Triggers>
+              <!-- On the area, because the pulse animates the circle's own opacity. -->
+              <Trigger Property="IsIdle" Value="True">
+                <Setter TargetName="Area" Property="local:Motion.Opacity" Value="0.3" />
+              </Trigger>
               <!-- IsPulsing is IsLoading held for a moment (see StatusDot): a slow, eased breath, and at
                    the end the dot comes back to full opacity instead of jumping. -->
               <Trigger Property="IsPulsing" Value="True">

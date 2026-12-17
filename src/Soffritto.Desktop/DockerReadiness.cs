@@ -184,7 +184,7 @@ internal sealed class DockerReadiness(DockerSlot slot)
         var up = services.Where(s => s.State != ServiceState.Off).ToList();
         if (up.Count == 0)
         {
-            return new Snapshot(Phase.Off, services, "off: ▷ to start", new("Database off", DatabaseOfflineKind.Stopped));
+            return new Snapshot(Phase.Off, services, "off", new("Database off", DatabaseOfflineKind.Stopped));
         }
 
         var db = services[0];
