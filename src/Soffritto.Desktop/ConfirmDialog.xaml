@@ -51,7 +51,7 @@
         <Button x:Name="CancelButton" IsCancel="True" IsDefault="True" Style="{StaticResource TextButton}" Margin="0" />
         <Button x:Name="ConfirmButton" Click="Confirm_Click" Style="{StaticResource TextButton}" Background="#C8553D" local:AppButton.Glow="#4DFFFFFF" Foreground="White" Margin="8,0,0,0" />
       </StackPanel>
-      <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="440" Focusable="False">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="440" Focusable="False" local:ScrollEdgeFade.Surface="{DynamicResource Theme.Panel}">
         <ItemsControl x:Name="ListsControl" Focusable="False">
           <ItemsControl.ItemTemplate>
             <DataTemplate>

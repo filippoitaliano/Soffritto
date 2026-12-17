@@ -35,6 +35,8 @@
   <SolidColorBrush x:Key="Theme.LaneBorder" Color="#E6DCC4" />
   <SolidColorBrush x:Key="Theme.FieldBorderHover" Color="#CDB98C" />
   <SolidColorBrush x:Key="Theme.Field" Color="#FFFEFA" />
+  <!-- The page behind the columns and the panels (DottedBackdrop). -->
+  <SolidColorBrush x:Key="Theme.Paper" Color="#E8E8E4" />
   <SolidColorBrush x:Key="Theme.Surface" Color="#FFFFFB" />
   <SolidColorBrush x:Key="Theme.SurfaceSoft" Color="#FBF8EE" />
   <SolidColorBrush x:Key="Theme.Panel" Color="#F7F5EE" />

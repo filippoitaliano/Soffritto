@@ -16,8 +16,8 @@ public sealed class DottedBackdrop : FrameworkElement
     private const double Pitch = 20;
     private const double DotSize = 2;
 
-    private static readonly (Color Paper, Color Dot) Light = (Color.FromRgb(0xE8, 0xE8, 0xE4), Color.FromRgb(0xAE, 0xAE, 0xA8));
-    private static readonly (Color Paper, Color Dot) Dark = (Color.FromRgb(0x1A, 0x1A, 0x1A), Color.FromRgb(0x5A, 0x5A, 0x57));
+    private static readonly Color LightDot = Color.FromRgb(0xAE, 0xAE, 0xA8);
+    private static readonly Color DarkDot = Color.FromRgb(0x5A, 0x5A, 0x57);
 
     // Closer than this the dots become a texture: zooming out, one in two stays.
     private const double ClosestPitch = 14;
@@ -40,7 +40,7 @@ public sealed class DottedBackdrop : FrameworkElement
 
     protected override void OnRender(DrawingContext drawingContext)
     {
-        var colors = ThemeManager.IsDark ? Dark : Light;
+        var colors = (Paper: ((SolidColorBrush)FindResource("Theme.Paper")).Color, Dot: ThemeManager.IsDark ? DarkDot : LightDot);
         drawingContext.DrawRectangle(HasDots ? CreatePage(colors) : new SolidColorBrush(colors.Paper), null, new Rect(RenderSize));
     }
 

@@ -408,7 +408,7 @@
                              FontSize="26"
                              TextWrapping="Wrap"
                              Style="{StaticResource DimText}" />
-                  <ScrollViewer VerticalScrollBarVisibility="Auto">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto" local:ScrollEdgeFade.Surface="{DynamicResource Card}">
                     <ItemsControl ItemsSource="{Binding RecapStories}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -470,7 +470,7 @@
                    text: that is the work item's data. The border has the Azure DevOps colour of the
                    type: light blue for a user story, red for a bug. -->
               <Border Grid.Column="0" Style="{StaticResource CardBorder}" BorderBrush="{Binding StoryKindColor}" Margin="0,0,24,0" Padding="40,26,24,28">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" local:ScrollEdgeFade.Surface="{DynamicResource Card}">
                   <StackPanel Margin="0,0,16,0">
                     <StackPanel Visibility="{Binding FeatureSectionVisibility}" Margin="0,0,0,22">
                       <TextBlock Text="FEATURE" Style="{StaticResource SectionLabel}" />
@@ -602,7 +602,7 @@
                     <!-- One vote per participant; beyond two rows it scrolls. -->
                     <StackPanel DockPanel.Dock="Top" Margin="0,16,0,0">
                       <TextBlock Text="Enter your votes (empty = abstain)" FontSize="20" Style="{StaticResource DimText}" HorizontalAlignment="Center" Margin="0,0,0,8" />
-                      <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="196">
+                      <ScrollViewer VerticalScrollBarVisibility="Auto" local:ScrollEdgeFade.Surface="{DynamicResource Card}" MaxHeight="196">
                         <ItemsControl ItemsSource="{Binding Participants}" HorizontalAlignment="Center">
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -730,7 +730,7 @@
                       Content="&#xE710;"
                       local:AppButton.Label="New meeting" />
               <Border Style="{StaticResource CardBorder}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" local:ScrollEdgeFade.Surface="{DynamicResource Card}">
                   <ItemsControl ItemsSource="{Binding Outcomes}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>

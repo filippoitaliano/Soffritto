@@ -812,7 +812,7 @@
                   <Border.Effect>
                     <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#5C4A2A" />
                   </Border.Effect>
-                  <ScrollViewer>
+                  <ScrollViewer local:ScrollEdgeFade.Surface="{DynamicResource Theme.Field}">
                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                   </ScrollViewer>
                 </Border>
@@ -1280,7 +1280,7 @@
                     <Border.Effect>
                       <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#5C4A2A" />
                     </Border.Effect>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" local:ScrollEdgeFade.Surface="{DynamicResource Theme.Field}">
                       <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                     </ScrollViewer>
                   </Border>
@@ -1580,8 +1580,9 @@
     <!-- The bars sit over the content, not beside it: the viewport is as wide as the
          ScrollViewer and the margins stay the ones the content sets, without a strip reserved
          for the bar. No grey corner between the two bars. The content fades at the edges where
-         it continues (ScrollEdgeFade): vertically on the presenter, horizontally on HorizontalFade,
-         because a single gradient runs in one direction only. -->
+         it continues (ScrollEdgeFade): an area with borders or buttons inside sets ScrollEdgeFade.Surface,
+         the colour it lies on, and Veil paints the fade; the others are masked, vertically on the
+         presenter, horizontally on HorizontalFade, because a single gradient runs in one direction only. -->
     <Style TargetType="ScrollViewer">
       <Setter Property="local:ScrollEdgeFade.IsEnabled" Value="True" />
       <Setter Property="local:ShiftWheelScroll.IsEnabled" Value="True" />
@@ -1597,6 +1598,9 @@
                                         Content="{TemplateBinding Content}"
                                         ContentTemplate="{TemplateBinding ContentTemplate}" />
               </Border>
+              <local:ScrollEdgeVeil x:Name="Veil"
+                                    Margin="{TemplateBinding Padding}"
+                                    Surface="{TemplateBinding local:ScrollEdgeFade.Surface}" />
               <ScrollBar x:Name="PART_VerticalScrollBar"
                          HorizontalAlignment="Right"
                          Cursor="Arrow"
@@ -1624,6 +1628,7 @@
          (4 + 12 = the 16 on the left). In the small square there is no bar, and the content's own side
          margins are taken back: the body's thin one is enough. -->
     <Style x:Key="PanelScroll" TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+      <Setter Property="local:ScrollEdgeFade.Surface" Value="{DynamicResource Theme.Paper}" />
       <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
       <Setter Property="Margin" Value="0,0,4,0" />
       <Style.Triggers>
