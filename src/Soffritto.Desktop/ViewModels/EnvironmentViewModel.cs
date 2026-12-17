@@ -190,8 +190,6 @@ public sealed class EnvironmentViewModel : ObservableObject
                 {
                     AppSettings.Current.SetCollapsed(Number, value);
                 }
-
-                CollapsedChanged?.Invoke();
             }
         }
     }
@@ -217,9 +215,6 @@ public sealed class EnvironmentViewModel : ObservableObject
             IsHighlighted = false;
         }
     }
-
-    /// <summary>After every opening or closing of the column: the grid's minimum width changes.</summary>
-    public event Action? CollapsedChanged;
 
     // Each card carries the tools and sections of its type; a generic one opens VS Code and starts nothing.
     private static RepoCardViewModel CreateCard(int number, RepoLocation location)

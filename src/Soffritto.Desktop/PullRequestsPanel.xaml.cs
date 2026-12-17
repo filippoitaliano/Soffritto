@@ -15,12 +15,7 @@ public partial class PullRequestsPanel : UserControl
     /// <summary>The panel's X: the host decides how to hide it.</summary>
     public event Action? CloseRequested;
 
-    /// <summary>“Switch side”: the host decides where to move it.</summary>
-    public event Action? SwitchSideRequested;
-
     private void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
-
-    private void SwitchSide_Click(object sender, RoutedEventArgs e) => SwitchSideRequested?.Invoke();
 
     /// <summary>Scrolls the panel to the group's card, if any. Call it once layout is done.</summary>
     public void Reveal(PullRequestGroup group)

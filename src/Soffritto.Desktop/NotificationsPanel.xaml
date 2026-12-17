@@ -67,42 +67,15 @@
 
   <!-- Same background and shadow as the PR panel (PullRequestsPanel.xaml). -->
   <Grid>
-    <Border CornerRadius="22">
-      <Border.Effect>
-        <DropShadowEffect Direction="270" ShadowDepth="6" BlurRadius="28" Opacity="0.24" Color="#5C4A2A" />
-      </Border.Effect>
-      <Border.Background>
-        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-          <GradientStop Offset="0" Color="{DynamicResource Theme.Base0}" />
-          <GradientStop Offset="0.5" Color="{DynamicResource Theme.Base1}" />
-          <GradientStop Offset="1" Color="{DynamicResource Theme.Base2}" />
-        </LinearGradientBrush>
-      </Border.Background>
-    </Border>
-    <Border CornerRadius="22">
-      <Border.Background>
-        <RadialGradientBrush Center="0.15,0.08" GradientOrigin="0.15,0.08" RadiusX="0.25" RadiusY="0.4">
-          <GradientStop Offset="0" Color="{DynamicResource Theme.SpotMint}" />
-          <GradientStop Offset="1" Color="{DynamicResource Theme.SpotMintClear}" />
-        </RadialGradientBrush>
-      </Border.Background>
-    </Border>
-    <Border CornerRadius="22">
-      <Border.Background>
-        <RadialGradientBrush Center="0.88,0.95" GradientOrigin="0.88,0.95" RadiusX="0.25" RadiusY="0.35">
-          <GradientStop Offset="0" Color="{DynamicResource Theme.SpotWarm}" />
-          <GradientStop Offset="1" Color="{DynamicResource Theme.SpotWarmClear}" />
-        </RadialGradientBrush>
-      </Border.Background>
-    </Border>
-    <Border CornerRadius="22" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1,1,1,3" />
+    <local:PanelPage x:Name="Page" />
 
-    <DockPanel Margin="0,0,0,16">
-      <DockPanel DockPanel.Dock="Top" Margin="22,18,16,12">
+    <DockPanel Style="{StaticResource PanelBody}">
+      <DockPanel DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
         <Button DockPanel.Dock="Right"
                 Click="Close_Click"
                 ToolTip="Close the panel (Esc)"
                 Style="{StaticResource CloseButton}" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource ShrinkButton}" />
         <Button DockPanel.Dock="Right"
                 Command="{Binding DismissAllCommand}"
                 Visibility="{Binding DismissAllVisibility}"
@@ -125,8 +98,7 @@
         </StackPanel>
       </DockPanel>
 
-      <!-- The scrollbar sits over the content's right margin: 4 + 12 = the 16 on the left. -->
-      <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,4,0">
+      <ScrollViewer Style="{StaticResource PanelScroll}">
         <StackPanel Margin="16,0,12,4">
           <TextBlock Text="No new work on pull requests"
                      Visibility="{Binding EmptyVisibility}"

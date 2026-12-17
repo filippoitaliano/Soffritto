@@ -73,8 +73,8 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    /// <summary>Banner in the header: empty on real environments, only the Ctrl+D demo sets it.</summary>
-    public string DemoBanner => string.Empty;
+    /// <summary>The “Demo” chip in the header: only the Ctrl+D demo shows it.</summary>
+    public string DemoVisibility => "Collapsed";
 
     /// <summary>The header's “+”, which the demo hides.</summary>
     public string NewDockerVisibility => "Visible";
@@ -103,15 +103,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>
     /// Fixed width of a column (DIP), between the old limits of 480 and 720: cards always have
-    /// the same shape, and with many columns a horizontal scrollbar appears.
+    /// the same shape, and many columns go past the window's edge (ZoomCanvas).
     /// </summary>
     public const double ColumnWidth = 550;
-
-    /// <summary>Minimum grid width: one <see cref="ColumnWidth"/> per open column; hidden ones do not count.</summary>
-    public double ColumnsMinWidth => MinWidthOf(Environments);
-
-    public static double MinWidthOf(IEnumerable<EnvironmentViewModel> environments)
-        => environments.Count(e => !e.IsCollapsed) * ColumnWidth;
 
     public ICommand RefreshAllCommand { get; }
 
@@ -178,7 +172,6 @@ public sealed class MainViewModel : ObservableObject
         Environments.Insert(index, environment);
         PullRequests.Track(environment);
         playwrightPreview.Replace(Environments.SelectMany(e => e.Previews).ToList());
-        OnPropertyChanged(nameof(ColumnsMinWidth));
         OnPropertyChanged(nameof(EmptyVisibility));
 
         foreach (var card in environment.Repos)
@@ -207,7 +200,6 @@ public sealed class MainViewModel : ObservableObject
         PullRequests.Untrack(environment);
         Environments.Remove(environment);
         playwrightPreview.Replace(Environments.SelectMany(e => e.Previews).ToList());
-        OnPropertyChanged(nameof(ColumnsMinWidth));
         OnPropertyChanged(nameof(EmptyVisibility));
     }
 
@@ -298,7 +290,6 @@ public sealed class MainViewModel : ObservableObject
                 follower.Controller.Refresh(full: false);
             }
         };
-        environment.CollapsedChanged += () => OnPropertyChanged(nameof(ColumnsMinWidth));
         runtimes[environment.Number] = new EnvironmentRuntime(controller, devTools, columnLifetime);
 
         if (environment.Docker is { } docker)

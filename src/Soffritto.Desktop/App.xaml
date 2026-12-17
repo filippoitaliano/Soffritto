@@ -830,6 +830,91 @@
       </Setter>
     </Style>
 
+    <!-- The parts of a floating panel, which can shrink to a small square (FloatingHost.Minimize): there
+         header and buttons go away, the body keeps a thin margin and no longer answers the mouse, because
+         a click anywhere restores the panel. PanelScroll, the scrolling content, is after the ScrollViewer
+         style it is based on. -->
+    <Style x:Key="HideWhenMini" TargetType="FrameworkElement">
+      <Style.Triggers>
+        <Trigger Property="local:FloatingHost.IsMini" Value="True">
+          <Setter Property="Visibility" Value="Collapsed" />
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="PanelHeader" TargetType="DockPanel" BasedOn="{StaticResource HideWhenMini}">
+      <Setter Property="Margin" Value="22,18,16,12" />
+      <Setter Property="local:FloatingHost.IsHandle" Value="True" />
+    </Style>
+
+    <Style x:Key="ShrinkButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+      <Setter Property="local:FloatingHost.IsShrinkButton" Value="True" />
+      <Setter Property="Content" Value="&#xE73F;" />
+      <Setter Property="ToolTip" Value="Shrink to a small square in the bottom right corner; click the square to come back" />
+      <Setter Property="AutomationProperties.Name" Value="Shrink" />
+    </Style>
+
+    <Style x:Key="PanelBody" TargetType="DockPanel">
+      <Setter Property="Margin" Value="0,0,0,16" />
+      <Style.Triggers>
+        <Trigger Property="local:FloatingHost.IsMini" Value="True">
+          <Setter Property="Margin" Value="8" />
+          <Setter Property="IsHitTestVisible" Value="False" />
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- The floating panels' previous background, not in use now and kept to bring it back: a cream base
+         with three soft spots. To use it, put a Control with this style in place of PanelPage. -->
+    <Style x:Key="PanelGradient" TargetType="Control">
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Control">
+            <Grid>
+              <Border CornerRadius="22">
+                <Border.Effect>
+                  <DropShadowEffect Direction="270" ShadowDepth="6" BlurRadius="28" Opacity="0.24" Color="#5C4A2A" />
+                </Border.Effect>
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Offset="0" Color="{DynamicResource Theme.Base0}" />
+                    <GradientStop Offset="0.5" Color="{DynamicResource Theme.Base1}" />
+                    <GradientStop Offset="1" Color="{DynamicResource Theme.Base2}" />
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+              <Border CornerRadius="22">
+                <Border.Background>
+                  <RadialGradientBrush Center="0.15,0.08" GradientOrigin="0.15,0.08" RadiusX="0.25" RadiusY="0.4">
+                    <GradientStop Offset="0" Color="{DynamicResource Theme.SpotMint}" />
+                    <GradientStop Offset="1" Color="{DynamicResource Theme.SpotMintClear}" />
+                  </RadialGradientBrush>
+                </Border.Background>
+              </Border>
+              <Border CornerRadius="22">
+                <Border.Background>
+                  <RadialGradientBrush Center="0.45,0.05" GradientOrigin="0.45,0.05" RadiusX="0.3" RadiusY="0.45">
+                    <GradientStop Offset="0" Color="{DynamicResource Theme.SpotLight}" />
+                    <GradientStop Offset="1" Color="{DynamicResource Theme.SpotLightClear}" />
+                  </RadialGradientBrush>
+                </Border.Background>
+              </Border>
+              <Border CornerRadius="22">
+                <Border.Background>
+                  <RadialGradientBrush Center="0.88,0.95" GradientOrigin="0.88,0.95" RadiusX="0.25" RadiusY="0.35">
+                    <GradientStop Offset="0" Color="{DynamicResource Theme.SpotWarm}" />
+                    <GradientStop Offset="1" Color="{DynamicResource Theme.SpotWarmClear}" />
+                  </RadialGradientBrush>
+                </Border.Background>
+              </Border>
+              <Border CornerRadius="22" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1,1,1,3" />
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <!-- The app's form components (setup, new Docker environment): card, note, field with a label
          and an “i” button, text boxes, drop-downs and primary button. The Form* keyed styles apply
          to all text boxes and drop-downs of a panel through an unkeyed style based on them, in
@@ -1529,6 +1614,20 @@
           </ControlTemplate>
         </Setter.Value>
       </Setter>
+    </Style>
+
+    <!-- The scrolling content of a floating panel: the bar sits over the content's right margin
+         (4 + 12 = the 16 on the left). In the small square there is no bar, and the content's own side
+         margins are taken back: the body's thin one is enough. -->
+    <Style x:Key="PanelScroll" TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+      <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Style.Triggers>
+        <Trigger Property="local:FloatingHost.IsMini" Value="True">
+          <Setter Property="VerticalScrollBarVisibility" Value="Hidden" />
+          <Setter Property="Margin" Value="-16,0,-12,0" />
+        </Trigger>
+      </Style.Triggers>
     </Style>
     </ResourceDictionary>
   </Application.Resources>

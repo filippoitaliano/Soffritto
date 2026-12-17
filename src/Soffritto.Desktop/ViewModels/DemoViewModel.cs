@@ -85,7 +85,7 @@ public sealed class DemoViewModel : ObservableObject
         timer.Tick += (_, _) => Advance();
     }
 
-    public string DemoBanner => "DEMO · made-up data · actions do nothing · Ctrl+D to exit";
+    public string DemoVisibility => "Visible";
 
     public string WindowTitle => $"{App.ProductName} · DEMO";
 
@@ -105,8 +105,6 @@ public sealed class DemoViewModel : ObservableObject
     public PullRequestNotifications Notifications { get; }
 
     public StoryPointsMeetingViewModel Meeting { get; }
-
-    public double ColumnsMinWidth => MainViewModel.MinWidthOf(Environments);
 
     public ICommand RefreshAllCommand { get; }
 

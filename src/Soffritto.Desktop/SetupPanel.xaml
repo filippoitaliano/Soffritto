@@ -157,6 +157,8 @@
     <!-- A group of fields of a catalog card: a row with the title (Header) and what it is for (Tag),
          which expands and collapses the fields. -->
     <Style x:Key="Group" TargetType="Expander">
+      <!-- Expander and ToggleButton default to the system's black, which hides every inherited text in the dark theme. -->
+      <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
       <Setter Property="Margin" Value="0,0,0,8" />
       <Setter Property="Template">
         <Setter.Value>
@@ -164,6 +166,7 @@
             <Border x:Name="Frame" Background="{DynamicResource Theme.SurfaceSoft}" BorderBrush="{DynamicResource Theme.SubtleBorder}" BorderThickness="1" CornerRadius="12">
               <StackPanel>
                 <ToggleButton Cursor="Hand" Focusable="False"
+                              Foreground="{TemplateBinding Foreground}"
                               IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                   <ToggleButton.Template>
                     <ControlTemplate TargetType="ToggleButton">
@@ -215,31 +218,35 @@
 
   </UserControl.Resources>
 
-  <Border CornerRadius="22" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1,1,1,3" Background="{DynamicResource Theme.Panel}">
-    <Border.Effect>
-      <DropShadowEffect Direction="270" ShadowDepth="6" BlurRadius="28" Opacity="0.24" Color="#5C4A2A" />
-    </Border.Effect>
+  <Grid>
+    <local:PanelPage x:Name="Page" />
     <DockPanel>
+      <DockPanel.Style>
+        <Style TargetType="DockPanel" BasedOn="{StaticResource PanelBody}">
+          <Setter Property="Margin" Value="0" />
+        </Style>
+      </DockPanel.Style>
       <!-- Header -->
-      <DockPanel DockPanel.Dock="Top" Margin="22,16,22,12">
+      <DockPanel DockPanel.Dock="Top" Margin="22,16,22,12" Style="{StaticResource PanelHeader}">
         <Button x:Name="CloseButton"
                 DockPanel.Dock="Right"
                 Click="Close_Click"
                 ToolTip="Close without saving (Esc)"
                 Style="{StaticResource CloseButton}" />
+        <Button x:Name="ShrinkButton" DockPanel.Dock="Right" Style="{StaticResource ShrinkButton}" />
         <StackPanel>
           <TextBlock Text="Setup" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" />
           <TextBlock x:Name="DemoHint" FontSize="12.5" Opacity="0.7" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed"
                      Text="In demo mode only preferences can be changed: configuration, Docker and tunnels stay locked. Press Ctrl+D or use the switch below to leave." />
           <TextBlock x:Name="ConfigurationHint" FontSize="12.5" Opacity="0.7" TextWrapping="Wrap" Margin="0,2,0,0">
             <Run Text="The configuration takes effect with Save: its sections have the “in configuration” tag. To distribute it, put a soffritto.json" />
-            <Hyperlink Command="{Binding OpenExeFolderCommand}"><Run Text="next to the exe" /></Hyperlink><Run Text=": at startup, when it has changed, it replaces this one." />
+            <Hyperlink Command="{Binding OpenExeFolderCommand}" Foreground="{DynamicResource Theme.TagText}"><Run Text="next to the exe" /></Hyperlink><Run Text=": at startup, when it has changed, it replaces this one." />
           </TextBlock>
         </StackPanel>
       </DockPanel>
 
       <!-- Tabs: each one shows the sections with its Tag (SetupPanel.ShowTab). -->
-      <StackPanel x:Name="Tabs" DockPanel.Dock="Top" Orientation="Horizontal" Margin="22,0,22,12">
+      <StackPanel x:Name="Tabs" DockPanel.Dock="Top" Orientation="Horizontal" Margin="22,0,22,12" Style="{StaticResource HideWhenMini}">
         <RadioButton x:Name="FirstTab" Content="Repositories" Tag="Repository" Checked="Tab_Checked" Style="{StaticResource SetupTab}" />
         <RadioButton Content="Local environments" Tag="Ambienti" Checked="Tab_Checked" Style="{StaticResource SetupTab}" />
         <RadioButton Content="Docker" Tag="Docker" Checked="Tab_Checked" Style="{StaticResource SetupTab}"
@@ -251,7 +258,7 @@
       </StackPanel>
 
       <!-- Fixed footer: errors, outcome, buttons -->
-      <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="0,1,0,0" Padding="22,10,22,14">
+      <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="0,1,0,0" Padding="22,10,22,14" Style="{StaticResource HideWhenMini}">
         <StackPanel>
           <local:FlashCard Kind="Error" Visibility="{Binding ErrorsVisibility}" Margin="0,0,0,8" MaxHeight="120">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -278,7 +285,7 @@
         </StackPanel>
       </Border>
 
-      <ScrollViewer x:Name="SectionsScroll" VerticalScrollBarVisibility="Auto" Padding="22,0,22,4">
+      <ScrollViewer x:Name="SectionsScroll" Style="{StaticResource PanelScroll}" Margin="0" Padding="22,0,22,4">
         <StackPanel x:Name="Sections">
 
           <!-- Preferences: the DataContext is AppSettings.Current, which saves on every change and the
@@ -1312,5 +1319,5 @@
         </StackPanel>
       </ScrollViewer>
     </DockPanel>
-  </Border>
+  </Grid>
 </UserControl>

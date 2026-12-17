@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -25,13 +27,20 @@ public partial class TomatoPanel : UserControl
     // where the page also finds the durations chosen last time.
     private static readonly string ProfileFolder = Path.Combine(ConfigurationFiles.DataFolder, "WebView2");
 
+    // The page at its first attempt in the small square, in its own pixels; below 0.25 Chromium does not zoom.
+    private const double MiniPageHeight = 960;
+    private const double MinimumZoom = 0.25;
+
     private WebView2CompositionControl? view;
 
     public TomatoPanel()
     {
         InitializeComponent();
         PageHost.SizeChanged += (_, _) =>
+        {
             PageHost.Clip = new RectangleGeometry(new Rect(PageHost.RenderSize), 16, 16);
+            FitPage();
+        };
     }
 
     /// <summary>The panel's X: the host decides how to hide it.</summary>
@@ -70,7 +79,40 @@ public partial class TomatoPanel : UserControl
             e.Handled = true;
             OpenExternally(e.Uri);
         };
+        created.NavigationCompleted += (_, _) => FitPage();
         created.Source = Address;
+    }
+
+    // As a small square the panel shows the whole page: no scroll bars, and zoomed out until its height
+    // fits. The height is asked to the page once laid out at the first zoom, because it depends on the width.
+    private async void FitPage()
+    {
+        if (view is not { CoreWebView2: { } page } web || PageHost.ActualHeight <= 0)
+        {
+            return;
+        }
+
+        var mini = FloatingHost.GetIsMini(this);
+        try
+        {
+            await page.CallDevToolsProtocolMethodAsync("Emulation.setScrollbarsHidden", mini ? """{"hidden":true}""" : """{"hidden":false}""");
+            web.ZoomFactor = mini ? Math.Max(MinimumZoom, PageHost.ActualHeight / MiniPageHeight) : 1;
+            if (!mini)
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(250));
+            var answer = await page.ExecuteScriptAsync("document.documentElement.scrollHeight");
+            if (FloatingHost.GetIsMini(this) && double.TryParse(answer, CultureInfo.InvariantCulture, out var height) && height > MiniPageHeight)
+            {
+                web.ZoomFactor = Math.Max(MinimumZoom, PageHost.ActualHeight / height);
+            }
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or COMException)
+        {
+            // The page's process is gone or still starting: the next load fits it again.
+        }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();

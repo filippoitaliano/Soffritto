@@ -4,7 +4,7 @@ using System.Windows.Media;
 namespace Soffritto.Desktop;
 
 // Machine resources at a glance, for the top bar: two thick rings, the outer one for the RAM and the
-// inner one for the disk. Each is an arc from twelve o'clock, clockwise, as long as the used part and in
+// inner one for the disk. Each is an arc from nine o'clock, clockwise, as long as the used part and in
 // the colour of its level (SystemLoad). No tracks and no texts: the figures are in the tooltip, set by
 // whoever places it.
 public sealed class LoadGauge : FrameworkElement
@@ -69,6 +69,6 @@ public sealed class LoadGauge : FrameworkElement
         arc.Freeze();
         dc.DrawGeometry(null, pen, arc);
 
-        Point At(double angle) => new(center.X + radius * Math.Sin(angle), center.Y - radius * Math.Cos(angle));
+        Point At(double angle) => new(center.X - radius * Math.Cos(angle), center.Y - radius * Math.Sin(angle));
     }
 }

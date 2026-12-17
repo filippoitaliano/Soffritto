@@ -36,8 +36,11 @@ public partial class MainWindow : Window
         Overlay.HeaderBackground = chrome;
         // The frame around the top bar and the stage continues the title bar.
         Background = chrome;
-        Bar.Frame = chrome;
-        Stage.Frame = chrome;
+        foreach (var surface in (FramePanel[])[Bar, Stage, PullRequests.Page, Notifications.Page, Tomato.Page, Docker.Page, Updates.Page, Setup.Page])
+        {
+            surface.Frame = chrome;
+        }
+
         Scenery.AppearanceChanged += () =>
         {
             AnimateChrome();
@@ -102,11 +105,13 @@ public partial class MainWindow : Window
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewMouseDown += OnPreviewMouseDown;
         PullRequests.CloseRequested += HidePullRequests;
-        PullRequests.SwitchSideRequested += SwitchPullRequestsSide;
         Notifications.CloseRequested += HideNotifications;
         Docker.CloseRequested += HideDocker;
         Updates.CloseRequested += HideUpdates;
         Tomato.CloseRequested += HideTomato;
+        Floating.MinimizeRequested += Minimize;
+        SetupHost.MinimizeRequested += Minimize;
+        Floating.RestoreRequested += Restore;
     }
 
     // The header's “+”: the creation pane reloads number and branches every time it opens.
@@ -117,9 +122,16 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (Docker.Visibility == Visibility.Visible)
+        if (IsOpen(Docker))
         {
             HideDocker();
+            return;
+        }
+
+        // Coming back from the small square keeps what was typed.
+        if (FloatingHost.GetIsMini(Docker))
+        {
+            Restore(Docker);
             return;
         }
 
@@ -136,7 +148,7 @@ public partial class MainWindow : Window
     // The indicator next to Perf opens and closes the Updates pane.
     private void OpenUpdates_Click(object sender, RoutedEventArgs e)
     {
-        if (Updates.Visibility == Visibility.Visible)
+        if (IsOpen(Updates))
         {
             HideUpdates();
             return;
@@ -210,7 +222,29 @@ public partial class MainWindow : Window
         return !IsVisible;
     }
 
-    private void OpenSetup_Click(object sender, RoutedEventArgs e) => ShowSetup(null);
+    private void OpenSetup_Click(object sender, RoutedEventArgs e)
+    {
+        if (FloatingHost.GetIsMini(Setup))
+        {
+            RestoreSetup();
+            return;
+        }
+
+        ShowSetup(null);
+    }
+
+    // The setup has a host of its own, with the veil that blocks the window: as a small square it moves to
+    // the other panels' one, and here it goes back, with the unsaved changes it had.
+    private void RestoreSetup()
+    {
+        var opacity = Setup.Opacity;
+        Floating.Restore(Setup);
+        Floating.Children.Remove(Setup);
+        SetupHost.Children.Add(Setup);
+        SetupBackdrop.Visibility = Visibility.Visible;
+        SetupBackdrop.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150)));
+        Appear(Setup, opacity);
+    }
 
     // Every opening starts again from the active configuration: anything unsaved is lost.
     private void ShowSetup(string? notice)
@@ -229,6 +263,7 @@ public partial class MainWindow : Window
         {
             Pool = viewModel.Docker,
         };
+        FloatingHost.Reset(Setup);
         SetupBackdrop.Visibility = Visibility.Visible;
         SetupBackdrop.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150)));
     }
@@ -256,9 +291,9 @@ public partial class MainWindow : Window
     private void OpenMeeting_Click(object sender, RoutedEventArgs e)
     {
         (demo?.Meeting ?? viewModel.Meeting).IsLight = !ThemeManager.IsDark;
-        PullRequests.Visibility = Visibility.Collapsed;
-        Notifications.Visibility = Visibility.Collapsed;
-        Updates.Visibility = Visibility.Collapsed;
+        HidePullRequests();
+        HideNotifications();
+        HideUpdates();
         MeetingBackdrop.Visibility = Visibility.Visible;
         MeetingBackdrop.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150)));
     }
@@ -279,7 +314,7 @@ public partial class MainWindow : Window
     // instant.
     private void OpenPullRequests_Click(object sender, RoutedEventArgs e)
     {
-        if (PullRequests.Visibility == Visibility.Visible)
+        if (IsOpen(PullRequests))
         {
             HidePullRequests();
             return;
@@ -294,7 +329,7 @@ public partial class MainWindow : Window
 
     private void OpenNotifications_Click(object sender, RoutedEventArgs e)
     {
-        if (Notifications.Visibility == Visibility.Visible)
+        if (IsOpen(Notifications))
         {
             HideNotifications();
             return;
@@ -305,7 +340,7 @@ public partial class MainWindow : Window
 
     private void ShowNotifications()
     {
-        if (Notifications.Visibility == Visibility.Visible)
+        if (IsOpen(Notifications))
         {
             return;
         }
@@ -324,7 +359,7 @@ public partial class MainWindow : Window
     private void ShowInPullRequests(PullRequestNotification notification)
     {
         HideNotifications();
-        if (PullRequests.Visibility != Visibility.Visible)
+        if (!IsOpen(PullRequests))
         {
             ShowPullRequests();
         }
@@ -336,35 +371,13 @@ public partial class MainWindow : Window
         }
     }
 
-    // The side holds while the app stays open: at startup the panel goes back to the left. The
-    // panel switches side at once and the slide starts from the old position:
-    // it crosses the window speeding up and slowing down.
-    private void SwitchPullRequestsSide()
-    {
-        var parent = (UIElement)PullRequests.Parent;
-        var from = PullRequests.TranslatePoint(new Point(0, 0), parent).X;
-
-        var toLeft = PullRequests.HorizontalAlignment == HorizontalAlignment.Right;
-        PullRequests.HorizontalAlignment = toLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-        PullRequests.Margin = toLeft ? new Thickness(8, 8, 0, 8) : new Thickness(0, 8, 8, 8);
-        PullRequests.RenderTransformOrigin = new Point(toLeft ? 0 : 1, 0);
-        PullRequests.UpdateLayout();
-
-        var slide = (TranslateTransform)((TransformGroup)PullRequests.RenderTransform).Children[1];
-        slide.BeginAnimation(TranslateTransform.XProperty, null);
-        var to = PullRequests.TranslatePoint(new Point(0, 0), parent).X;
-
-        slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(from - to, 0, TimeSpan.FromMilliseconds(420))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
-        });
-    }
-
     private void ShowPullRequests() => ShowFloating(PullRequests);
 
     private bool tomatoOpen;
 
-    private void OpenTomato_Click(object sender, RoutedEventArgs e)
+    private void OpenTomato_Click(object sender, RoutedEventArgs e) => ToggleTomato();
+
+    private void ToggleTomato()
     {
         if (tomatoOpen)
         {
@@ -374,11 +387,65 @@ public partial class MainWindow : Window
 
         HidePullRequests();
         HideNotifications();
+        HideDocker();
         HideUpdates();
         tomatoOpen = true;
         Tomato.IsHitTestVisible = true;
         Tomato.EnsurePage();
         ShowFloating(Tomato);
+    }
+
+    // Reduced to a small square a panel is no longer the open one: the others open and close, a click
+    // outside and Esc leave it there.
+    private static bool IsOpen(FrameworkElement panel) => panel.Visibility == Visibility.Visible && !FloatingHost.GetIsMini(panel);
+
+    private void Minimize(FrameworkElement panel)
+    {
+        if (panel.IsKeyboardFocusWithin)
+        {
+            Keyboard.Focus(this);
+        }
+
+        // Another panel may be open under the setup: its veil stays.
+        if (panel == Setup)
+        {
+            SetupBackdrop.Visibility = Visibility.Collapsed;
+            SetupBackdrop.BeginAnimation(OpacityProperty, null);
+            SetupHost.Children.Remove(Setup);
+            Floating.Children.Add(Setup);
+            Floating.Minimize(Setup);
+            return;
+        }
+
+        if (panel == Tomato)
+        {
+            tomatoOpen = false;
+        }
+
+        Floating.Minimize(panel);
+        FadeVeil(0);
+    }
+
+    private void Restore(FrameworkElement panel)
+    {
+        if (panel == Tomato)
+        {
+            ToggleTomato();
+            return;
+        }
+
+        if (panel == Setup)
+        {
+            RestoreSetup();
+            return;
+        }
+
+        HidePullRequests();
+        HideNotifications();
+        HideTomato();
+        HideDocker();
+        HideUpdates();
+        ShowFloating(panel);
     }
 
     // The Pomodoro is not hidden like the other panels: with Collapsed, Chromium treats the
@@ -400,32 +467,49 @@ public partial class MainWindow : Window
         }
 
         Tomato.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(120)));
+        FadeVeil(0);
     }
 
     private void HidePullRequests() => HideFloating(PullRequests);
 
-    // Floating panels (PRs and notifications) come in with a slight scale and a slide
-    // from their side, and fade out: enough to feel smooth, not so much that you wait.
-    private static void ShowFloating(FrameworkElement panel)
+    // Floating panels open in the centre at their initial place and size, with a slight scale, and
+    // fade out: enough to feel smooth, not so much that you wait.
+    private void ShowFloating(FrameworkElement panel)
     {
-        panel.Visibility = Visibility.Visible;
+        FadeVeil(1);
+        var opacity = 0.0;
+        if (FloatingHost.GetIsMini(panel))
+        {
+            // Back from the small square, to the place and size it had.
+            opacity = panel.Opacity;
+            Floating.Restore(panel);
+        }
+        else
+        {
+            FloatingHost.Reset(panel);
+        }
 
+        panel.Visibility = Visibility.Visible;
+        Appear(panel, opacity);
+    }
+
+    private static void Appear(FrameworkElement panel, double opacity)
+    {
         var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
         var duration = TimeSpan.FromMilliseconds(180);
-        var transforms = (TransformGroup)panel.RenderTransform;
-        var scale = (ScaleTransform)transforms.Children[0];
-        var slide = (TranslateTransform)transforms.Children[1];
+        var scale = new ScaleTransform();
+        panel.RenderTransformOrigin = new Point(0.5, 0.5);
+        panel.RenderTransform = scale;
 
-        panel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, duration) { EasingFunction = ease });
+        panel.BeginAnimation(OpacityProperty, new DoubleAnimation(opacity, 1, duration) { EasingFunction = ease });
         scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.96, 1, duration) { EasingFunction = ease });
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.96, 1, duration) { EasingFunction = ease });
-        slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(panel.HorizontalAlignment == HorizontalAlignment.Left ? -24 : 24, 0, duration) { EasingFunction = ease });
     }
 
     // A panel already closed stays as it is: the fade would start from full opacity.
-    private static void HideFloating(FrameworkElement panel)
+    private void HideFloating(FrameworkElement panel)
     {
-        if (panel.Visibility != Visibility.Visible)
+        if (!IsOpen(panel))
         {
             return;
         }
@@ -438,7 +522,13 @@ public partial class MainWindow : Window
         };
 
         panel.BeginAnimation(OpacityProperty, fade);
+        FadeVeil(0);
     }
+
+    // Going from one panel to another closes the first and opens the second in the same click: the
+    // second fade starts from where the veil is, so it does not blink.
+    private void FadeVeil(double opacity)
+        => PanelVeil.BeginAnimation(OpacityProperty, new DoubleAnimation(opacity, TimeSpan.FromMilliseconds(180)));
 
     // A click outside a panel just closes it: it does not reach what lies beneath, so
     // closing never triggers a card action by mistake. The button that opens it is excluded:
@@ -450,25 +540,25 @@ public partial class MainWindow : Window
             return;
         }
 
-        // The two panels' buttons always get through: they open their own and close the other.
-        var onPanelButton = PullRequestsButton.IsMouseOver || NotificationsButton.IsMouseOver || TomatoButton.IsMouseOver || NewDockerButton.IsMouseOver || UpdatesButton.IsMouseOver;
+        // The panels' buttons and the small squares always get through: they open their own and close the other.
+        var onPanelButton = PullRequestsButton.IsMouseOver || NotificationsButton.IsMouseOver || TomatoButton.IsMouseOver || NewDockerButton.IsMouseOver || UpdatesButton.IsMouseOver || Floating.IsMouseOverMini;
 
         // The “New Docker environment” pane does not close on an outside click: the creation must
         // stay visible while you look at the columns. X, Esc and the “+” close it.
 
-        if (PullRequests.Visibility == Visibility.Visible && !onPanelButton && !Contains(PullRequests, e))
+        if (IsOpen(PullRequests) && !onPanelButton && !Contains(PullRequests, e))
         {
             HidePullRequests();
             e.Handled = true;
         }
 
-        if (Notifications.Visibility == Visibility.Visible && !onPanelButton && !Contains(Notifications, e))
+        if (IsOpen(Notifications) && !onPanelButton && !Contains(Notifications, e))
         {
             HideNotifications();
             e.Handled = true;
         }
 
-        if (Updates.Visibility == Visibility.Visible && !onPanelButton && !Contains(Updates, e))
+        if (IsOpen(Updates) && !onPanelButton && !Contains(Updates, e))
         {
             HideUpdates();
             e.Handled = true;
@@ -528,12 +618,12 @@ public partial class MainWindow : Window
             Overlay.Close();
             e.Handled = true;
         }
-        else if (e.Key == Key.Escape && PullRequests.Visibility == Visibility.Visible)
+        else if (e.Key == Key.Escape && IsOpen(PullRequests))
         {
             HidePullRequests();
             e.Handled = true;
         }
-        else if (e.Key == Key.Escape && Notifications.Visibility == Visibility.Visible)
+        else if (e.Key == Key.Escape && IsOpen(Notifications))
         {
             HideNotifications();
             e.Handled = true;
@@ -543,12 +633,12 @@ public partial class MainWindow : Window
             HideTomato();
             e.Handled = true;
         }
-        else if (e.Key == Key.Escape && Updates.Visibility == Visibility.Visible)
+        else if (e.Key == Key.Escape && IsOpen(Updates))
         {
             HideUpdates();
             e.Handled = true;
         }
-        else if (e.Key == Key.Escape && Docker.Visibility == Visibility.Visible)
+        else if (e.Key == Key.Escape && IsOpen(Docker))
         {
             HideDocker();
             e.Handled = true;
@@ -568,7 +658,38 @@ public partial class MainWindow : Window
             settings.ShowScenery = !settings.ShowScenery;
             e.Handled = true;
         }
+        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.OemPlus or Key.Add or Key.OemMinus or Key.Subtract or Key.D0 or Key.NumPad0)
+        {
+            ZoomWith(e.Key);
+            e.Handled = true;
+        }
     }
+
+    private void ZoomWith(Key key)
+    {
+        switch (key)
+        {
+            case Key.OemPlus or Key.Add:
+                Canvas.ZoomIn();
+                break;
+            case Key.OemMinus or Key.Subtract:
+                Canvas.ZoomOut();
+                break;
+            default:
+                Canvas.Home();
+                break;
+        }
+    }
+
+    private void ZoomIn_Click(object sender, RoutedEventArgs e) => Canvas.ZoomIn();
+
+    private void ZoomOut_Click(object sender, RoutedEventArgs e) => Canvas.ZoomOut();
+
+    private void ZoomFit_Click(object sender, RoutedEventArgs e) => Canvas.Fit();
+
+    private void ZoomReset_Click(object sender, RoutedEventArgs e) => Canvas.Home();
+
+    private void ExitDemo_Click(object sender, RoutedEventArgs e) => settings.IsDemo = false;
 
     // Real reads go on underneath: coming back from the demo the window finds them up to date.
     // Panel, badge and kitten follow the notifications of the set being viewed; Windows

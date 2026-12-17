@@ -123,6 +123,7 @@ public partial class SetupPanel : UserControl
         set
         {
             CloseButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            ShrinkButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
             CancelButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
         }
     }

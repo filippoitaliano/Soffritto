@@ -6,9 +6,9 @@ using System.Windows.Media.Imaging;
 namespace Soffritto.Desktop;
 
 /// <summary>
-/// Default background of the columns when the Ctrl+T scenery is off: a still pixel-art image on the same
-/// 4 DIP grid as the sceneries, in stone greys: a dithered diagonal gradient, lighter at the top
-/// left. Redrawn only on resize and theme change.
+/// Alternative to <see cref="DottedBackdrop"/>, not in use now and kept to bring it back: a still
+/// pixel-art image on the same 4 DIP grid as the sceneries, in stone greys: a dithered diagonal
+/// gradient, lighter at the top left. Redrawn only on resize and theme change.
 /// </summary>
 public sealed class PixelBackdrop : Canvas
 {

@@ -333,14 +333,12 @@
       <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
 
-    <!-- Each section of the column is a card like those of the PR panel: wide corners, a barely
-         visible border, 8 px from the next one. Top and bottom padding is shorter than at the
+    <!-- Each section of the column is a card like those of the PR panel: wide corners, a border
+         darker than the page, 8 px from the next one. Top and bottom padding is shorter than at the
          sides because the header row (26 px) already adds air.
          Vertical padding, separator margin and nested header margin are all 8 px: so every
          header row has the same air above and below and is centered in its band.
-         Light frosted-glass effect: 97-95% white that lets the gradient barely show through.
-         WPF does not blur the background behind an element, so opacity stays high to keep the
-         text readable even over the Ctrl+T scenery. -->
+         The background is opaque: neither the page's dots nor the Ctrl+T scenery show through. -->
     <Style x:Key="Section" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource Theme.CardBackground}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Theme.CardBorder}" />
@@ -1138,13 +1136,29 @@
                   local:AppButton.Badge="{Binding Docker.MissingBadge}" />
         </StackPanel>
         </StackPanel>
-        <TextBlock DockPanel.Dock="Left"
-                   Text="{Binding DemoBanner}"
-                   Foreground="{DynamicResource Theme.BarLink}"
-                   FontWeight="Bold"
-                   FontSize="13"
-                   VerticalAlignment="Center"
-                   Margin="10,0,0,0" />
+        <!-- Only in demo mode (Ctrl+D): a honey-coloured chip, the one spot of colour among the cream
+             ones, so nobody takes the made-up data for real. A click leaves the demo. -->
+        <StackPanel Visibility="{Binding DemoVisibility}"
+                    VerticalAlignment="Center"
+                    RenderTransform="1,0,0,1,0,-2"
+                    Margin="12,0,0,0">
+          <TextBlock Text="Mode" Style="{StaticResource GroupCaption}" />
+          <Button Click="ExitDemo_Click"
+                  ToolTip="Demo mode: the data is made up and the actions do nothing. Click here or press Ctrl+D to go back to your environments."
+                  ToolTipService.InitialShowDelay="100"
+                  Style="{StaticResource BarButton}"
+                  Background="#F6C453"
+                  Foreground="#4A3310"
+                  BorderBrush="#B98A2A"
+                  Margin="0"
+                  Padding="8,1,9,0"
+                  AutomationProperties.Name="Exit demo mode">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE7FC;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="14" VerticalAlignment="Center" Margin="0,0,6,0" />
+              <TextBlock Text="Demo" FontWeight="ExtraBold" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
         </StackPanel>
       </Grid>
     </local:FramePanel>
@@ -1154,27 +1168,20 @@
          radius is the cards' 20 plus the 8 px around them, so the two curves run parallel. The 1 px padding leaves the panel's line in view. -->
     <local:FramePanel x:Name="Stage" Grid.Row="1" Margin="8" Padding="1" Radius="28">
       <local:RoundedStage Radius="27">
-        <!-- A still pixel-art image in stone greys. -->
-        <local:PixelBackdrop />
+        <!-- A dotted notebook page in stone greys. PixelBackdrop is the pixel-art alternative. -->
+        <local:DottedBackdrop Canvas="{Binding ElementName=Canvas}" />
 
-        <!-- Ctrl+T easter egg: a pixel-art landscape over the gradient, under the cards, with the
+        <!-- Ctrl+T easter egg: a pixel-art landscape over the page, under the cards, with the
              ground on the stage's bottom edge like the kitten's feet. -->
         <local:PixelScenery x:Name="Scenery" />
 
-        <!-- A single scroll for all columns, environment cards included: they scroll together, and the
-             grid row is as tall as the longest column. The scrollbar appears only if there is
-             something to scroll. Horizontally the grid is as wide as the viewport, but never less
-             than ColumnsMinWidth (MinWidth wins over Width): below that threshold the columns don't
-             shrink and the horizontal scroll appears. The viewport fills the stage,
-             without the edge fade of the panels: the stage's rounded border is already the cut, and
-             ScrollEdgeShade marks the sides where the columns continue. Dragging the background
-             scrolls on both axes (DragScroll), which is what the Transparent background is for. -->
-        <ScrollViewer x:Name="BodyScroll" Background="Transparent" local:DragScroll.IsEnabled="True" local:ScrollEdgeFade.IsEnabled="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FocusVisualStyle="{x:Null}" TextElement.Foreground="{DynamicResource Theme.Text}">
+        <!-- The columns lie on a canvas that moves in every direction and zooms (ZoomCanvas), environment
+             cards included. It opens at 100% with the first column in the top left corner, and only the
+             buttons at the bottom left show it can do more. ScrollEdgeShade marks the sides where the
+             columns continue. -->
+        <local:ZoomCanvas x:Name="Canvas" TextElement.Foreground="{DynamicResource Theme.Text}">
           <ItemsControl x:Name="BodyColumns"
-                        HorizontalAlignment="Left"
-                        ItemsSource="{Binding Environments}"
-                        MinWidth="{Binding ColumnsMinWidth}"
-                        Width="{Binding ViewportWidth, ElementName=BodyScroll}">
+                        ItemsSource="{Binding Environments}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <local:ColumnsPanel />
@@ -1349,13 +1356,53 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-        </ScrollViewer>
+        </local:ZoomCanvas>
 
-        <local:ScrollEdgeShade Viewer="{Binding ElementName=BodyScroll}" />
+        <local:ScrollEdgeShade Canvas="{Binding ElementName=Canvas}" />
 
         <!-- Ctrl+G easter egg: above the cards, with its feet on the stage's bottom edge. The side
              margin keeps its paws out of the rounded corners. -->
         <local:PixelCat x:Name="Cat" Margin="16,0" VerticalAlignment="Bottom" />
+
+        <!-- The canvas' zoom and its way back. -->
+        <Border HorizontalAlignment="Left"
+                VerticalAlignment="Bottom"
+                Margin="16"
+                Padding="6,5,6,3"
+                CornerRadius="20"
+                Background="{DynamicResource Theme.Surface}"
+                BorderBrush="{DynamicResource Theme.CardBorder}"
+                BorderThickness="1,1,1,3">
+          <Border.Style>
+            <Style TargetType="Border">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding EmptyVisibility}" Value="Visible">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Border.Style>
+          <Border.Effect>
+            <DropShadowEffect Direction="270" ShadowDepth="3" BlurRadius="14" Opacity="0.2" Color="#5C4A2A" />
+          </Border.Effect>
+          <StackPanel Orientation="Horizontal">
+            <Button Click="ZoomOut_Click" Style="{StaticResource IconButton}" Margin="0" Content="&#xE738;"
+                    AutomationProperties.Name="Zoom out" ToolTip="Zoom out (Ctrl+wheel, Ctrl+-)" />
+            <TextBlock Text="{Binding ZoomText, ElementName=Canvas}"
+                       Width="46"
+                       TextAlignment="Center"
+                       VerticalAlignment="Center"
+                       FontSize="12"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource Theme.TextStrong}" />
+            <Button Click="ZoomIn_Click" Style="{StaticResource IconButton}" Margin="0" Content="&#xE710;"
+                    AutomationProperties.Name="Zoom in" ToolTip="Zoom in (Ctrl+wheel, Ctrl++)" />
+            <Button Click="ZoomFit_Click" Style="{StaticResource IconButton}" Margin="10,0,0,0" Content="&#xE9A6;"
+                    AutomationProperties.Name="Show all environments" ToolTip="Show all the environments" />
+            <Button Click="ZoomReset_Click" Style="{StaticResource IconButton}" Content="&#xE80F;"
+                    AutomationProperties.Name="Reset view" ToolTip="Back to 100% and to the initial position (Ctrl+0)" />
+          </StackPanel>
+        </Border>
 
         <!-- No environments configured (first run): instead of the columns, an invitation to the setup. -->
         <StackPanel HorizontalAlignment="Center"
@@ -1367,123 +1414,81 @@
       </local:RoundedStage>
     </local:FramePanel>
 
-    <!-- Pull requests panel: a card floating on one side (left at startup, “Switch side” moves it:
-         MainWindow.SwitchPullRequestsSide), above the header and the columns (which don't shrink
-         below 480 px each: a side-by-side panel would make them scroll), detached from the
-         edges. The DataContext is its ViewModel, assigned by the window: the Ctrl+D demo does
-         not touch it. Scale and translation serve the opening animation
-         (MainWindow.ShowPullRequests). -->
-    <local:PullRequestsPanel x:Name="PullRequests"
-                             Grid.Row="0"
-                             Grid.RowSpan="2"
-                             Width="620"
-                             Margin="8,8,0,8"
-                             HorizontalAlignment="Left"
-                             Visibility="Collapsed"
-                             RenderTransformOrigin="0,0"
-                             Panel.ZIndex="2">
-      <local:PullRequestsPanel.RenderTransform>
-        <TransformGroup>
-          <ScaleTransform />
-          <TranslateTransform />
-        </TransformGroup>
-      </local:PullRequestsPanel.RenderTransform>
-    </local:PullRequestsPanel>
+    <!-- Dims header and columns a little while a floating panel is open. It lets the clicks through: the
+         buttons that open the panels and, with the “New Docker environment” one, the columns still work. -->
+    <Border x:Name="PanelVeil"
+            Grid.Row="0"
+            Grid.RowSpan="2"
+            Background="{DynamicResource Theme.PanelVeil}"
+            Opacity="0"
+            IsHitTestVisible="False"
+            Panel.ZIndex="1" />
 
-    <!-- Pomodoro panel: a card floating on the left side like the PRs, with the tomato timer in
-         a WebView2. Closing it makes it transparent and not clickable but does not hide it
-         (MainWindow.HideTomato): for Chromium the page stays visible and the timer is not
-         throttled. -->
-    <local:TomatoPanel x:Name="Tomato"
-                       Grid.Row="0"
-                       Grid.RowSpan="2"
-                       Width="620"
-                       Margin="8,8,0,8"
-                       HorizontalAlignment="Left"
-                       Visibility="Collapsed"
-                       RenderTransformOrigin="0,0"
-                       Panel.ZIndex="2">
-      <local:TomatoPanel.RenderTransform>
-        <TransformGroup>
-          <ScaleTransform />
-          <TranslateTransform />
-        </TransformGroup>
-      </local:TomatoPanel.RenderTransform>
-    </local:TomatoPanel>
-
-    <!-- Notifications panel: a card floating on the right side, with the same animations as the
-         PR panel. The two are never open together: if the PRs moved to the right they would
-         overlap. The window assigns the DataContext (real or demo). -->
-    <local:NotificationsPanel x:Name="Notifications"
-                              Grid.Row="0"
-                              Grid.RowSpan="2"
-                              Width="460"
-                              Margin="0,8,8,8"
-                              HorizontalAlignment="Right"
-                              Visibility="Collapsed"
-                              RenderTransformOrigin="1,0"
-                              Panel.ZIndex="2">
-      <local:NotificationsPanel.RenderTransform>
-        <TransformGroup>
-          <ScaleTransform />
-          <TranslateTransform />
-        </TransformGroup>
-      </local:NotificationsPanel.RenderTransform>
-    </local:NotificationsPanel>
-
-    <!-- The “+” pane “New Docker environment”: floating on the right like the notifications, never
-         open together with them, as tall as its content. -->
-    <local:DockerPanel x:Name="Docker"
-                       DataContext="{Binding Docker}"
-                       Grid.Row="0"
-                       Grid.RowSpan="2"
-                       Width="520"
-                       Margin="0,8,8,8"
-                       HorizontalAlignment="Right"
-                       VerticalAlignment="Top"
-                       Visibility="Collapsed"
-                       RenderTransformOrigin="1,0"
-                       Panel.ZIndex="2">
-      <local:DockerPanel.RenderTransform>
-        <TransformGroup>
-          <ScaleTransform />
-          <TranslateTransform />
-        </TransformGroup>
-      </local:DockerPanel.RenderTransform>
-    </local:DockerPanel>
-
-    <!-- The Updates pane, from the indicator next to Perf: floating on the right like the
-         notifications, never open together with the other panes, as tall as its content. -->
-    <local:UpdatesPanel x:Name="Updates"
-                        DataContext="{x:Static vm:UpdatesViewModel.Current}"
+    <!-- The floating panels: each opens in the centre, above the header and the columns, at the size
+         given here; it can be dragged and resized, and goes back to this place and size at every
+         opening (FloatingHost). One is open at a time. -->
+    <local:FloatingHost x:Name="Floating"
                         Grid.Row="0"
                         Grid.RowSpan="2"
-                        Width="420"
-                        Margin="0,8,8,8"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Top"
-                        Visibility="Collapsed"
-                        RenderTransformOrigin="1,0"
                         Panel.ZIndex="2">
-      <local:UpdatesPanel.RenderTransform>
-        <TransformGroup>
-          <ScaleTransform />
-          <TranslateTransform />
-        </TransformGroup>
-      </local:UpdatesPanel.RenderTransform>
-    </local:UpdatesPanel>
+      <!-- Pull requests. The DataContext is its ViewModel, assigned by the window (real or demo). -->
+      <local:PullRequestsPanel x:Name="PullRequests"
+                               local:FloatingHost.InitialWidth="760"
+                               local:FloatingHost.InitialHeight="820"
+                               MinWidth="480"
+                               MinHeight="320"
+                               Visibility="Collapsed" />
+
+      <!-- Pomodoro: the tomato timer in a WebView2. Closing it makes it transparent and not clickable
+           but does not hide it (MainWindow.HideTomato): for Chromium the page stays visible and the
+           timer is not throttled. -->
+      <local:TomatoPanel x:Name="Tomato"
+                         local:FloatingHost.InitialWidth="640"
+                         local:FloatingHost.InitialHeight="1080"
+                         MinWidth="420"
+                         MinHeight="420"
+                         Visibility="Collapsed" />
+
+      <!-- Notifications. The window assigns the DataContext (real or demo). -->
+      <local:NotificationsPanel x:Name="Notifications"
+                                local:FloatingHost.InitialWidth="560"
+                                local:FloatingHost.InitialHeight="640"
+                                MinWidth="420"
+                                MinHeight="240"
+                                Visibility="Collapsed" />
+
+      <!-- “New Docker environment”, from the “+”: as tall as its content. -->
+      <local:DockerPanel x:Name="Docker"
+                         DataContext="{Binding Docker}"
+                         local:FloatingHost.InitialWidth="620"
+                         MinWidth="460"
+                         MinHeight="280"
+                         Visibility="Collapsed" />
+
+      <!-- Updates, from the indicator next to Perf: a few lines, as tall as its content. -->
+      <local:UpdatesPanel x:Name="Updates"
+                          DataContext="{x:Static vm:UpdatesViewModel.Current}"
+                          local:FloatingHost.InitialWidth="460"
+                          local:FloatingHost.CanResize="False"
+                          Visibility="Collapsed" />
+    </local:FloatingHost>
 
     <!-- Setup: a large card in the center, above everything, with a veil separating it from the
-         columns. A click on the veil does not close it: there is unsaved work inside. -->
+         columns. A click on the veil does not close it: there is unsaved work inside. As a small square
+         it moves to the other panels' host, next to their squares (MainWindow.Minimize). -->
     <Border x:Name="SetupBackdrop"
             Grid.Row="0"
             Grid.RowSpan="2"
             Background="#66352A1C"
             Visibility="Collapsed"
             Panel.ZIndex="5">
-      <local:SetupPanel x:Name="Setup"
-                        MaxWidth="1100"
-                        Margin="32,24" />
+      <local:FloatingHost x:Name="SetupHost">
+        <local:SetupPanel x:Name="Setup"
+                          local:FloatingHost.InitialWidth="1100"
+                          local:FloatingHost.InitialHeight="900"
+                          MinWidth="820"
+                          MinHeight="420" />
+      </local:FloatingHost>
     </Border>
 
     <!-- Story points meeting: covers the whole window, header included, because it is shown on

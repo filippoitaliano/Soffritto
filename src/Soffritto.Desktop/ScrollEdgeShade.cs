@@ -1,11 +1,10 @@
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Media;
 
 namespace Soffritto.Desktop;
 
 /// <summary>
-/// A faint inner shadow over the edges of a scrolling area, only on the sides where the content
+/// A faint inner shadow over the edges of the canvas, only on the sides where the content
 /// continues: the cards seem to slide under the frame. It grows with the offset, like ScrollEdgeFade.
 /// </summary>
 public sealed class ScrollEdgeShade : FrameworkElement
@@ -16,8 +15,8 @@ public sealed class ScrollEdgeShade : FrameworkElement
     // Black on the dark cards needs more strength to be noticed at all.
     private const byte DarkAlpha = 0x59;
 
-    public static readonly DependencyProperty ViewerProperty = DependencyProperty.Register(
-        nameof(Viewer), typeof(ScrollViewer), typeof(ScrollEdgeShade), new PropertyMetadata(null, OnViewerChanged));
+    public static readonly DependencyProperty CanvasProperty = DependencyProperty.Register(
+        nameof(Canvas), typeof(ZoomCanvas), typeof(ScrollEdgeShade), new PropertyMetadata(null, OnCanvasChanged));
 
     public ScrollEdgeShade()
     {
@@ -25,24 +24,24 @@ public sealed class ScrollEdgeShade : FrameworkElement
         ThemeManager.Changed += InvalidateVisual;
     }
 
-    public ScrollViewer? Viewer { get => (ScrollViewer?)GetValue(ViewerProperty); set => SetValue(ViewerProperty, value); }
+    public ZoomCanvas? Canvas { get => (ZoomCanvas?)GetValue(CanvasProperty); set => SetValue(CanvasProperty, value); }
 
     protected override void OnRender(DrawingContext drawingContext)
     {
-        if (Viewer is not { } viewer)
+        if (Canvas?.Beyond is not { } beyond)
         {
             return;
         }
 
         var (width, height) = (ActualWidth, ActualHeight);
-        Draw(new Rect(0, 0, width, Size), new Point(0, 0), new Point(0, 1), viewer.VerticalOffset);
-        Draw(new Rect(0, height - Size, width, Size), new Point(0, 1), new Point(0, 0), viewer.ScrollableHeight - viewer.VerticalOffset);
-        Draw(new Rect(0, 0, Size, height), new Point(0, 0), new Point(1, 0), viewer.HorizontalOffset);
-        Draw(new Rect(width - Size, 0, Size, height), new Point(1, 0), new Point(0, 0), viewer.ScrollableWidth - viewer.HorizontalOffset);
+        Draw(new Rect(0, 0, width, Size), new Point(0, 0), new Point(0, 1), beyond.Top);
+        Draw(new Rect(0, height - Size, width, Size), new Point(0, 1), new Point(0, 0), beyond.Bottom);
+        Draw(new Rect(0, 0, Size, height), new Point(0, 0), new Point(1, 0), beyond.Left);
+        Draw(new Rect(width - Size, 0, Size, height), new Point(1, 0), new Point(0, 0), beyond.Right);
 
-        void Draw(Rect strip, Point edge, Point inside, double beyond)
+        void Draw(Rect strip, Point edge, Point inside, double hidden)
         {
-            var alpha = (ThemeManager.IsDark ? DarkAlpha : LightAlpha) * Math.Clamp(beyond / (2 * Size), 0, 1);
+            var alpha = (ThemeManager.IsDark ? DarkAlpha : LightAlpha) * Math.Clamp(hidden / (2 * Size), 0, 1);
             if (alpha < 1)
             {
                 return;
@@ -64,21 +63,19 @@ public sealed class ScrollEdgeShade : FrameworkElement
         }
     }
 
-    private static void OnViewerChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    private static void OnCanvasChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var shade = (ScrollEdgeShade)d;
-        if (e.OldValue is ScrollViewer old)
+        if (e.OldValue is ZoomCanvas old)
         {
-            old.ScrollChanged -= shade.OnScrollChanged;
+            old.ViewChanged -= shade.InvalidateVisual;
         }
 
-        if (e.NewValue is ScrollViewer viewer)
+        if (e.NewValue is ZoomCanvas canvas)
         {
-            viewer.ScrollChanged += shade.OnScrollChanged;
+            canvas.ViewChanged += shade.InvalidateVisual;
         }
 
         shade.InvalidateVisual();
     }
-
-    private void OnScrollChanged(object sender, ScrollChangedEventArgs e) => InvalidateVisual();
 }

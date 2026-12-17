@@ -5,42 +5,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Soffritto.Desktop">
   <Grid>
-    <Border CornerRadius="22">
-      <Border.Effect>
-        <DropShadowEffect Direction="270" ShadowDepth="6" BlurRadius="28" Opacity="0.24" Color="#5C4A2A" />
-      </Border.Effect>
-      <Border.Background>
-        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-          <GradientStop Offset="0" Color="{DynamicResource Theme.Base0}" />
-          <GradientStop Offset="0.5" Color="{DynamicResource Theme.Base1}" />
-          <GradientStop Offset="1" Color="{DynamicResource Theme.Base2}" />
-        </LinearGradientBrush>
-      </Border.Background>
-    </Border>
-    <Border CornerRadius="22">
-      <Border.Background>
-        <RadialGradientBrush Center="0.15,0.08" GradientOrigin="0.15,0.08" RadiusX="0.25" RadiusY="0.4">
-          <GradientStop Offset="0" Color="{DynamicResource Theme.SpotMint}" />
-          <GradientStop Offset="1" Color="{DynamicResource Theme.SpotMintClear}" />
-        </RadialGradientBrush>
-      </Border.Background>
-    </Border>
-    <Border CornerRadius="22">
-      <Border.Background>
-        <RadialGradientBrush Center="0.88,0.95" GradientOrigin="0.88,0.95" RadiusX="0.25" RadiusY="0.35">
-          <GradientStop Offset="0" Color="{DynamicResource Theme.SpotWarm}" />
-          <GradientStop Offset="1" Color="{DynamicResource Theme.SpotWarmClear}" />
-        </RadialGradientBrush>
-      </Border.Background>
-    </Border>
-    <Border CornerRadius="22" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1,1,1,3" />
+    <local:PanelPage x:Name="Page" />
 
-    <DockPanel Margin="0,0,0,16">
-      <DockPanel DockPanel.Dock="Top" Margin="22,18,16,12">
+    <DockPanel Style="{StaticResource PanelBody}">
+      <DockPanel DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
         <Button DockPanel.Dock="Right"
                 Click="Close_Click"
                 ToolTip="Close the panel (Esc): the timer keeps running"
                 Style="{StaticResource CloseButton}" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource ShrinkButton}" />
         <Button DockPanel.Dock="Right"
                 Click="OpenInBrowser_Click"
                 ToolTip="Open the tomato timer in the default browser"
@@ -54,7 +27,17 @@
 
       <!-- Page frame: cream border with a lip like the cards; the WebView's corners are clipped
            by Clip (TomatoPanel.xaml.cs), because Border does not clip its children. -->
-      <Border Margin="16,0" CornerRadius="18" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1,1,1,3" Background="{DynamicResource Theme.Surface}">
+      <Border CornerRadius="18" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1,1,1,3" Background="{DynamicResource Theme.Surface}">
+        <Border.Style>
+          <Style TargetType="Border">
+            <Setter Property="Margin" Value="16,0" />
+            <Style.Triggers>
+              <Trigger Property="local:FloatingHost.IsMini" Value="True">
+                <Setter Property="Margin" Value="0" />
+              </Trigger>
+            </Style.Triggers>
+          </Style>
+        </Border.Style>
         <Grid x:Name="PageHost">
           <TextBlock x:Name="Message"
                      Text="Loading the tomato timer…"

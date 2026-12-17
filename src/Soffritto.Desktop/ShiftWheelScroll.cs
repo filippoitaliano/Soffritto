@@ -42,7 +42,8 @@ public static class ShiftWheelScroll
         e.Handled = true;
     }
 
-    private static ScrollViewer? HorizontalTarget(DependencyObject? element)
+    /// <summary>The innermost area around the element that can scroll sideways.</summary>
+    internal static ScrollViewer? HorizontalTarget(DependencyObject? element)
     {
         while (element is not null)
         {

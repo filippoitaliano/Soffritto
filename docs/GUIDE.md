@@ -314,9 +314,22 @@ the note, “Reset vars” and “Destroy” (see “Docker environments”). Th
 together with the repository cards, so it always stays aligned with its column. A hidden column
 disappears completely from the grid, and the state survives a restart. In the window header, next
 to the app buttons, there is a chip per environment (number and dot, the activity in the
-tooltip): it stays visible even when scrolling horizontally. Clicking a chip shows or hides the
+tooltip): it stays visible wherever the columns are moved. Clicking a chip shows or hides the
 column, and showing it brings it into view; a hidden column has the crossed-out eye on its chip.
 After the chips, the “+” opens the “New Docker environment” panel.
+
+The panels (pull requests, notifications, Pomodoro, “New Docker environment”, Updates and the
+Setup) open in the centre of the window, which dims a little behind them. Dragging the header or an empty
+spot moves a panel, and dragging an edge or a corner resizes it (Updates, a few lines, has a fixed
+size). Place and size last until the panel closes: at the next opening it is back in the centre at
+its initial size.
+
+Each of them also shrinks to a small square, with the button next to its X: see-through, without header or
+scroll bars, in the bottom right corner, side by side with the other squares. It shows the top of the panel's content
+(the Pomodoro, its whole page zoomed out). With the mouse over it, it grows and becomes opaque; a click, or
+the button that opens the panel, brings it back where it was with what was typed in it. While it is small the
+other panels open and close as usual, and Esc or a click elsewhere leave it there.
+
 Every port is a pill with the number in a grey badge and the public host without `https://`: a
 click anywhere on the pill copies the URL. Whether it responds is told by the host dot: the pill
 writes “no response” in red only when that port's HTTP probe got no response.
@@ -332,10 +345,16 @@ the right acts as the signal: a click on a port copies the URL, a click on a mig
 `dotnet ef database update` up to it, with confirmation. With more actions each one has its own
 round button on the right.
 
-Every open column is 550 px wide, always: with few columns the leftover space stays empty on the
-right, and when the open columns do not fit in the window a horizontal scroll bar appears, which
-moves the columns with their environment cards. Holding the left button on the background between
-the cards and dragging scrolls the columns in both directions. Hidden columns take no space.
+Every open column is 550 px wide, always, and hidden columns take no space. The columns lie on a canvas without
+borders (`ZoomCanvas`), which opens at 100% with the first column in the top left corner:
+
+- **move**: drag the background between the cards with the left button, or anything with the middle one. The
+  wheel moves up and down, Shift + wheel sideways. A piece of the columns always stays in view;
+- **zoom**: Ctrl + wheel (or a touchpad's pinch) around the mouse, Ctrl++ and Ctrl+-, from 25% to 200%. The page's
+  dots follow;
+- **buttons at the bottom left**: zoom out, zoom in, show all the environments, back to the initial view (Ctrl+0).
+
+Zoom and position are not remembered: every launch starts from the initial view.
 
 Ctrl+G brings up a pixel-art kitten that strolls along the bottom edge of the columns' container or
 stops to wag its tail, doze and send hearts; pressing Ctrl+G again makes it disappear. It does not
@@ -376,7 +395,7 @@ preferences: Save, Import and the tabs with actions on configuration, Docker and
 locked for as long as the demo lasts. The demo works on a machine without clones, without a
 network and without the DevOps service. The kitten, if
 visible, comments on the fake alerts; Windows notifications stay quiet and on the way back report
-the news from the real environments. Pressing Ctrl+D again goes back to the real environments,
+the news from the real environments. Pressing Ctrl+D again, or clicking the “Demo” chip in the header, goes back to the real environments,
 which in the meantime have kept reading themselves; the frontend previews start over.
 
 At the bottom of every column is the preview of the environment's frontend, in a 16:9 frame usable

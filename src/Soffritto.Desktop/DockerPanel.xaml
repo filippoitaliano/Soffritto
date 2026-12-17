@@ -13,15 +13,15 @@
     <Style TargetType="CheckBox" BasedOn="{StaticResource FormCheckBox}" />
   </UserControl.Resources>
   <Grid>
-    <Border CornerRadius="22" Background="{DynamicResource Theme.PanelWarm}" />
-    <Border CornerRadius="22" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1,1,1,3" />
+    <local:PanelPage x:Name="Page" />
 
-    <DockPanel Margin="0,0,0,16">
-      <DockPanel DockPanel.Dock="Top" Margin="22,18,16,12">
+    <DockPanel Style="{StaticResource PanelBody}">
+      <DockPanel DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
         <Button DockPanel.Dock="Right"
                 Click="Close_Click"
                 ToolTip="Close (Esc)"
                 Style="{StaticResource CloseButton}" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource ShrinkButton}" />
         <Button DockPanel.Dock="Right"
                 Command="{Binding RefreshCreateCommand}"
                 ToolTip="Reload the suggested number and the branches of the source clones"
@@ -30,7 +30,7 @@
         <TextBlock Text="New Docker environment" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
       </DockPanel>
 
-      <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,4,0">
+      <ScrollViewer Style="{StaticResource PanelScroll}">
         <StackPanel Margin="16,0,12,4">
           <TextBlock Text="Worktrees from the source clones, database from the seed and the slot's containers. Creation details show up under “Logs” in the new environment's card."
                      TextWrapping="Wrap"
