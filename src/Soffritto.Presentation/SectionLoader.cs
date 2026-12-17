@@ -25,7 +25,9 @@ public sealed class SectionLoader
             running = true;
         }
 
-        _ = RunAsync(work);
+        // Off the caller's thread: up to its first real wait a read still starts processes and scans
+        // files, and a refresh of every environment, requested from the UI thread, would freeze the window.
+        _ = Task.Run(() => RunAsync(work));
     }
 
     private async Task RunAsync(Func<Task> work)
