@@ -17,6 +17,10 @@ public sealed class PlaywrightPreviewController(IReadOnlyList<FrontendPreviewVie
     private readonly PlaywrightDashboard dashboard = new();
     private readonly SemaphoreSlim wake = new(0);
     private CancellationTokenSource? streams;
+    private Uri? dashboardSocket;
+
+    // The previews that already have a connection; touched only by the loop.
+    private readonly HashSet<FrontendPreviewViewModel> connected = [];
 
     // There is one playwright-cli dashboard per machine: if one is already running (a "show" started
     // by hand or by Claude) ours exits immediately, and we retry only once that one closes.
@@ -97,6 +101,26 @@ public sealed class PlaywrightPreviewController(IReadOnlyList<FrontendPreviewVie
         {
             await StartAsync(localAppData, cancellationToken).ConfigureAwait(false);
         }
+
+        ConnectVisiblePreviews();
+    }
+
+    // Repeated every round: the column of a new Docker environment appears before its worktree
+    // exists, so its preview becomes visible only after the dashboard has started.
+    private void ConnectVisiblePreviews()
+    {
+        if (streams is not { } running || dashboardSocket is not { } socketUri || dashboardLocalAppData is not { } localAppData)
+        {
+            return;
+        }
+
+        foreach (var preview in previews.Where(p => p.Visibility == "Visible"))
+        {
+            if (connected.Add(preview))
+            {
+                _ = RunStreamAsync(preview, socketUri, localAppData, running.Token);
+            }
+        }
     }
 
     private async Task StartAsync(string localAppData, CancellationToken cancellationToken)
@@ -129,11 +153,7 @@ public sealed class PlaywrightPreviewController(IReadOnlyList<FrontendPreviewVie
 
         ShowReason("Connecting to the playwright-cli dashboard...");
         streams = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var current = previews;
-        foreach (var preview in current.Where(p => p.Visibility == "Visible"))
-        {
-            _ = RunStreamAsync(preview, socketUri, localAppData, streams.Token);
-        }
+        dashboardSocket = socketUri;
     }
 
     private async Task RunStreamAsync(FrontendPreviewViewModel preview, Uri socketUri, string localAppData, CancellationToken cancellationToken)
@@ -160,8 +180,8 @@ public sealed class PlaywrightPreviewController(IReadOnlyList<FrontendPreviewVie
     }
 
     /// <summary>
-    /// The previews after a column comes or goes. With connections already open we start over,
-    /// because each preview gets its connection only at startup.
+    /// The previews after a column comes or goes. With connections already open we start over:
+    /// that also closes the connection of a removed column.
     /// </summary>
     public void Replace(IReadOnlyList<FrontendPreviewViewModel> list)
     {
@@ -180,6 +200,8 @@ public sealed class PlaywrightPreviewController(IReadOnlyList<FrontendPreviewVie
     {
         var running = streams;
         streams = null;
+        dashboardSocket = null;
+        connected.Clear();
 
         try
         {
