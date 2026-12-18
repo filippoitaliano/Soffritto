@@ -48,6 +48,9 @@ public sealed class ZoomCanvas : Decorator
     private Drag? drag;
     private bool moving;
 
+    // A double click on the empty space alternates the two views, starting from the whole content.
+    private bool fitNext = true;
+
     public ZoomCanvas()
     {
         AddHandler(RequestBringIntoViewEvent, new RequestBringIntoViewEventHandler(OnBringIntoView));
@@ -134,6 +137,22 @@ public sealed class ZoomCanvas : Decorator
     protected override void OnPreviewMouseDown(MouseButtonEventArgs e)
     {
         base.OnPreviewMouseDown(e);
+        if (drag is null && e.ChangedButton == MouseButton.Left && e.ClickCount == 2 && ReferenceEquals(e.OriginalSource, this))
+        {
+            if (fitNext)
+            {
+                Fit();
+            }
+            else
+            {
+                Home();
+            }
+
+            fitNext = !fitNext;
+            e.Handled = true;
+            return;
+        }
+
         var starts = e.ChangedButton == MouseButton.Middle ? IsInside(e.OriginalSource) : e.ChangedButton == MouseButton.Left && ReferenceEquals(e.OriginalSource, this);
         if (drag is null && starts && CaptureMouse())
         {

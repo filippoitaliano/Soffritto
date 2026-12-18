@@ -352,7 +352,9 @@ borders (`ZoomCanvas`), which opens at 100% with the first column in the top lef
   wheel moves up and down, Shift + wheel sideways. A piece of the columns always stays in view;
 - **zoom**: Ctrl + wheel (or a touchpad's pinch) around the mouse, Ctrl++ and Ctrl+-, from 25% to 200%. The page's
   dots follow;
-- **buttons at the bottom left**: zoom out, zoom in, show all the environments, back to the initial view (Ctrl+0).
+- **buttons at the bottom left**: zoom out, zoom in, show all the environments, back to the initial view (Ctrl+0);
+- **double click** on the background between the cards: shows all the environments, the next one goes back to
+  the initial view, and so on in turn.
 
 Zoom and position are not remembered: every launch starts from the initial view.
 
