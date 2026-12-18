@@ -27,7 +27,7 @@
                 ToolTip="Reload the suggested number and the branches of the source clones"
                 Style="{StaticResource IconButton}"
                 Content="&#xE72C;" />
-        <TextBlock Text="New Docker environment" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
+        <TextBlock Text="New Docker environment" FontWeight="SemiBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
       </DockPanel>
 
       <ScrollViewer Style="{StaticResource PanelScroll}">
@@ -41,7 +41,7 @@
             <StackPanel>
               <StackPanel Style="{StaticResource FormField}">
                 <local:FieldLabel Text="Number" Info="The column number of the new environment. The first free one above the local environments is suggested." />
-                <TextBox Text="{Binding CreateNumber, UpdateSourceTrigger=PropertyChanged}" Width="64" HorizontalAlignment="Left" TextAlignment="Center" FontWeight="Bold" />
+                <TextBox Text="{Binding CreateNumber, UpdateSourceTrigger=PropertyChanged}" Width="64" HorizontalAlignment="Left" TextAlignment="Center" FontWeight="Medium" />
               </StackPanel>
               <local:FieldLabel Text="Repositories and branches"
                                 Info="Tick the repositories to include and pick a branch for each: a remote branch (marked ones are already in a worktree) or a new name, created from the development branch." />
@@ -67,7 +67,7 @@
               <DockPanel Margin="0,0,0,16">
                 <CheckBox DockPanel.Dock="Left" IsChecked="{Binding AssignPool}" Style="{StaticResource Switch}" Margin="0,0,12,0" />
                 <StackPanel>
-                  <TextBlock Text="Tunnel" FontWeight="Bold" Foreground="{DynamicResource Theme.TextStrong}" />
+                  <TextBlock Text="Tunnel" FontWeight="Medium" Foreground="{DynamicResource Theme.TextStrong}" />
                   <TextBlock Text="The environment claims a free tunnel from the pool: one port for the backend and one for the frontend, with anonymous access."
                              FontSize="12" Opacity="0.6" TextWrapping="Wrap" Margin="0,1,0,0" />
                 </StackPanel>

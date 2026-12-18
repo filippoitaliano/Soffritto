@@ -19,13 +19,13 @@
     <!-- Dark theme values: ApplyTheme replaces them according to the choice. -->
     <SolidColorBrush x:Key="Bg" Color="#131314" />
     <SolidColorBrush x:Key="Card" Color="#1E1F20" />
-    <SolidColorBrush x:Key="CardLine" Color="#3C4043" />
-    <SolidColorBrush x:Key="Tile" Color="#2D2F31" />
+    <SolidColorBrush x:Key="CardLine" Color="#2D2F31" />
+    <SolidColorBrush x:Key="Tile" Color="#282A2C" />
     <!-- The app button colors, redefined here: the meeting has its own theme, chosen at the start. -->
-    <SolidColorBrush x:Key="Theme.Control" Color="#2D2F31" />
-    <SolidColorBrush x:Key="Theme.ChipOutline" Color="#24FFFFFF" />
-    <SolidColorBrush x:Key="Theme.ButtonOutline" Color="#24FFFFFF" />
-    <SolidColorBrush x:Key="Theme.ButtonGlow" Color="#338AB4F8" />
+    <SolidColorBrush x:Key="Theme.Control" Color="#282A2C" />
+    <SolidColorBrush x:Key="Theme.ChipOutline" Color="#00FFFFFF" />
+    <SolidColorBrush x:Key="Theme.ButtonOutline" Color="#00FFFFFF" />
+    <SolidColorBrush x:Key="Theme.ButtonGlow" Color="#14E3E3E3" />
     <SolidColorBrush x:Key="Theme.TextSoft" Color="#C4C7C5" />
     <SolidColorBrush x:Key="Field" Color="#18191A" />
     <SolidColorBrush x:Key="Line" Color="#80868B" />
@@ -49,7 +49,7 @@
       <Setter Property="Background" Value="{DynamicResource Field}" />
       <Setter Property="Foreground" Value="{DynamicResource Text}" />
       <Setter Property="CaretBrush" Value="{DynamicResource Text}" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="TextAlignment" Value="Center" />
       <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
       <Setter Property="BorderThickness" Value="2" />
@@ -91,7 +91,7 @@
     <!-- Section label in the story card: FEATURE, USER STORY, DESCRIPTION. -->
     <Style x:Key="SectionLabel" TargetType="TextBlock" BasedOn="{StaticResource DimText}">
       <Setter Property="FontSize" Value="17" />
-      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontWeight" Value="Medium" />
     </Style>
 
     <!-- A work item number: a TextButton enlarged a little less than the others, to sit next to
@@ -107,7 +107,7 @@
       <Setter Property="ContentStringFormat" Value="{}{0}  ↗" />
     </Style>
 
-    <!-- In the points circle Nunito's large digits sit above the center of their line: they are
+    <!-- In the points circle the typeface's large digits sit above the center of their line: they are
          lowered to the circle's center, as measured on screen. -->
     <TranslateTransform x:Key="BigDigitsLift" Y="2.5" />
 
@@ -131,7 +131,7 @@
               </Style.Triggers>
             </Style>
           </Border.Style>
-          <TextBlock Text="{Binding Mark}" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Mark}" FontSize="20" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock.Style>
               <Style TargetType="TextBlock">
                 <Setter Property="Foreground" Value="{DynamicResource Dim}" />
@@ -151,14 +151,14 @@
           <TextBlock.Style>
             <Style TargetType="TextBlock">
               <Setter Property="Foreground" Value="{DynamicResource Dim}" />
-              <Setter Property="FontWeight" Value="SemiBold" />
+              <Setter Property="FontWeight" Value="Normal" />
               <Style.Triggers>
                 <DataTrigger Binding="{Binding IsDone}" Value="True">
                   <Setter Property="Foreground" Value="{DynamicResource Text}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                   <Setter Property="Foreground" Value="{Binding DataContext.PhaseColor, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-                  <Setter Property="FontWeight" Value="Bold" />
+                  <Setter Property="FontWeight" Value="Medium" />
                 </DataTrigger>
               </Style.Triggers>
             </Style>
@@ -234,16 +234,16 @@
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Text="Story points meeting" FontSize="24" Style="{StaticResource DimText}" VerticalAlignment="Center" />
               <Ellipse Visibility="{Binding TurnVisibility}" Width="6" Height="6" Fill="{DynamicResource Dim}" VerticalAlignment="Center" Margin="16,2,16,0" />
-              <TextBlock Text="{Binding StoryCounter}" Visibility="{Binding TurnVisibility}" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding StoryCounter}" Visibility="{Binding TurnVisibility}" FontSize="24" FontWeight="Normal" VerticalAlignment="Center" />
             </StackPanel>
           </DockPanel>
 
           <!-- Participants and theme. -->
           <StackPanel Grid.Row="1" Visibility="{Binding StartVisibility}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,50">
-            <TextBlock Text="Story points meeting" FontSize="76" FontWeight="Bold" HorizontalAlignment="Center" />
+            <TextBlock Text="Story points meeting" FontSize="76" FontWeight="Medium" HorizontalAlignment="Center" />
             <TextBlock Text="One turn per story: expert, description, thinking, vote" FontSize="28" Style="{StaticResource DimText}" HorizontalAlignment="Center" Margin="0,8,0,48" />
 
-            <TextBlock Text="Who's taking part?" FontSize="34" FontWeight="SemiBold" HorizontalAlignment="Center" />
+            <TextBlock Text="Who's taking part?" FontSize="34" FontWeight="Normal" HorizontalAlignment="Center" />
             <TextBlock Text="Initials can be changed: click a box and type" FontSize="20" Style="{StaticResource DimText}" HorizontalAlignment="Center" Margin="0,4,0,16" />
             <DockPanel HorizontalAlignment="Center" MaxWidth="1400">
               <Button DockPanel.Dock="Right" Command="{Binding MoreCommand}" IsEnabled="{Binding CanAdd}" ToolTip="Add a participant" Style="{StaticResource TvTextButton}" Width="26" Padding="0,0,0,2" FontSize="17" VerticalAlignment="Top" Margin="0,19,0,0" Content="+" />
@@ -324,7 +324,7 @@
             </Grid.ColumnDefinitions>
 
             <DockPanel Grid.Column="0" Margin="0,0,24,0">
-              <TextBlock DockPanel.Dock="Top" Text="Before we start" FontSize="52" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,16,24" />
+              <TextBlock DockPanel.Dock="Top" Text="Before we start" FontSize="52" FontWeight="Medium" HorizontalAlignment="Center" Margin="0,0,16,24" />
               <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,16,0">
                 <Button Command="{Binding BackCommand}" Style="{StaticResource TvTextButton}" Content="Back" />
                 <Button Command="{Binding BeginCommand}"
@@ -356,7 +356,7 @@
                   </Style>
                   <Style x:Key="StatValue" TargetType="TextBlock">
                     <Setter Property="FontSize" Value="80" />
-                    <Setter Property="FontWeight" Value="Bold" />
+                    <Setter Property="FontWeight" Value="Medium" />
                   </Style>
                 </UniformGrid.Resources>
                 <Border Style="{StaticResource StatTile}">
@@ -396,7 +396,7 @@
 
             <Border Grid.Column="1" Style="{StaticResource CardBorder}">
               <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="Stories up for estimation" FontSize="30" FontWeight="SemiBold" />
+                <TextBlock DockPanel.Dock="Top" Text="Stories up for estimation" FontSize="30" FontWeight="Normal" />
                 <TextBlock DockPanel.Dock="Top" Text="{Binding EstimatedDurationHint}" FontSize="20" Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,4,0,18" />
                 <Grid>
                   <TextBlock Visibility="{Binding NoStoriesVisibility}"
@@ -409,7 +409,7 @@
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
                           <DockPanel Margin="0,0,0,18">
-                            <TextBlock DockPanel.Dock="Left" Text="{Binding WorkItem}" Width="96" FontSize="22" FontWeight="SemiBold" Foreground="{Binding Color}" />
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding WorkItem}" Width="96" FontSize="22" FontWeight="Normal" Foreground="{Binding Color}" />
                             <StackPanel>
                               <TextBlock Text="{Binding Title}" FontSize="24" TextWrapping="Wrap" />
                               <TextBlock Text="{Binding Feature}" FontSize="18" Style="{StaticResource DimText}" TextWrapping="Wrap" />
@@ -495,7 +495,7 @@
                               Content="{Binding StoryId}" />
                       <TextBlock Text="{Binding StoryTitle}"
                                  FontSize="38"
-                                 FontWeight="SemiBold"
+                                 FontWeight="Normal"
                                  TextWrapping="Wrap"
                                  VerticalAlignment="Center"
                                  Margin="16,0,0,0" />
@@ -517,7 +517,7 @@
                        next and, with the stopwatch, pause. -->
                   <DockPanel Visibility="{Binding BeforeVotesVisibility}">
                     <StackPanel DockPanel.Dock="Top">
-                      <TextBlock Text="{Binding PhaseTitle}" Foreground="{Binding PhaseColor}" FontSize="42" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Center" />
+                      <TextBlock Text="{Binding PhaseTitle}" Foreground="{Binding PhaseColor}" FontSize="42" FontWeight="Medium" TextWrapping="Wrap" TextAlignment="Center" />
                       <TextBlock Text="{Binding PhaseHint}" FontSize="22" Style="{StaticResource DimText}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0" />
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center">
@@ -569,7 +569,7 @@
                         <TextBlock Text="{Binding ScaleText}"
                                    Visibility="{Binding ThinkingVisibility}"
                                    FontSize="40"
-                                   FontWeight="SemiBold"
+                                   FontWeight="Normal"
                                    Foreground="{DynamicResource ThinkingBrush}"
                                    HorizontalAlignment="Center" />
                       </Grid>
@@ -580,7 +580,7 @@
                       <Viewbox Visibility="{Binding StopwatchVisibility}" Stretch="Uniform" StretchDirection="DownOnly" Margin="0,14">
                         <Grid Width="220" Height="220">
                           <local:CountdownRing Ratio="{Binding TimeRatio}" Stroke="{Binding TimeColor}" Track="{DynamicResource Tile}" Thickness="12" />
-                          <TextBlock Text="{Binding TimeText}" Foreground="{DynamicResource Dim}" FontSize="64" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding TimeText}" Foreground="{DynamicResource Dim}" FontSize="64" FontWeight="Normal" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                       </Viewbox>
                     </Grid>
@@ -591,7 +591,7 @@
                        cancels. -->
                   <DockPanel Visibility="{Binding VotesVisibility}">
                     <StackPanel DockPanel.Dock="Top">
-                      <TextBlock Text="{Binding PhaseTitle}" Foreground="{DynamicResource VotesBrush}" FontSize="42" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Center" />
+                      <TextBlock Text="{Binding PhaseTitle}" Foreground="{DynamicResource VotesBrush}" FontSize="42" FontWeight="Medium" TextWrapping="Wrap" TextAlignment="Center" />
                       <TextBlock Text="{Binding VotesSummary}" FontSize="22" Style="{StaticResource DimText}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0" />
                     </StackPanel>
 
@@ -608,7 +608,7 @@
                           <ItemsControl.ItemTemplate>
                             <DataTemplate>
                               <StackPanel Width="96" Margin="5,0,5,8">
-                                <TextBlock Text="{Binding Label}" FontSize="18" FontWeight="SemiBold" Style="{StaticResource DimText}" HorizontalAlignment="Center" Margin="0,0,0,4" />
+                                <TextBlock Text="{Binding Label}" FontSize="18" FontWeight="Normal" Style="{StaticResource DimText}" HorizontalAlignment="Center" Margin="0,0,0,4" />
                                 <TextBox Text="{Binding VoteText, UpdateSourceTrigger=PropertyChanged}" Height="60" FontSize="32">
                                   <TextBox.Style>
                                     <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
@@ -658,7 +658,7 @@
                               </Style>
                             </Ellipse.Style>
                           </Ellipse>
-                          <TextBlock Text="{Binding SelectedPoints}" Foreground="{DynamicResource OnAccent}" FontSize="84" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransform="{StaticResource BigDigitsLift}" />
+                          <TextBlock Text="{Binding SelectedPoints}" Foreground="{DynamicResource OnAccent}" FontSize="84" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransform="{StaticResource BigDigitsLift}" />
                         </Grid>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
                           <Button Command="{Binding EditCommand}"
@@ -713,7 +713,7 @@
           <Grid Grid.Row="1" Visibility="{Binding FinishedVisibility}" Margin="48,24,48,44" Width="1200">
             <DockPanel>
               <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Center">
-                <TextBlock Text="Meeting over" FontSize="76" FontWeight="Bold" HorizontalAlignment="Center" />
+                <TextBlock Text="Meeting over" FontSize="76" FontWeight="Medium" HorizontalAlignment="Center" />
                 <TextBlock Text="{Binding FinishedSummary}" FontSize="32" Foreground="{DynamicResource VotesBrush}" HorizontalAlignment="Center" Margin="0,8,0,0" />
                 <TextBlock Text="{Binding FinishedDuration}" FontSize="24" Style="{StaticResource DimText}" HorizontalAlignment="Center" Margin="0,6,0,28" />
               </StackPanel>
@@ -732,7 +732,7 @@
                       <DataTemplate>
                         <DockPanel Margin="0,0,0,14">
                           <TextBlock DockPanel.Dock="Left" Text="{Binding WorkItem}" Width="110" FontSize="24" Style="{StaticResource DimText}" />
-                          <TextBlock DockPanel.Dock="Right" Text="{Binding Result}" FontSize="26" FontWeight="Bold" Margin="20,0,0,0">
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding Result}" FontSize="26" FontWeight="Medium" Margin="20,0,0,0">
                             <TextBlock.Style>
                               <Style TargetType="TextBlock">
                                 <Setter Property="Foreground" Value="{DynamicResource VotesBrush}" />

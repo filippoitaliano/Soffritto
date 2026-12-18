@@ -18,7 +18,7 @@
      headers expand through a transparent button underneath, not a MouseBinding; the
      rule between rows comes from AlternationIndex read in the DataTemplate, not from LaneGridRow; the
      scrollbar thumb appears with the mouse over the panel (ScrollBarFade is code); the font
-     is Segoe UI, because the app's Nunito and Codicons do not load in the VS process, and the icons
+     is Segoe UI, because the app's Google Sans Flex and Codicons do not load in the VS process, and the icons
      are Segoe Fluent Icons glyphs and not <vs:Image> (the reason is in UI/StatusViewModel.cs). The
      styles are reached with DynamicResource even from nested templates, where StaticResource in the
      Remote UI dialect is fragile. -->

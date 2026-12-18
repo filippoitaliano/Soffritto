@@ -13,7 +13,7 @@
     <DataTemplate x:Key="NotificationTemplate">
       <Border x:Name="Card"
               Background="{DynamicResource Theme.Surface}"
-              BorderBrush="{DynamicResource Theme.CardBorder}"
+              BorderBrush="{DynamicResource Theme.CardOutline}"
               BorderThickness="1"
               CornerRadius="18"
               Margin="0,0,0,8"
@@ -32,14 +32,14 @@
           <Border x:Name="Bar" Grid.Column="0" Background="{DynamicResource Theme.TagText}" CornerRadius="2" Margin="0,12" />
 
           <StackPanel x:Name="Body" Grid.Column="1" Margin="12,10,8,10">
-            <TextBlock Text="{Binding Text}" Foreground="{DynamicResource Theme.TagText}" FontWeight="Bold" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Text}" Foreground="{DynamicResource Theme.TagText}" FontWeight="Medium" TextWrapping="Wrap" />
             <TextBlock Text="{Binding Title}" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" Margin="0,3,0,0" />
             <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
               <TextBlock Text="{Binding When}" FontSize="11" Opacity="0.55" VerticalAlignment="Center" />
               <Border Visibility="{Binding ResolvedVisibility}"
                       Style="{StaticResource Tag}"
-                      Background="#1A34A853"
-                      BorderBrush="#4D34A853"
+                      Background="Transparent"
+                      BorderBrush="{DynamicResource Theme.OutlineVariant}"
                       Padding="5,0"
                       ToolTip="This work is no longer on Azure DevOps">
                 <TextBlock Text="Resolved" Style="{StaticResource TagText}" Foreground="{DynamicResource Theme.SuccessText}" FontSize="11" />
@@ -81,7 +81,7 @@
                 Visibility="{Binding DismissAllVisibility}"
                 ToolTip="Mark all notifications as read, without opening the PRs"
                 Style="{StaticResource AppButton}"
-                Tag="{StaticResource Energy.Green}"
+                Tag="{DynamicResource Theme.Accent}" Foreground="{DynamicResource Theme.OnPrimary}"
                 Content="&#xE73E;"
                 local:AppButton.Label="Mark all as read" />
         <Button DockPanel.Dock="Right"
@@ -89,11 +89,11 @@
                 Visibility="{Binding UndoDismissAllVisibility}"
                 ToolTip="Bring back the notifications just marked as read"
                 Style="{StaticResource AppButton}"
-                Tag="{StaticResource Energy.Yellow}" Foreground="{StaticResource Energy.OnYellow}"
+                Tag="{DynamicResource Theme.PrimaryContainer}" Foreground="{DynamicResource Theme.OnPrimaryContainer}"
                 Content="&#xE7A7;"
                 local:AppButton.Label="Undo" />
         <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="Notifications" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" />
+          <TextBlock Text="Notifications" FontWeight="SemiBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" />
           <TextBlock Text="{Binding Summary}" FontSize="12" Opacity="0.55" Margin="1,1,0,0" />
         </StackPanel>
       </DockPanel>

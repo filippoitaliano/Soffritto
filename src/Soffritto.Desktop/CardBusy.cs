@@ -7,8 +7,8 @@ using System.Windows.Threading;
 namespace Soffritto.Desktop;
 
 // Busy card: a soft slanted glow crosses the background from left to right, again and again. It rises
-// from the card's own tone into a hue and shifts to the neighbouring one before sinking back: blue to
-// violet, the app's sign that something is at work. The brush is the card's own while it is busy:
+// from the card's own tone and passes through three hues before sinking back: blue, purple and
+// pink, the app's sign that something is at work. The brush is the card's own while it is busy:
 // the Section style's brush is frozen and cannot be animated. When it turns off, the style comes back.
 //
 // The glow fades in from the card's colour and fades back out to it. An action is often a chain of
@@ -37,12 +37,12 @@ public static class CardBusy
 
     private static readonly TimeSpan LoopDuration = TimeSpan.FromSeconds(2.6);
 
-    // Where along the period the glow rises, peaks in its two hues and sinks back.
-    private static readonly double[] Offsets = [0, 0.25, 0.42, 0.58, 0.75, 1];
+    // Where along the period the glow rises, passes through its three hues and sinks back.
+    private static readonly double[] Offsets = [0, 0.22, 0.38, 0.5, 0.62, 0.78, 1];
     private static readonly TimeSpan FadeIn = TimeSpan.FromMilliseconds(350);
     private static readonly TimeSpan FadeOut = TimeSpan.FromMilliseconds(700);
 
-    /// <summary>How long the glow stay after the work ends, waiting for the next step of the same action.</summary>
+    /// <summary>How long the glow stays after the work ends, waiting for the next step of the same action.</summary>
     public static readonly TimeSpan Hold = TimeSpan.FromMilliseconds(500);
 
     // How many status dots inside the card are loading: any one of them makes the whole card busy.
@@ -53,8 +53,8 @@ public static class CardBusy
         new PropertyMetadata(0));
 
     /// <summary>
-    /// Prefix of the three theme colours of the glow: <c>{Palette}Light</c> at rest, <c>{Palette}Warm</c>
-    /// and <c>{Palette}Shift</c> for its two hues. The default is the cards' own; a layer over another
+    /// Prefix of the four theme colours of the glow: <c>{Palette}Light</c> at rest, <c>{Palette}Warm</c>,
+    /// <c>{Palette}Shift</c> and <c>{Palette}Spark</c> for its three hues. The default is the cards' own; a layer over another
     /// background names its own tones.
     /// </summary>
     public static readonly DependencyProperty PaletteProperty = DependencyProperty.RegisterAttached(
@@ -155,11 +155,12 @@ public static class CardBusy
             hold.Stop();
             fadeOut++;
 
-            // The shades come from the theme (Theme.BusyLight/BusyWarm/BusyShift, or the border's Palette), day or night.
+            // The shades come from the theme (Theme.BusyLight/BusyWarm/BusyShift/BusySpark, or the border's Palette), day or night.
             var palette = GetPalette(border);
             var light = border.TryFindResource(palette + "Light") as Color? ?? Colors.White;
             var warm = border.TryFindResource(palette + "Warm") as Color? ?? light;
             var shift = border.TryFindResource(palette + "Shift") as Color? ?? warm;
+            var spark = border.TryFindResource(palette + "Spark") as Color? ?? shift;
 
             if (brush is null)
             {
@@ -168,7 +169,7 @@ public static class CardBusy
                 border.Background = brush;
             }
 
-            Animate(brush, [light, light, warm, shift, light, light], FadeIn, completed: null);
+            Animate(brush, [light, light, warm, shift, spark, light, light], FadeIn, completed: null);
         }
 
         public void HideLater()
@@ -188,7 +189,7 @@ public static class CardBusy
             }
 
             var generation = ++fadeOut;
-            Animate(brush, [baseColor, baseColor, baseColor, baseColor, baseColor, baseColor], FadeOut, () =>
+            Animate(brush, [.. Enumerable.Repeat(baseColor, Offsets.Length)], FadeOut, () =>
             {
                 // A Show in the meantime bumped the generation: the glow stays.
                 if (generation == fadeOut && !IsEffectivelyBusy(border))

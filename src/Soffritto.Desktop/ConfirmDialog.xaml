@@ -15,13 +15,13 @@
         UseLayoutRounding="True"
         FontSize="14"
         FontFamily="{StaticResource Rounded}"
-        FontWeight="SemiBold"
+        FontWeight="Normal"
         Foreground="{DynamicResource Theme.Text}">
   <Border Margin="28"
           MinWidth="420"
           MaxWidth="640"
           CornerRadius="22"
-          BorderBrush="{DynamicResource Theme.CardBorder}"
+          BorderBrush="{DynamicResource Theme.CardOutline}"
           BorderThickness="1"
           Background="{DynamicResource Theme.Panel}"
           MouseLeftButtonDown="Card_MouseLeftButtonDown">
@@ -37,7 +37,7 @@
                    Foreground="{DynamicResource Theme.WarningText}"
                    VerticalAlignment="Center"
                    Margin="0,0,10,0" />
-        <TextBlock x:Name="TitleText" FontWeight="ExtraBold" FontSize="18" Foreground="{DynamicResource Theme.TextStrong}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <TextBlock x:Name="TitleText" FontWeight="SemiBold" FontSize="18" Foreground="{DynamicResource Theme.TextStrong}" TextWrapping="Wrap" VerticalAlignment="Center" />
       </DockPanel>
       <TextBlock x:Name="DescriptionText"
                  DockPanel.Dock="Top"
@@ -49,14 +49,14 @@
       <!-- Cancel is the default button, Enter included: confirmations guard write actions. -->
       <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
         <Button x:Name="CancelButton" IsCancel="True" IsDefault="True" Style="{StaticResource TextButton}" Margin="0" />
-        <Button x:Name="ConfirmButton" Click="Confirm_Click" Style="{StaticResource TextButton}" Background="{StaticResource Energy.Red}" local:AppButton.Glow="#4DFFFFFF" Foreground="White" Margin="8,0,0,0" />
+        <Button x:Name="ConfirmButton" Click="Confirm_Click" Style="{StaticResource TextButton}" Background="{DynamicResource Theme.Error}" local:AppButton.Glow="{DynamicResource Theme.OnPrimaryHover}" Foreground="{DynamicResource Theme.OnError}" Margin="8,0,0,0" />
       </StackPanel>
       <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="440" Focusable="False" local:ScrollEdgeFade.Surface="{DynamicResource Theme.Panel}">
         <ItemsControl x:Name="ListsControl" Focusable="False">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <StackPanel Margin="0,14,0,0">
-                <TextBlock Text="{Binding Heading}" FontWeight="Bold" FontSize="12.5" Opacity="0.7" Margin="2,0,0,6" />
+                <TextBlock Text="{Binding Heading}" FontWeight="Medium" FontSize="12.5" Opacity="0.7" Margin="2,0,0,6" />
                 <local:LaneGrid ItemsSource="{Binding Rows}">
                   <local:LaneGrid.ItemTemplate>
                     <DataTemplate>

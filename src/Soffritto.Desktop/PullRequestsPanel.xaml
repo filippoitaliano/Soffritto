@@ -11,7 +11,7 @@
     <!-- The blue of to-do actions: the same shade for bar, text and chip. -->
 
     <Style x:Key="SectionTitle" TargetType="TextBlock">
-      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontWeight" Value="Medium" />
       <Setter Property="FontSize" Value="16" />
     </Style>
 
@@ -74,8 +74,8 @@
               <Border DockPanel.Dock="Left"
                       Visibility="{Binding DraftVisibility}"
                       Style="{StaticResource Tag}"
-                      Background="#1AD13438"
-                      BorderBrush="#4DD13438"
+                      Background="Transparent"
+                      BorderBrush="{DynamicResource Theme.OutlineVariant}"
                       Padding="5,0"
                       Margin="0,0,6,0">
                 <TextBlock Text="Draft" Style="{StaticResource TagText}" Foreground="{DynamicResource Theme.ErrorText}" FontSize="11" />
@@ -86,7 +86,7 @@
                        Visibility="{Binding TodoVisibility}"
                        Foreground="{DynamicResource Theme.TagText}"
                        FontSize="12"
-                       FontWeight="Bold"
+                       FontWeight="Medium"
                        TextWrapping="Wrap"
                        Margin="0,3,0,0" />
           </StackPanel>
@@ -114,7 +114,7 @@
            repository cards' moving glow and, when it ends, clears its value to give it back. -->
       <Border x:Name="Card"
               local:CardBusy.IsBusy="{Binding IsBusy}"
-              BorderBrush="{DynamicResource Theme.CardBorder}"
+              BorderBrush="{DynamicResource Theme.CardOutline}"
               BorderThickness="1"
               CornerRadius="18"
               Margin="0,0,0,10">
@@ -228,7 +228,7 @@
                 Content="Refresh" />
         <StackPanel VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal">
-            <TextBlock Text="Pull request" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" />
+            <TextBlock Text="Pull request" FontWeight="SemiBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" />
             <local:StatusDot Color="{Binding StatusColor}" IsLoading="{Binding IsLoading}" ToolTip="{Binding StatusLine}" Margin="4,-6,-6,-6" />
           </StackPanel>
         </StackPanel>

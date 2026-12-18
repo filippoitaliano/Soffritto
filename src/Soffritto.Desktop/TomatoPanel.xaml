@@ -20,14 +20,14 @@
                 Style="{StaticResource IconButton}"
                 Content="&#xE8A7;" />
         <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="Pomodoro" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" />
+          <TextBlock Text="Pomodoro" FontWeight="SemiBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" />
           <TextBlock Text="garden.filippoitaliano.com" FontSize="12" Opacity="0.55" Margin="1,1,0,0" />
         </StackPanel>
       </DockPanel>
 
       <!-- Page frame: the same border as the cards; the WebView's corners are clipped
            by Clip (TomatoPanel.xaml.cs), because Border does not clip its children. -->
-      <Border CornerRadius="18" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1" Background="{DynamicResource Theme.Surface}">
+      <Border CornerRadius="18" BorderBrush="{DynamicResource Theme.CardOutline}" BorderThickness="1" Background="{DynamicResource Theme.Surface}">
         <Border.Style>
           <Style TargetType="Border">
             <Setter Property="Margin" Value="16,0" />

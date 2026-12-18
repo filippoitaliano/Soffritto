@@ -17,20 +17,20 @@
         UseLayoutRounding="True"
         FontSize="14"
         FontFamily="{StaticResource Rounded}"
-        FontWeight="SemiBold"
+        FontWeight="Normal"
         Foreground="{DynamicResource Theme.Text}"
         Background="{DynamicResource Theme.WindowBackground}">
   <Window.Resources>
-    <!-- Service start/stop (Tag = the group's IsStop): standard grey when it starts, Energy.Blue
+    <!-- Service start/stop (Tag = the group's IsStop): standard grey when it starts, the primary
          when it stops, so what is running and needs stopping stands out at a glance without the
-         weight of the alert red. The template is IconButton's, with a white hover veil over the
-         blue instead of the tinted one over the grey. -->
+         weight of the alert red. The template is IconButton's, with its own state layer over the
+         primary instead of the neutral one over the grey. -->
     <Style x:Key="ServiceToggle" TargetType="Button" BasedOn="{StaticResource IconButton}">
       <Style.Triggers>
         <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
-          <Setter Property="Background" Value="{StaticResource Energy.Blue}" />
-          <Setter Property="local:AppButton.Glow" Value="#4DFFFFFF" />
-          <Setter Property="Foreground" Value="White" />
+          <Setter Property="Background" Value="{DynamicResource Theme.Accent}" />
+          <Setter Property="local:AppButton.Glow" Value="{DynamicResource Theme.OnPrimaryHover}" />
+          <Setter Property="Foreground" Value="{DynamicResource Theme.OnPrimary}" />
         </DataTrigger>
       </Style.Triggers>
     </Style>
@@ -76,7 +76,7 @@
 
     <Style x:Key="GroupCaption" TargetType="TextBlock">
       <Setter Property="FontSize" Value="10" />
-      <Setter Property="FontWeight" Value="ExtraBold" />
+      <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Foreground" Value="{DynamicResource Theme.BarText}" />
       <Setter Property="Opacity" Value="0.65" />
       <Setter Property="Height" Value="13" />
@@ -87,14 +87,14 @@
     <!-- Machine resources box in the header: label, bar and value. -->
     <Style x:Key="MeterLabel" TargetType="TextBlock">
       <Setter Property="FontSize" Value="11" />
-      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontWeight" Value="Medium" />
       <Setter Property="Opacity" Value="0.6" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
     <Style x:Key="MeterValue" TargetType="TextBlock">
       <Setter Property="FontSize" Value="12" />
-      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontWeight" Value="Medium" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
@@ -164,9 +164,9 @@
       </Style.Triggers>
     </Style>
 
-    <!-- Column header note: a dashed sticky note at least two lines tall, text centered
-         horizontally and vertically, up to four visible lines and then scrolling. The border
-         turns solid green while typing. The minimum height is on the box and not on the lines
+    <!-- Column header note: a softly filled box at least two lines tall, text centered
+         horizontally and vertically, up to four visible lines and then scrolling. An outline
+         appears under the mouse and turns primary while typing. The minimum height is on the box and not on the lines
          (MinLines): with MinLines the text area would be two lines tall and a one-line note
          would stay at the top. Transparent background because the placeholder sits beneath it,
          centered the same way. -->
@@ -190,11 +190,10 @@
           <ControlTemplate TargetType="TextBox">
             <Grid Background="{TemplateBinding Background}">
               <Rectangle x:Name="Frame"
-                         RadiusX="10"
-                         RadiusY="10"
+                         RadiusX="12"
+                         RadiusY="12"
                          Stroke="{DynamicResource Theme.NoteFrame}"
                          StrokeThickness="1.2"
-                         StrokeDashArray="4 3"
                          SnapsToDevicePixels="True" />
               <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
             </Grid>
@@ -204,7 +203,6 @@
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter TargetName="Frame" Property="Stroke" Value="{DynamicResource Theme.Accent}" />
-                <Setter TargetName="Frame" Property="StrokeDashArray" Value="{x:Null}" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -219,7 +217,7 @@
     <!-- The plate under each environment tag: transparent in the row, the card's surface in the
          hover copy (the ContentPresenter's Tag), so the copy's translucent tags hide the buttons. -->
     <Style x:Key="TagPlate" TargetType="Border">
-      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Margin" Value="4,0,0,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Background" Value="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentPresenter}}" />
@@ -246,8 +244,8 @@
           <Border.Style>
             <Style TargetType="Border" BasedOn="{StaticResource Tag}">
               <Setter Property="Margin" Value="0" />
-              <Setter Property="Background" Value="#1A7C3AED" />
-              <Setter Property="BorderBrush" Value="#4D7C3AED" />
+              <Setter Property="Background" Value="Transparent" />
+              <Setter Property="BorderBrush" Value="{DynamicResource Theme.OutlineVariant}" />
               <Setter Property="TextElement.Foreground" Value="{DynamicResource Theme.DockerTagText}" />
             </Style>
           </Border.Style>
@@ -263,8 +261,8 @@
           <Border.Style>
             <Style TargetType="Border" BasedOn="{StaticResource Tag}">
               <Setter Property="Margin" Value="0" />
-              <Setter Property="Background" Value="#1A808080" />
-              <Setter Property="BorderBrush" Value="#4D808080" />
+              <Setter Property="Background" Value="Transparent" />
+              <Setter Property="BorderBrush" Value="{DynamicResource Theme.OutlineVariant}" />
               <Setter Property="TextElement.Foreground" Value="{DynamicResource Theme.NeutralTagText}" />
             </Style>
           </Border.Style>
@@ -276,8 +274,8 @@
           <Border.Style>
             <Style TargetType="Border" BasedOn="{StaticResource Tag}">
               <Setter Property="Margin" Value="0" />
-              <Setter Property="Background" Value="#1A808080" />
-              <Setter Property="BorderBrush" Value="#4D808080" />
+              <Setter Property="Background" Value="Transparent" />
+              <Setter Property="BorderBrush" Value="{DynamicResource Theme.OutlineVariant}" />
               <Setter Property="TextElement.Foreground" Value="{DynamicResource Theme.NeutralTagText}" />
             </Style>
           </Border.Style>
@@ -341,7 +339,7 @@
          The background is opaque: neither the page's dots nor the Ctrl+T scenery show through. -->
     <Style x:Key="Section" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource Theme.CardBackground}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Theme.CardBorder}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Theme.CardOutline}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="20" />
       <Setter Property="Padding" Value="14,8" />
@@ -443,7 +441,7 @@
           <DockPanel Visibility="{Binding StageVisibility}" ToolTip="{Binding Path}">
             <local:StatusDot DockPanel.Dock="Right" Color="{Binding StageColor}" IsLoading="{Binding IsStageWorking}" ToolTip="{Binding StageText}" />
             <TextBlock DockPanel.Dock="Left" Text="&#xEA68;" FontFamily="{StaticResource Codicons}" FontSize="16" Style="{StaticResource CardIcon}" />
-            <TextBlock Text="{Binding Clone}" FontWeight="Bold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="6,0,0,0" />
+            <TextBlock Text="{Binding Clone}" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="6,0,0,0" />
           </DockPanel>
 
           <!-- Folder missing or unreadable by git: the same form whatever the cause; the environment header counts it. -->
@@ -451,7 +449,7 @@
             <local:StatusDot DockPanel.Dock="Right" Color="{Binding ProblemColor}" VerticalAlignment="Top" Margin="0,5,0,0" />
             <TextBlock DockPanel.Dock="Left" Text="&#xEA6C;" FontFamily="{StaticResource Codicons}" FontSize="16" Style="{StaticResource CardIcon}" Foreground="{DynamicResource Theme.WarningText}" VerticalAlignment="Top" Margin="0,2,0,0" />
             <StackPanel Margin="6,0,8,0">
-              <TextBlock Text="{Binding Clone}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding Clone}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
               <TextBlock Text="{Binding ProblemText}" ToolTip="{Binding ProblemToolTip}" FontSize="12" Foreground="{DynamicResource Theme.WarningText}" Margin="0,2,0,0" />
               <TextBlock Text="{Binding Path}" ToolTip="{Binding Path}" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
             </StackPanel>
@@ -613,7 +611,7 @@
                            Visibility="{Binding UpstreamWarningVisibility}"
                            Foreground="#C42B1C"
                            FontSize="12"
-                           FontWeight="Bold" />
+                           FontWeight="Medium" />
                 <TextBlock DockPanel.Dock="Right"
                            Text="·"
                            Visibility="{Binding UpstreamWarningVisibility}"
@@ -738,7 +736,7 @@
                              Style="{StaticResource CardTitle}">
                     <TextBlock.ToolTip>
                       <StackPanel>
-                        <TextBlock Text="{Binding Header}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Header}" FontWeight="Normal" />
                         <TextBlock Text="{Binding HeaderToolTip}" />
                       </StackPanel>
                     </TextBlock.ToolTip>
@@ -1034,7 +1032,7 @@
                      with a short animation instead of a jump. -->
                 <local:SmoothWidth>
                   <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding Number}" FontWeight="ExtraBold" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Number}" FontWeight="SemiBold" VerticalAlignment="Center" />
                     <TextBlock Text="&#xE81E;" Visibility="{Binding KindBadgeVisibility}" Foreground="{DynamicResource Theme.BarDocker}" Style="{StaticResource ChipGlyph}" />
                     <TextBlock Text="&#xE72E;" Visibility="{Binding ProtectedDatabaseVisibility}" Foreground="{DynamicResource Theme.BarProtectedDatabase}" Style="{StaticResource ChipGlyph}" />
                     <!-- The status dot always last, on the right edge of the chip. -->
@@ -1055,7 +1053,7 @@
                 Margin="0"
                 Padding="11,0,11,0"
                 VerticalAlignment="Center"
-                FontWeight="Bold"
+                FontWeight="Medium"
                 Content="+" />
           </StackPanel>
           </local:ShrinkBox>
@@ -1125,7 +1123,7 @@
                   ToolTipService.InitialShowDelay="100"
                   AutomationProperties.Name="Updates">
             <StackPanel Orientation="Horizontal">
-              <TextBlock Text="{Binding InstalledVersion}" FontWeight="ExtraBold" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding InstalledVersion}" FontWeight="SemiBold" VerticalAlignment="Center" />
               <local:StatusDot Color="{Binding Color}" IsLoading="{Binding IsBusy}" DotSize="8" Width="8" Height="8" Margin="6,0,0,0" />
             </StackPanel>
           </Button>
@@ -1151,7 +1149,7 @@
                   local:AppButton.Badge="{Binding Docker.MissingBadge}" />
         </StackPanel>
         </StackPanel>
-        <!-- Only in demo mode (Ctrl+D): an Energy.Yellow chip, the one spot of colour among the grey
+        <!-- Only in demo mode (Ctrl+D): a yellow chip, the one spot of colour among the grey
              ones, so nobody takes the made-up data for real. A click leaves the demo. -->
         <StackPanel Visibility="{Binding DemoVisibility}"
                     VerticalAlignment="Center"
@@ -1162,15 +1160,15 @@
                   ToolTip="Demo mode: the data is made up and the actions do nothing. Click here or press Ctrl+D to go back to your environments."
                   ToolTipService.InitialShowDelay="100"
                   Style="{StaticResource BarButton}"
-                  Background="{StaticResource Energy.Yellow}"
+                  Background="#FFE08A"
                   Foreground="{StaticResource Energy.OnYellow}"
-                  local:AppButton.Glow="#4DFFFFFF"
+                  local:AppButton.Glow="#14000000"
                   Margin="0"
                   Padding="8,1,9,0"
                   AutomationProperties.Name="Exit demo mode">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="&#xE7FC;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="14" VerticalAlignment="Center" Margin="0,0,6,0" />
-              <TextBlock Text="Demo" FontWeight="ExtraBold" VerticalAlignment="Center" />
+              <TextBlock Text="Demo" FontWeight="SemiBold" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
         </StackPanel>
@@ -1223,7 +1221,7 @@
                          panel's cards: the thicker border eats into the margin, so the content does not move. -->
                     <Border x:Name="EnvironmentCard"
                             Style="{StaticResource Section}"
-                            BorderBrush="{DynamicResource Theme.CardBorder}"
+                            BorderBrush="{DynamicResource Theme.CardOutline}"
                             local:CardBusy.IsBusy="{Binding IsHeaderBusy}">
                       <StackPanel>
                         <DockPanel Style="{StaticResource CardHeader}" Cursor="Arrow">
@@ -1254,7 +1252,7 @@
                                   Tag="{Binding Tools.Stack.IsStop}"
                                   Style="{StaticResource ServiceToggle}"
                                   Content="{Binding Tools.Stack.ToggleGlyph}" />
-                          <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" FontWeight="ExtraBold" FontSize="15" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
+                          <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
                           <ContentControl Panel.ZIndex="1" DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource EnvironmentTags}" Focusable="False" IsTabStop="False" VerticalAlignment="Center" />
                         </DockPanel>
                         <ContentControl Content="{Binding}" ContentTemplate="{StaticResource MatchedWorkList}" Focusable="False" IsTabStop="False" />
@@ -1263,7 +1261,7 @@
                         <local:Reveal Shown="{Binding LifecycleVisibility}">
                           <local:FlashCard Kind="Progress" Margin="0,6,0,0">
                             <StackPanel>
-                              <TextBlock Text="{Binding LifecycleTitle}" FontWeight="Bold" />
+                              <TextBlock Text="{Binding LifecycleTitle}" FontWeight="Medium" />
                               <TextBlock Text="{Binding LifecycleLabel}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
                               <ProgressBar Value="{Binding LifecyclePercent, Mode=OneWay}" Foreground="{Binding LifecycleColor}" Style="{StaticResource ProgressTrack}" />
                             </StackPanel>
@@ -1288,7 +1286,7 @@
                         </local:Reveal>
                         <!-- Free-form environment note, shared with the VSIX: typed here, it saves
                              itself. The placeholder sits under the transparent box. -->
-                        <Border Margin="0,6,0,2" CornerRadius="10" Background="{DynamicResource Theme.Note}">
+                        <Border Margin="0,6,0,2" CornerRadius="12" Background="{DynamicResource Theme.Note}">
                           <Grid>
                             <!-- While typing the placeholder disappears: the centered caret would land in the middle of it. -->
                             <TextBlock Text="Note"
@@ -1317,7 +1315,7 @@
                                  port for each repository that exposes one. -->
                             <TextBlock Text="Tunnel"
                                        FontSize="12"
-                                       FontWeight="Bold"
+                                       FontWeight="Medium"
                                        Foreground="{DynamicResource Theme.TextStrong}"
                                        VerticalAlignment="Center"
                                        ToolTip="{Binding TunnelToolTip}"
@@ -1404,7 +1402,7 @@
                 Margin="13"
                 CornerRadius="14"
                 Background="{DynamicResource Theme.Surface}"
-                BorderBrush="{DynamicResource Theme.CardBorder}"
+                BorderBrush="{DynamicResource Theme.CardOutline}"
                 BorderThickness="1">
           <Border.Resources>
             <Style x:Key="ZoomButton" TargetType="Button" BasedOn="{StaticResource LaneActionButton}">
@@ -1442,7 +1440,7 @@
         <StackPanel HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Visibility="{Binding EmptyVisibility}">
-          <TextBlock Text="No environments configured" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Theme.TextStrong}" HorizontalAlignment="Center" />
+          <TextBlock Text="No environments configured" FontSize="19" FontWeight="Medium" Foreground="{DynamicResource Theme.TextStrong}" HorizontalAlignment="Center" />
           <TextBlock Text="Open the setup to choose repositories, folders and the number of environments." Opacity="0.7" Margin="0,4,0,0" HorizontalAlignment="Center" />
         </StackPanel>
       </local:RoundedStage>
@@ -1563,12 +1561,12 @@
         <StackPanel>
           <DockPanel Style="{StaticResource CardHeader}" Cursor="Arrow">
             <local:StatusDot DockPanel.Dock="Right" Color="{Binding StatusColor}" IsLoading="{Binding IsHeaderBusy}" ToolTip="{Binding StatusLine}" />
-            <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" FontWeight="ExtraBold" FontSize="15" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
+            <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
             <ContentControl Panel.ZIndex="1" DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource EnvironmentTags}" Focusable="False" IsTabStop="False" VerticalAlignment="Center" />
           </DockPanel>
           <ContentControl Content="{Binding}" ContentTemplate="{StaticResource MatchedWorkList}" Focusable="False" IsTabStop="False" />
 
-          <Border Margin="0,6,0,2" CornerRadius="10" Background="{DynamicResource Theme.Note}">
+          <Border Margin="0,6,0,2" CornerRadius="12" Background="{DynamicResource Theme.Note}">
             <Grid>
               <TextBlock Text="No note" Visibility="{Binding NotePlaceholderVisibility}" Style="{StaticResource NotePlaceholder}" />
               <TextBox Text="{Binding Note, Mode=OneWay}"

@@ -50,16 +50,16 @@ public partial class StoryPointsMeetingPanel : UserControl
 
         // The app's neutrals (ThemeLight/ThemeDark), a step stronger where the TV needs it:
         // the borders of boxes and pills at least 3:1 on the card, text at least 4.5:1.
-        Set("Bg", light ? "#F3F5F9" : "#131314");
+        Set("Bg", light ? "#F0F4F9" : "#131314");
         Set("Card", light ? "#FFFFFF" : "#1E1F20");
-        Set("CardLine", light ? "#D3DAE3" : "#3C4043");
-        Set("Tile", light ? "#E7ECF3" : "#2D2F31");
-        Set("Theme.Control", light ? "#E7ECF3" : "#2D2F31");
-        Set("Theme.ChipOutline", light ? "#1A000000" : "#24FFFFFF");
-        Set("Theme.ButtonOutline", light ? "#24000000" : "#24FFFFFF");
-        Set("Theme.ButtonGlow", light ? "#2E2A6FF0" : "#338AB4F8");
+        Set("CardLine", light ? "#DDE3EA" : "#2D2F31");
+        Set("Tile", light ? "#E9EEF6" : "#282A2C");
+        Set("Theme.Control", light ? "#E9EEF6" : "#282A2C");
+        Set("Theme.ChipOutline", light ? "#00000000" : "#00FFFFFF");
+        Set("Theme.ButtonOutline", light ? "#00000000" : "#00FFFFFF");
+        Set("Theme.ButtonGlow", light ? "#141F1F1F" : "#14E3E3E3");
         Set("Theme.TextSoft", light ? "#444746" : "#C4C7C5");
-        Set("Field", light ? "#FAFBFD" : "#18191A");
+        Set("Field", light ? "#F8FAFD" : "#18191A");
         Set("Line", light ? "#8A929E" : "#80868B");
         Set("Text", light ? "#1F1F1F" : "#F1F3F4");
         Set("Dim", light ? "#5F6368" : "#9AA0A6");

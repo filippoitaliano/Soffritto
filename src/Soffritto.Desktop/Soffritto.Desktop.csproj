@@ -58,10 +58,10 @@
     <!-- VS Code Codicons (@vscode/codicons 0.0.45, CC BY 4.0, license next to the font): git
          icons matching Visual Studio's, which Segoe Fluent Icons lacks. -->
     <Resource Include="Fonts\codicon.ttf" />
-    <!-- Nunito (SIL OFL 1.1, license next to the fonts), the rounded typeface of the playful style:
+    <!-- Google Sans Flex (SIL OFL 1.1, license next to the fonts), the typeface of the whole app:
          four static weights from Google Fonts, because WPF uses only one weight of the variable
          font and fakes the bold. -->
-    <Resource Include="Fonts\Nunito-*.ttf" />
+    <Resource Include="Fonts\GoogleSansFlex-*.ttf" />
   </ItemGroup>
 
 </Project>

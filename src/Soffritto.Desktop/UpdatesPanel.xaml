@@ -11,13 +11,13 @@
     <!-- Label and value the same size, so they share the baseline. -->
     <Style x:Key="RowLabel" TargetType="TextBlock">
       <Setter Property="FontSize" Value="13" />
-      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontWeight" Value="Medium" />
       <Setter Property="Opacity" Value="0.6" />
       <Setter Property="Margin" Value="0,0,16,6" />
     </Style>
     <Style x:Key="RowValue" TargetType="TextBlock">
       <Setter Property="FontSize" Value="13" />
-      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontWeight" Value="Medium" />
       <Setter Property="Margin" Value="0,0,0,6" />
     </Style>
   </UserControl.Resources>
@@ -31,7 +31,7 @@
                 ToolTip="Close (Esc)"
                 Style="{StaticResource CloseButton}" />
         <Button DockPanel.Dock="Right" Style="{StaticResource ShrinkButton}" />
-        <TextBlock Text="Updates" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
+        <TextBlock Text="Updates" FontWeight="SemiBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
       </DockPanel>
 
       <StackPanel>
@@ -85,7 +85,7 @@
                   Visibility="{Binding ReadyVisibility}"
                   ToolTip="Close the app, install the new version and open it again"
                   Style="{StaticResource AppButton}"
-                  Tag="{StaticResource Energy.Green}"
+                  Tag="{DynamicResource Theme.Accent}" Foreground="{DynamicResource Theme.OnPrimary}"
                   Content="&#xE777;"
                   Margin="0,0,10,0"
                   local:AppButton.Label="Restart and update" />

@@ -91,7 +91,7 @@ public class FramePanel : Decorator
         var color = frame!.Color;
         var dark = ThemeManager.IsDark;
         surface.Color = dark ? Mix(color, Colors.White, DarkLift) : Mix(color, Ivory, LightLift);
-        line.Color = dark ? Mix(surface.Color, Colors.White, 0.14) : Mix(color, Colors.Black, 0.13);
+        line.Color = dark ? Mix(surface.Color, Colors.White, 0.08) : Mix(color, Colors.Black, 0.05);
     }
 
     private static Color Mix(Color from, Color to, double share) => Color.FromRgb(

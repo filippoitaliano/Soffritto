@@ -17,7 +17,7 @@ public sealed class PreviewOverlay : Grid
     private readonly ContentControl host = new();
     private readonly TextBlock title = new()
     {
-        FontWeight = FontWeights.Bold,
+        FontWeight = FontWeights.Medium,
         FontSize = 14,
         VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis,

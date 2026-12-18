@@ -14,79 +14,103 @@
     <!-- Git icons (branch, fetch, pull) drawn as in Visual Studio: they come from the embedded
          Codicons font, the rest of the icons stay Segoe Fluent Icons. -->
     <FontFamily x:Key="Codicons">pack://application:,,,/Fonts/#codicon</FontFamily>
-    <FontFamily x:Key="Rounded">pack://application:,,,/Fonts/#Nunito</FontFamily>
+    <FontFamily x:Key="Rounded">pack://application:,,,/Fonts/#Google Sans Flex</FontFamily>
 
-    <!-- Energy: the colour of what is alive (app buttons, primary and running actions, a card at
-         work). Each hue shifts towards its brighter neighbour instead of a lighter tint of itself:
-         blue to periwinkle, green to cyan, yellow to light pink, red to pink. The neutral surfaces
-         are in the Theme* files; these are the same by day and by night. -->
-    <LinearGradientBrush x:Key="Energy.Blue" StartPoint="0,0" EndPoint="1,1">
+    <!-- Energy: the one dominant hue of each app button of the top bar, and nothing else. Each hue
+         holds for the upper half and shifts towards its brighter neighbour at the bottom, instead of
+         a lighter tint of itself: blue to periwinkle, green to cyan, yellow to light pink, red to
+         pink. Everything else is neutral (the Theme* files): colour that moves is kept for what is
+         at work (Energy.Work, CardBusy). These are the same by day and by night. -->
+    <LinearGradientBrush x:Key="Energy.Blue" StartPoint="0,0" EndPoint="0,1">
       <GradientStop Offset="0" Color="#2A6FF0" />
+      <GradientStop Offset="0.45" Color="#2A6FF0" />
       <GradientStop Offset="1" Color="#8088F8" />
     </LinearGradientBrush>
-    <LinearGradientBrush x:Key="Energy.Green" StartPoint="0,0" EndPoint="1,1">
+    <LinearGradientBrush x:Key="Energy.Green" StartPoint="0,0" EndPoint="0,1">
       <GradientStop Offset="0" Color="#1C9450" />
+      <GradientStop Offset="0.45" Color="#1C9450" />
       <GradientStop Offset="1" Color="#1FB5BC" />
     </LinearGradientBrush>
-    <LinearGradientBrush x:Key="Energy.Yellow" StartPoint="0,0" EndPoint="1,1">
+    <LinearGradientBrush x:Key="Energy.Yellow" StartPoint="0,0" EndPoint="0,1">
       <GradientStop Offset="0" Color="#F6AE0A" />
+      <GradientStop Offset="0.45" Color="#F6AE0A" />
       <GradientStop Offset="1" Color="#FFB9C6" />
     </LinearGradientBrush>
-    <LinearGradientBrush x:Key="Energy.Red" StartPoint="0,0" EndPoint="1,1">
+    <LinearGradientBrush x:Key="Energy.Red" StartPoint="0,0" EndPoint="0,1">
       <GradientStop Offset="0" Color="#E0392C" />
+      <GradientStop Offset="0.45" Color="#E0392C" />
       <GradientStop Offset="1" Color="#F56AA6" />
     </LinearGradientBrush>
     <!-- Text and glyphs on Energy.Yellow, where white would not show. -->
     <SolidColorBrush x:Key="Energy.OnYellow" Color="#4A3300" />
+    <!-- The three hues of work in progress, blue to purple to pink: the dot that pulses while a
+         status is read. CardBusy runs the same three across a busy card, in the theme's tones. -->
+    <LinearGradientBrush x:Key="Energy.Work" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Offset="0" Color="#4285F4" />
+      <GradientStop Offset="0.5" Color="#9B72CB" />
+      <GradientStop Offset="1" Color="#D96570" />
+    </LinearGradientBrush>
 
-    <!-- Action buttons (cards, list rows, panels): a single size, 26 px, and the same design as the
-         app buttons (AppButton), only smaller. Flat: a solid background (grey by default, the brush in
-         Background for the variants) and a thin outline. On hover a translucent veil tints the
-         background and the button bounces a little bigger; on press a black veil darkens and
-         squashes it. The veil sits above the background, so the colored variants (ServiceToggle,
-         the setup's PrimaryButton) keep their color.
+    <!-- Action buttons of the dense cards (cards, list rows, panels): a single size, 26 px. A glyph is a
+         Material 3 standard icon button: no container at rest, only the glyph in the soft text
+         colour. A label (TextButton) is a tonal button: a solid grey container. On hover a state
+         layer, 8% of the content colour, shows the container and the button bounces a little
+         bigger; on press a darker layer squashes it. The layer sits above the background, so the
+         filled variants (ServiceToggle, the setup's PrimaryButton) keep their color.
          ButtonRadius is exactly half the height: a circle for glyphs, a pill for texts; WPF would
          shrink a larger radius separately in width and height and the pill would become an oval. -->
     <CornerRadius x:Key="ButtonRadius">13</CornerRadius>
 
 
-    <!-- Switch: a grey pill track, Energy.Blue when on, with a sliding white knob. -->
+    <!-- Switch, drawn as Material 3's inside the same 36 x 20: off, an outlined grey track with a small
+         handle in the outline's colour; on, a primary track with a larger handle. The handle is one
+         14 px circle that shrinks to 10 px when off, so it grows around its centre as it slides. -->
     <Style x:Key="Switch" TargetType="CheckBox">
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="CheckBox">
-            <Border x:Name="Track" Width="36" Height="20" CornerRadius="10" Background="#33808080">
-              <Ellipse x:Name="Knob" Width="14" Height="14" Fill="White" HorizontalAlignment="Left" Margin="3,0,0,0">
+            <Grid x:Name="Root" Width="36" Height="20" Background="Transparent">
+              <Border x:Name="Track" CornerRadius="10" Background="{DynamicResource Theme.SwitchTrack}" BorderBrush="{DynamicResource Theme.Outline}" BorderThickness="2" />
+              <Ellipse x:Name="Knob" Width="14" Height="14" Fill="{DynamicResource Theme.Outline}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,0,0,0" RenderTransformOrigin="0.5,0.5">
                 <Ellipse.RenderTransform>
-                  <TranslateTransform x:Name="KnobShift" />
+                  <TransformGroup>
+                    <ScaleTransform x:Name="KnobSize" ScaleX="0.714" ScaleY="0.714" />
+                    <TranslateTransform x:Name="KnobShift" />
+                  </TransformGroup>
                 </Ellipse.RenderTransform>
               </Ellipse>
-            </Border>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Track" Property="Background" Value="{StaticResource Energy.Blue}" />
+                <Setter TargetName="Track" Property="Background" Value="{DynamicResource Theme.Accent}" />
+                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
+                <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource Theme.OnPrimary}" />
                 <Trigger.EnterActions>
                   <BeginStoryboard>
                     <Storyboard>
-                      <DoubleAnimation Storyboard.TargetName="KnobShift" Storyboard.TargetProperty="X" To="16" Duration="0:0:0.12" />
+                      <DoubleAnimation Storyboard.TargetName="KnobShift" Storyboard.TargetProperty="X" To="16" Duration="0:0:0.15" />
+                      <DoubleAnimation Storyboard.TargetName="KnobSize" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.15" />
+                      <DoubleAnimation Storyboard.TargetName="KnobSize" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.15" />
                     </Storyboard>
                   </BeginStoryboard>
                 </Trigger.EnterActions>
                 <Trigger.ExitActions>
                   <BeginStoryboard>
                     <Storyboard>
-                      <DoubleAnimation Storyboard.TargetName="KnobShift" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.12" />
+                      <DoubleAnimation Storyboard.TargetName="KnobShift" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.15" />
+                      <DoubleAnimation Storyboard.TargetName="KnobSize" Storyboard.TargetProperty="ScaleX" To="0.714" Duration="0:0:0.15" />
+                      <DoubleAnimation Storyboard.TargetName="KnobSize" Storyboard.TargetProperty="ScaleY" To="0.714" Duration="0:0:0.15" />
                     </Storyboard>
                   </BeginStoryboard>
                 </Trigger.ExitActions>
               </Trigger>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Track" Property="Opacity" Value="0.85" />
+                <Setter TargetName="Root" Property="Opacity" Value="0.85" />
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Track" Property="Opacity" Value="0.45" />
+                <Setter TargetName="Root" Property="Opacity" Value="0.45" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -137,12 +161,12 @@
     </Style>
 
     <Style x:Key="IconButton" TargetType="Button">
-      <Setter Property="Background" Value="{DynamicResource Theme.Control}" />
+      <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{DynamicResource Theme.TextSoft}" />
       <!-- A thin outline on every button, the same as the hidden-column chips: it separates the
            button from the card even where the background is close to the card's. -->
       <Setter Property="BorderBrush" Value="{DynamicResource Theme.ButtonOutline}" />
-      <!-- A translucent blue over the grey; the colored variants set a white one. -->
+      <!-- The state layer of the hover: the neutral one here, the variants set their own. -->
       <Setter Property="local:AppButton.Glow" Value="{DynamicResource Theme.ButtonGlow}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Width" Value="26" />
@@ -163,7 +187,7 @@
             <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5" local:ButtonMotion.HoverScale="1.08">
               <Border Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ButtonRadius}" />
               <Border x:Name="Veil" Background="{Binding (local:AppButton.Glow), RelativeSource={RelativeSource TemplatedParent}}" Opacity="0" CornerRadius="{DynamicResource ButtonRadius}" />
-              <Border x:Name="Press" Background="#24000000" Opacity="0" CornerRadius="{DynamicResource ButtonRadius}" />
+              <Border x:Name="Press" Background="#1A000000" Opacity="0" CornerRadius="{DynamicResource ButtonRadius}" />
               <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource ButtonRadius}" />
               <ContentPresenter x:Name="Face" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" RecognizesAccessKey="False" />
               <!-- AppButton.Badge: the same notification badge as the app buttons (AppButton). -->
@@ -171,7 +195,7 @@
                       MinWidth="18"
                       Height="18"
                       CornerRadius="9"
-                      Background="#2A6FF0"
+                      Background="{DynamicResource Theme.Error}"
                       BorderBrush="White"
                       BorderThickness="2"
                       Padding="4,0"
@@ -180,10 +204,10 @@
                       Margin="0,-7,-7,0"
                       IsHitTestVisible="False">
                 <TextBlock Text="{Binding (local:AppButton.Badge), RelativeSource={RelativeSource TemplatedParent}}"
-                           Foreground="White"
+                           Foreground="{DynamicResource Theme.OnError}"
                            FontFamily="{StaticResource Rounded}"
                            FontSize="11"
-                           FontWeight="Bold"
+                           FontWeight="Medium"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center" />
               </Border>
@@ -238,36 +262,37 @@
       <Setter Property="local:ButtonMotion.FaceGrowth" Value="0" />
     </Style>
 
-    <!-- 1 px up: button labels (Reset, VS, Genapi…) almost never have descenders and Nunito
+    <!-- 1 px up: button labels (Reset, VS, Genapi…) almost never have descenders and the typeface
          reserves room for them below, so centered on the line they looked high next to the
          glyphs. -->
     <Style x:Key="TextButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+      <Setter Property="Background" Value="{DynamicResource Theme.Control}" />
       <Setter Property="Width" Value="NaN" />
       <Setter Property="MinWidth" Value="26" />
       <Setter Property="Padding" Value="11,1,11,0" />
       <Setter Property="local:ButtonMotion.FaceGrowth" Value="0" />
       <Setter Property="FontFamily" Value="{StaticResource Rounded}" />
       <Setter Property="FontSize" Value="12" />
-      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontWeight" Value="Medium" />
     </Style>
 
     <!-- Title of the card headers. With Segoe UI it had to be raised by 2 px (the x-height sat
-         below the center of the line); Nunito has balanced metrics, and centered it already
+         below the center of the line); Google Sans Flex has balanced metrics, and centered it already
          lines up with dots and icons. -->
     <Style x:Key="CardTitle" TargetType="TextBlock">
-      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontWeight" Value="Medium" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
-    <!-- Column header tag (backend server and database): translucent light blue (the
-         informational blue #0078D4), monospaced text because these are technical names. -->
+    <!-- Column header tag (backend server and database), a small Material 3 chip: a thin outline,
+         no fill, the meaning in the text's colour; monospaced text because these are technical names. -->
     <Style x:Key="Tag" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource Theme.TagBackground}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Theme.TagBorder}" />
       <Setter Property="TextElement.Foreground" Value="{DynamicResource Theme.TagText}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Padding" Value="6,1" />
       <Setter Property="Margin" Value="8,0,0,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -305,7 +330,7 @@
             <Grid x:Name="Pill" Height="34" RenderTransformOrigin="0.5,0.5" local:ButtonMotion.HoverScale="1.05">
               <Border CornerRadius="13" Background="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
               <Border x:Name="Veil" CornerRadius="13" Background="#24FFFFFF" Opacity="0" />
-              <Border x:Name="Press" CornerRadius="13" Background="#24000000" Opacity="0" />
+              <Border x:Name="Press" CornerRadius="13" Background="#1A000000" Opacity="0" />
               <!-- The thin outline of every button (IconButton), around the colored pill too. -->
               <Border CornerRadius="13" BorderBrush="{DynamicResource Theme.ChipOutline}" BorderThickness="1" />
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
@@ -315,7 +340,7 @@
                                   TextElement.FontSize="15"
                                   TextElement.Foreground="{TemplateBinding Foreground}" />
                 <TextBlock Text="{Binding (local:AppButton.Label), RelativeSource={RelativeSource TemplatedParent}}"
-                           FontWeight="Bold"
+                           FontWeight="Medium"
                            FontSize="13"
                            Foreground="{TemplateBinding Foreground}"
                            VerticalAlignment="Center"
@@ -327,7 +352,7 @@
                       MinWidth="18"
                       Height="18"
                       CornerRadius="9"
-                      Background="#2A6FF0"
+                      Background="{DynamicResource Theme.Error}"
                       BorderBrush="White"
                       BorderThickness="2"
                       Padding="4,0"
@@ -336,9 +361,9 @@
                       Margin="0,-7,-7,0"
                       IsHitTestVisible="False">
                 <TextBlock Text="{Binding (local:AppButton.Badge), RelativeSource={RelativeSource TemplatedParent}}"
-                           Foreground="White"
+                           Foreground="{DynamicResource Theme.OnError}"
                            FontSize="11"
-                           FontWeight="Bold"
+                           FontWeight="Medium"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center" />
               </Border>
@@ -433,7 +458,7 @@
               <!-- IsPulsing is IsLoading held for a moment (see StatusDot): a slow, eased breath, and at
                    the end the dot comes back to full opacity instead of jumping. -->
               <Trigger Property="IsPulsing" Value="True">
-                <Setter TargetName="Dot" Property="Fill" Value="{StaticResource Energy.Blue}" />
+                <Setter TargetName="Dot" Property="Fill" Value="{StaticResource Energy.Work}" />
                 <Trigger.EnterActions>
                   <BeginStoryboard x:Name="Pulse">
                     <Storyboard>
@@ -756,7 +781,7 @@
               </Trigger>
               <Trigger Property="IsSelected" Value="True">
                 <Setter TargetName="Check" Property="Visibility" Value="Visible" />
-                <Setter TargetName="Content" Property="TextElement.FontWeight" Value="Bold" />
+                <Setter TargetName="Content" Property="TextElement.FontWeight" Value="Medium" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -831,8 +856,8 @@
                      IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                 <!-- The margins leave room for the shadow; the offsets above take them back. -->
                 <Border Margin="8,8,8,10"
-                        Background="{DynamicResource Theme.Field}"
-                        BorderBrush="{DynamicResource Theme.FieldBorder}"
+                        Background="{DynamicResource Theme.Popup}"
+                        BorderBrush="{DynamicResource Theme.PopupOutline}"
                         BorderThickness="1"
                         CornerRadius="16"
                         Padding="4"
@@ -842,7 +867,7 @@
                   <Border.Effect>
                     <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#202124" />
                   </Border.Effect>
-                  <ScrollViewer local:ScrollEdgeFade.Surface="{DynamicResource Theme.Field}">
+                  <ScrollViewer local:ScrollEdgeFade.Surface="{DynamicResource Theme.Popup}">
                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                   </ScrollViewer>
                 </Border>
@@ -942,7 +967,7 @@
                   </RadialGradientBrush>
                 </Border.Background>
               </Border>
-              <Border CornerRadius="22" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1" />
+              <Border CornerRadius="22" BorderBrush="{DynamicResource Theme.CardOutline}" BorderThickness="1" />
             </Grid>
           </ControlTemplate>
         </Setter.Value>
@@ -957,7 +982,7 @@
          Lists, previews and logs stay outside the cards. -->
     <Style x:Key="FormCard" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource Theme.Surface}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Theme.CardBorder}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Theme.OutlineVariant}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="16" />
       <Setter Property="Padding" Value="20,16,20,16" />
@@ -974,12 +999,9 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="local:FlashCard">
-            <!-- Dashed frame like the environment note box (NoteBox): a Rectangle, because a Border
-                 cannot dash its stroke. -->
-            <Grid>
             <Border x:Name="Frame"
                     Background="{DynamicResource Theme.FlashInfoFill}"
-                    CornerRadius="10"
+                    CornerRadius="12"
                     Padding="8,7,10,7">
               <DockPanel>
                 <!-- The symbols are drawn on a 16x16 grid, so they sit exactly in the centre: a font
@@ -1015,33 +1037,20 @@
                 </ContentPresenter>
               </DockPanel>
             </Border>
-            <!-- Over the fill, so the whole stroke shows, as thick as the note box's; in the badge colour, so it
-                 stands out from the fill as the note's ochre does from the card. -->
-            <Rectangle x:Name="Edge"
-                       RadiusX="10"
-                       RadiusY="10"
-                       Stroke="{DynamicResource Theme.FlashInfoBadge}"
-                       StrokeThickness="1.2"
-                       StrokeDashArray="4 3"
-                       SnapsToDevicePixels="True" />
-            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="Kind" Value="Success">
                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Theme.FlashSuccessFill}" />
-                <Setter TargetName="Edge" Property="Stroke" Value="{DynamicResource Theme.FlashSuccessBadge}" />
                 <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Theme.FlashSuccessBadge}" />
                 <Setter TargetName="Shape" Property="Data" Value="{x:Null}" />
                 <Setter TargetName="Stroke" Property="Data" Value="M4.8,8.4 L7.1,10.6 L11.3,5.7" />
               </Trigger>
               <Trigger Property="Kind" Value="Warning">
                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Theme.FlashWarningFill}" />
-                <Setter TargetName="Edge" Property="Stroke" Value="{DynamicResource Theme.FlashWarningBadge}" />
                 <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Theme.FlashWarningBadge}" />
                 <Setter TargetName="Shape" Property="Data" Value="M7,3.9 H9 V9.7 H7 Z M8,10.9 A1.15,1.15 0 1 1 7.99,10.9 Z" />
               </Trigger>
               <Trigger Property="Kind" Value="Error">
                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Theme.FlashErrorFill}" />
-                <Setter TargetName="Edge" Property="Stroke" Value="{DynamicResource Theme.FlashErrorBadge}" />
                 <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Theme.FlashErrorBadge}" />
                 <Setter TargetName="Shape" Property="Data" Value="{x:Null}" />
                 <Setter TargetName="Stroke" Property="Data" Value="M5.4,5.4 L10.6,10.6 M10.6,5.4 L5.4,10.6" />
@@ -1107,7 +1116,7 @@
                      HorizontalOffset="-8"
                      VerticalOffset="2"
                      PopupAnimation="Fade">
-                <Border Margin="8,2,8,10" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.Accent}" BorderThickness="1" CornerRadius="12" Padding="12,8,12,9" MaxWidth="360">
+                <Border Margin="8,2,8,10" Background="{DynamicResource Theme.Popup}" BorderBrush="{DynamicResource Theme.PopupOutline}" BorderThickness="1" CornerRadius="12" Padding="12,8,12,9" MaxWidth="360">
                   <Border.Effect>
                     <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#202124" />
                   </Border.Effect>
@@ -1137,7 +1146,7 @@
           <ControlTemplate TargetType="local:FieldLabel">
             <StackPanel>
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="{TemplateBinding Text}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Theme.LabelText}" VerticalAlignment="Center" />
+                <TextBlock Text="{TemplateBinding Text}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource Theme.LabelText}" VerticalAlignment="Center" />
                 <local:InfoTip x:Name="Info" Text="{TemplateBinding Info}" Margin="4,0,0,0" />
                 <TextBlock x:Name="Lock" Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="11" Foreground="{DynamicResource Theme.WarningText}"
                            VerticalAlignment="Center" Margin="5,0,0,0" ToolTip="{TemplateBinding LockText}" />
@@ -1160,24 +1169,34 @@
       </Setter>
     </Style>
 
-    <!-- The inner margin goes on the ScrollViewer's Padding, which TextBox already binds to its own:
+    <!-- The form family (setup and the views like it): Material 3 outlined fields. Nothing inside,
+         a 1 px outline that darkens under the mouse and a 2 px primary one with the keyboard focus,
+         drawn over the first so the text does not move. The dense cards have their own, filled and
+         without outline (BranchComboBox, LaneFrame).
+         The inner margin goes on the ScrollViewer's Padding, which TextBox already binds to its own:
          as a Margin it added up and text boxes came out taller than drop-downs. -->
     <Style x:Key="FormTextBox" TargetType="TextBox">
       <Setter Property="Foreground" Value="{DynamicResource Theme.FieldText}" />
       <Setter Property="CaretBrush" Value="{DynamicResource Theme.FieldText}" />
-      <Setter Property="Padding" Value="7,5" />
-      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="MinHeight" Value="34" />
       <Setter Property="FontSize" Value="13" />
-      <Setter Property="Background" Value="{DynamicResource Theme.Field}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Theme.FieldBorder}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Theme.Outline}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TextBox">
-            <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10">
-              <ScrollViewer x:Name="PART_ContentHost" Padding="{TemplateBinding Padding}" />
-            </Border>
+            <Grid>
+              <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
+                <ScrollViewer x:Name="PART_ContentHost" Padding="{TemplateBinding Padding}" />
+              </Border>
+              <Border x:Name="Focus" BorderBrush="{DynamicResource Theme.Accent}" BorderThickness="2" CornerRadius="8" IsHitTestVisible="False" Opacity="0" />
+            </Grid>
             <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Theme.Text}" />
+              </Trigger>
               <MultiTrigger>
                 <MultiTrigger.Conditions>
                   <Condition Property="AcceptsReturn" Value="False" />
@@ -1186,7 +1205,7 @@
                 <Setter TargetName="PART_ContentHost" Property="VerticalAlignment" Value="Center" />
               </MultiTrigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
+                <Setter TargetName="Focus" Property="Opacity" Value="1" />
               </Trigger>
               <Trigger Property="IsReadOnly" Value="True">
                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Theme.FieldDisabled}" />
@@ -1208,18 +1227,24 @@
     <Style x:Key="FormPasswordBox" TargetType="PasswordBox">
       <Setter Property="Foreground" Value="{DynamicResource Theme.FieldText}" />
       <Setter Property="CaretBrush" Value="{DynamicResource Theme.FieldText}" />
-      <Setter Property="Padding" Value="7,5" />
-      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="MinHeight" Value="34" />
       <Setter Property="FontSize" Value="13" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="PasswordBox">
-            <Border x:Name="Frame" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1" CornerRadius="10">
-              <ScrollViewer x:Name="PART_ContentHost" Padding="{TemplateBinding Padding}" VerticalAlignment="Center" />
-            </Border>
+            <Grid>
+              <Border x:Name="Frame" Background="Transparent" BorderBrush="{DynamicResource Theme.Outline}" BorderThickness="1" CornerRadius="8">
+                <ScrollViewer x:Name="PART_ContentHost" Padding="{TemplateBinding Padding}" VerticalAlignment="Center" />
+              </Border>
+              <Border x:Name="Focus" BorderBrush="{DynamicResource Theme.Accent}" BorderThickness="2" CornerRadius="8" IsHitTestVisible="False" Opacity="0" />
+            </Grid>
             <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Theme.Text}" />
+              </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
+                <Setter TargetName="Focus" Property="Opacity" Value="1" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -1227,7 +1252,7 @@
       </Setter>
     </Style>
 
-    <!-- Drop-downs look the same as text boxes. In fixed-choice ones a transparent button covers
+    <!-- Form drop-downs look the same as form text boxes. In fixed-choice ones a transparent button covers
          the whole drop-down, which opens with a click anywhere; in editable ones (IsEditable)
          clicking the text lets you type and the list opens from the arrow. -->
     <ControlTemplate x:Key="FormComboToggle" TargetType="ToggleButton">
@@ -1255,7 +1280,7 @@
               </Trigger>
               <Trigger Property="IsSelected" Value="True">
                 <Setter TargetName="Check" Property="Visibility" Value="Visible" />
-                <Setter Property="FontWeight" Value="Bold" />
+                <Setter Property="FontWeight" Value="Medium" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -1265,11 +1290,11 @@
 
     <Style x:Key="FormComboBox" TargetType="ComboBox">
       <Setter Property="Foreground" Value="{DynamicResource Theme.FieldText}" />
-      <Setter Property="Background" Value="{DynamicResource Theme.Field}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Theme.FieldBorder}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Theme.Outline}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="Padding" Value="9,5,4,5" />
-      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Padding" Value="10,6,4,6" />
+      <Setter Property="MinHeight" Value="34" />
       <Setter Property="FontSize" Value="13" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="MaxDropDownHeight" Value="320" />
@@ -1279,7 +1304,7 @@
           <ControlTemplate TargetType="ComboBox">
             <Grid>
               <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                      BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10">
+                      BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
                 <DockPanel>
                   <Grid DockPanel.Dock="Right" Width="26">
                     <TextBlock x:Name="Chevron" Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal"
@@ -1298,19 +1323,19 @@
                   </Grid>
                 </DockPanel>
               </Border>
-              <Border x:Name="Hover" BorderBrush="{DynamicResource Theme.FieldBorderHover}" BorderThickness="1" CornerRadius="10" IsHitTestVisible="False" local:Motion.Opacity="0" />
-              <Border x:Name="Focus" BorderBrush="{DynamicResource Theme.Accent}" BorderThickness="1" CornerRadius="10" IsHitTestVisible="False" local:Motion.Opacity="0" />
+              <Border x:Name="Hover" BorderBrush="{DynamicResource Theme.Text}" BorderThickness="1" CornerRadius="8" IsHitTestVisible="False" local:Motion.Opacity="0" />
+              <Border x:Name="Focus" BorderBrush="{DynamicResource Theme.Accent}" BorderThickness="2" CornerRadius="8" IsHitTestVisible="False" local:Motion.Opacity="0" />
               <ToggleButton x:Name="Cover" Focusable="False" ClickMode="Press" Template="{StaticResource FormComboToggle}"
                             IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
               <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" Placement="Bottom" VerticalOffset="-4" HorizontalOffset="-8" PopupAnimation="Fade" local:Motion.Drops="True"
                      IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                 <Grid MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
-                  <Border Margin="8,8,8,10" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1" CornerRadius="12" Padding="4"
+                  <Border Margin="8,8,8,10" Background="{DynamicResource Theme.Popup}" BorderBrush="{DynamicResource Theme.PopupOutline}" BorderThickness="1" CornerRadius="12" Padding="4"
                           MaxHeight="{TemplateBinding MaxDropDownHeight}">
                     <Border.Effect>
                       <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#202124" />
                     </Border.Effect>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" local:ScrollEdgeFade.Surface="{DynamicResource Theme.Field}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" local:ScrollEdgeFade.Surface="{DynamicResource Theme.Popup}">
                       <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                     </ScrollViewer>
                   </Border>
@@ -1347,14 +1372,15 @@
 
     <!-- Same size as every other button (TextButton): only the color changes. -->
     <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource TextButton}">
-      <Setter Property="Background" Value="{StaticResource Energy.Blue}" />
-      <Setter Property="local:AppButton.Glow" Value="#4DFFFFFF" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Background" Value="{DynamicResource Theme.Accent}" />
+      <Setter Property="local:AppButton.Glow" Value="{DynamicResource Theme.OnPrimaryHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Theme.OnPrimary}" />
     </Style>
 
-    <!-- Form check boxes and radio buttons: same background and border as text boxes, green with
-         a white mark when selected. For a yes/no with an explanation next to it, use the switch
-         (Switch) instead. -->
+    <!-- Form check boxes and radio buttons, as in Material 3: a 2 px outline in the text's soft
+         colour, empty inside; selected, the box fills with the primary and shows its mark, the ring
+         turns primary around a primary dot. For a yes/no with an explanation next to it, use the
+         switch (Switch) instead. -->
     <Style x:Key="FormCheckBox" TargetType="CheckBox">
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="FontSize" Value="13" />
@@ -1364,25 +1390,25 @@
         <Setter.Value>
           <ControlTemplate TargetType="CheckBox">
             <DockPanel Background="Transparent">
-              <Border x:Name="Box" DockPanel.Dock="Left" Width="18" Height="18" CornerRadius="6" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1"
+              <Border x:Name="Box" DockPanel.Dock="Left" Width="18" Height="18" CornerRadius="2" Background="Transparent" BorderBrush="{DynamicResource Theme.TextSoft}" BorderThickness="2"
                       VerticalAlignment="Center">
-                <TextBlock x:Name="Mark" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="11" Foreground="White"
+                <TextBlock x:Name="Mark" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="11" Foreground="{DynamicResource Theme.OnPrimary}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
               </Border>
               <ContentPresenter x:Name="Label" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="False" />
             </DockPanel>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.FieldBorderHover}" />
+                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.Text}" />
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Box" Property="Background" Value="{StaticResource Energy.Blue}" />
-                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Energy.Blue}" />
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Theme.Accent}" />
+                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
                 <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
               </Trigger>
               <Trigger Property="IsChecked" Value="{x:Null}">
-                <Setter TargetName="Box" Property="Background" Value="{StaticResource Energy.Blue}" />
-                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Energy.Blue}" />
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Theme.Accent}" />
+                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
                 <Setter TargetName="Mark" Property="Text" Value="&#xE738;" />
                 <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
               </Trigger>
@@ -1411,18 +1437,17 @@
           <ControlTemplate TargetType="RadioButton">
             <DockPanel Background="Transparent">
               <Grid DockPanel.Dock="Left" Width="18" Height="18" VerticalAlignment="Center">
-                <Border x:Name="Ring" CornerRadius="9" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1" />
-                <Ellipse x:Name="Dot" Width="7" Height="7" Fill="White" Visibility="Collapsed" />
+                <Border x:Name="Ring" CornerRadius="9" Background="Transparent" BorderBrush="{DynamicResource Theme.TextSoft}" BorderThickness="2" />
+                <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource Theme.Accent}" Visibility="Collapsed" />
               </Grid>
               <ContentPresenter x:Name="Label" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="False" />
             </DockPanel>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Theme.FieldBorderHover}" />
+                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Theme.Text}" />
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Ring" Property="Background" Value="{StaticResource Energy.Blue}" />
-                <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource Energy.Blue}" />
+                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
                 <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
@@ -1446,11 +1471,11 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ToolTip">
-            <Border Margin="8,2,8,10" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1" CornerRadius="12" Padding="12,8,12,9" MaxWidth="420">
+            <Border Margin="8,2,8,10" Background="{DynamicResource Theme.Popup}" BorderBrush="{DynamicResource Theme.PopupOutline}" BorderThickness="1" CornerRadius="12" Padding="12,8,12,9" MaxWidth="420">
               <Border.Effect>
                 <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#202124" />
               </Border.Effect>
-              <ContentPresenter TextElement.FontFamily="{StaticResource Rounded}" TextElement.Foreground="{DynamicResource Theme.TextStrong}" TextElement.FontSize="12.5" TextElement.FontWeight="SemiBold">
+              <ContentPresenter TextElement.FontFamily="{StaticResource Rounded}" TextElement.Foreground="{DynamicResource Theme.TextStrong}" TextElement.FontSize="12.5" TextElement.FontWeight="Normal">
                 <ContentPresenter.Resources>
                   <Style TargetType="TextBlock">
                     <Setter Property="TextWrapping" Value="Wrap" />
@@ -1470,14 +1495,14 @@
       <Setter Property="HasDropShadow" Value="False" />
       <Setter Property="FontFamily" Value="{StaticResource Rounded}" />
       <Setter Property="FontSize" Value="13" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="Foreground" Value="{DynamicResource Theme.TextStrong}" />
       <Setter Property="VerticalOffset" Value="2" />
       <Setter Property="HorizontalOffset" Value="-8" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ContextMenu">
-            <Border Margin="8,2,8,10" MinWidth="180" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1" CornerRadius="12" Padding="4">
+            <Border Margin="8,2,8,10" MinWidth="180" Background="{DynamicResource Theme.Popup}" BorderBrush="{DynamicResource Theme.PopupOutline}" BorderThickness="1" CornerRadius="12" Padding="4">
               <Border.Effect>
                 <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#202124" />
               </Border.Effect>
