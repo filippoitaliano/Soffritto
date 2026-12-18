@@ -12,6 +12,7 @@ public static class Program
     {
         VelopackApp.Build()
             .SetLocator(Installation.Locator)
+            .SetAutoApplyOnStartup(!Installation.AnotherCopyRunning())
             .OnFirstRun(_ => Installation.IsFirstRun = true)
             .Run();
 
