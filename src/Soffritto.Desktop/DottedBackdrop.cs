@@ -16,8 +16,8 @@ public sealed class DottedBackdrop : FrameworkElement
     private const double Pitch = 20;
     private const double DotSize = 2;
 
-    private static readonly Color LightDot = Color.FromRgb(0xAE, 0xAE, 0xA8);
-    private static readonly Color DarkDot = Color.FromRgb(0x5A, 0x5A, 0x57);
+    private static readonly Color LightDot = Color.FromRgb(0xB4, 0xBA, 0xC4);
+    private static readonly Color DarkDot = Color.FromRgb(0x4A, 0x4C, 0x50);
 
     // Closer than this the dots become a texture: zooming out, one in two stays.
     private const double ClosestPitch = 14;

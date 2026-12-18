@@ -188,7 +188,7 @@ internal sealed class DockerReadiness(DockerSlot slot)
         }
 
         var db = services[0];
-        // A service that went down is not a start in progress: no animated stripes, text “error”.
+        // A service that went down is not a start in progress: no animated glow, text “error”.
         var phase = up.Any(s => s.State == ServiceState.Failed) || db.State == ServiceState.Failed
             ? Phase.Failed
             : up.All(s => s.State == ServiceState.Ready) ? Phase.Ready : Phase.Warmup;

@@ -16,18 +16,41 @@
     <FontFamily x:Key="Codicons">pack://application:,,,/Fonts/#codicon</FontFamily>
     <FontFamily x:Key="Rounded">pack://application:,,,/Fonts/#Nunito</FontFamily>
 
+    <!-- Energy: the colour of what is alive (app buttons, primary and running actions, a card at
+         work). Each hue shifts towards its brighter neighbour instead of a lighter tint of itself:
+         blue to periwinkle, green to cyan, yellow to light pink, red to pink. The neutral surfaces
+         are in the Theme* files; these are the same by day and by night. -->
+    <LinearGradientBrush x:Key="Energy.Blue" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Offset="0" Color="#2A6FF0" />
+      <GradientStop Offset="1" Color="#8088F8" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Energy.Green" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Offset="0" Color="#1C9450" />
+      <GradientStop Offset="1" Color="#1FB5BC" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Energy.Yellow" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Offset="0" Color="#F6AE0A" />
+      <GradientStop Offset="1" Color="#FFB9C6" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Energy.Red" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Offset="0" Color="#E0392C" />
+      <GradientStop Offset="1" Color="#F56AA6" />
+    </LinearGradientBrush>
+    <!-- Text and glyphs on Energy.Yellow, where white would not show. -->
+    <SolidColorBrush x:Key="Energy.OnYellow" Color="#4A3300" />
+
     <!-- Action buttons (cards, list rows, panels): a single size, 26 px, and the same design as the
-         app buttons (AppButton), only smaller. Solid background (cream by default, the color in
-         Background for the variants), a 3 px dark lip at the bottom, a light line at the top. On
-         hover a white veil lightens the background and the button bounces a little bigger; on
-         press a black veil darkens and squashes it. The veil sits above the background, so the
-         colored variants (ServiceToggle, the setup's PrimaryButton) keep their color.
+         app buttons (AppButton), only smaller. Flat: a solid background (grey by default, the brush in
+         Background for the variants) and a thin outline. On hover a translucent veil tints the
+         background and the button bounces a little bigger; on press a black veil darkens and
+         squashes it. The veil sits above the background, so the colored variants (ServiceToggle,
+         the setup's PrimaryButton) keep their color.
          ButtonRadius is exactly half the height: a circle for glyphs, a pill for texts; WPF would
          shrink a larger radius separately in width and height and the pill would become an oval. -->
     <CornerRadius x:Key="ButtonRadius">13</CornerRadius>
 
 
-    <!-- Switch: a grey pill track, green when on, with a sliding white knob. -->
+    <!-- Switch: a grey pill track, Energy.Blue when on, with a sliding white knob. -->
     <Style x:Key="Switch" TargetType="CheckBox">
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -43,7 +66,7 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Track" Property="Background" Value="#3FB8A0" />
+                <Setter TargetName="Track" Property="Background" Value="{StaticResource Energy.Blue}" />
                 <Trigger.EnterActions>
                   <BeginStoryboard>
                     <Storyboard>
@@ -119,13 +142,11 @@
       <!-- A thin outline on every button, the same as the hidden-column chips: it separates the
            button from the card even where the background is close to the card's. -->
       <Setter Property="BorderBrush" Value="{DynamicResource Theme.ButtonOutline}" />
-      <!-- White on the dark buttons; golden on the cream ones, where white would not show. -->
+      <!-- A translucent blue over the grey; the colored variants set a white one. -->
       <Setter Property="local:AppButton.Glow" Value="{DynamicResource Theme.ButtonGlow}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Width" Value="26" />
       <Setter Property="Height" Value="26" />
-      <!-- No bottom padding on top of the 1 px the template leaves for the lip: it would put the 14 px
-           glyphs 1 px higher than the 16 px git icons (Codicons). -->
       <Setter Property="Padding" Value="0" />
       <Setter Property="Margin" Value="4,0,0,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -143,20 +164,14 @@
               <Border Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ButtonRadius}" />
               <Border x:Name="Veil" Background="{Binding (local:AppButton.Glow), RelativeSource={RelativeSource TemplatedParent}}" Opacity="0" CornerRadius="{DynamicResource ButtonRadius}" />
               <Border x:Name="Press" Background="#24000000" Opacity="0" CornerRadius="{DynamicResource ButtonRadius}" />
-              <Border BorderBrush="{DynamicResource Theme.ButtonLip}" BorderThickness="0,0,0,3" CornerRadius="{DynamicResource ButtonRadius}" />
-              <!-- The light along the top edge: by day it sits inside the outline, which is dark and would cover it. -->
-              <Border BorderBrush="{DynamicResource Theme.ButtonShine}" BorderThickness="0,1,0,0" Margin="{DynamicResource Theme.ButtonShineInset}" CornerRadius="{DynamicResource ButtonRadius}" />
               <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource ButtonRadius}" />
-              <!-- 1 px at the bottom for the lip, as in the app buttons. -->
-              <Border Margin="0,0,0,1">
-                <ContentPresenter x:Name="Face" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" RecognizesAccessKey="False" />
-              </Border>
+              <ContentPresenter x:Name="Face" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" RecognizesAccessKey="False" />
               <!-- AppButton.Badge: the same notification badge as the app buttons (AppButton). -->
               <Border x:Name="Badge"
                       MinWidth="18"
                       Height="18"
                       CornerRadius="9"
-                      Background="#1D63ED"
+                      Background="#2A6FF0"
                       BorderBrush="White"
                       BorderThickness="2"
                       Padding="4,0"
@@ -275,11 +290,12 @@
     </Style>
 
     <!-- App button (the header's app row and the panels' own actions), like the apps on the Animal
-         Crossing phone: a colored pill (the color in Tag) holding the glyph (Content) and the
-         label (AppButton.Label) in white, with a dark lip at the bottom. No glow outside the
-         button: on hover the pill lightens and bounces a little bigger (BackEase), on press it
-         darkens and squashes. -->
+         Crossing phone: a colored pill (the brush in Tag, one of Energy.*) holding the glyph
+         (Content) and the label (AppButton.Label) in the Foreground, white unless the pill is light.
+         Flat, with no glow outside the button: on hover the pill lightens and bounces a little
+         bigger (BackEase), on press it darkens and squashes. -->
     <Style x:Key="AppButton" TargetType="Button">
+      <Setter Property="Foreground" Value="White" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Margin" Value="5,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -290,22 +306,18 @@
               <Border CornerRadius="13" Background="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
               <Border x:Name="Veil" CornerRadius="13" Background="#24FFFFFF" Opacity="0" />
               <Border x:Name="Press" CornerRadius="13" Background="#24000000" Opacity="0" />
-              <Border CornerRadius="13" BorderBrush="#2E000000" BorderThickness="0,0,0,3" />
-              <Border CornerRadius="13" BorderBrush="#40FFFFFF" BorderThickness="0,1,0,0" Margin="{DynamicResource Theme.ButtonShineInset}" />
               <!-- The thin outline of every button (IconButton), around the colored pill too. -->
               <Border CornerRadius="13" BorderBrush="{DynamicResource Theme.ChipOutline}" BorderThickness="1" />
-              <!-- Equal side margins. 1 px at the bottom: halfway between the center of the face (above
-                   the 3 px lip) and that of the whole pill, where the eye sees them centered. -->
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,14,1">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
                 <ContentPresenter VerticalAlignment="Center"
                                   RecognizesAccessKey="False"
                                   TextElement.FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" TextElement.FontWeight="Normal"
                                   TextElement.FontSize="15"
-                                  TextElement.Foreground="White" />
+                                  TextElement.Foreground="{TemplateBinding Foreground}" />
                 <TextBlock Text="{Binding (local:AppButton.Label), RelativeSource={RelativeSource TemplatedParent}}"
                            FontWeight="Bold"
                            FontSize="13"
-                           Foreground="White"
+                           Foreground="{TemplateBinding Foreground}"
                            VerticalAlignment="Center"
                            Margin="8,0,0,0" />
               </StackPanel>
@@ -315,7 +327,7 @@
                       MinWidth="18"
                       Height="18"
                       CornerRadius="9"
-                      Background="#1D63ED"
+                      Background="#2A6FF0"
                       BorderBrush="White"
                       BorderThickness="2"
                       Padding="4,0"
@@ -421,7 +433,7 @@
               <!-- IsPulsing is IsLoading held for a moment (see StatusDot): a slow, eased breath, and at
                    the end the dot comes back to full opacity instead of jumping. -->
               <Trigger Property="IsPulsing" Value="True">
-                <Setter TargetName="Dot" Property="Fill" Value="#5AA9E6" />
+                <Setter TargetName="Dot" Property="Fill" Value="{StaticResource Energy.Blue}" />
                 <Trigger.EnterActions>
                   <BeginStoryboard x:Name="Pulse">
                     <Storyboard>
@@ -461,7 +473,7 @@
     </Style>
 
     <!-- Action of a lane with several actions: just the glyph, grey like the single action's, in
-         a space 28 px wide and as tall as the lane. On hover a cream lozenge appears, inset 2 px
+         a space 28 px wide and as tall as the lane. On hover a grey lozenge appears, inset 2 px
          from the lane's edge, and darkens on press: no lip and no solid background, which inside
          the row looked like wedged-in buttons. -->
     <Style x:Key="LaneActionButton" TargetType="Button">
@@ -700,7 +712,7 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Foreground" Value="{DynamicResource Theme.FieldText}" />
       <Setter Property="CaretBrush" Value="{DynamicResource Theme.FieldText}" />
-      <Setter Property="SelectionBrush" Value="#3E9B78" />
+      <Setter Property="SelectionBrush" Value="{DynamicResource Theme.Accent}" />
       <Setter Property="SelectionOpacity" Value="0.3" />
       <Setter Property="Template">
         <Setter.Value>
@@ -731,7 +743,7 @@
                            Text="&#xE73E;"
                            FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal"
                            FontSize="11"
-                           Foreground="#3E9B78"
+                           Foreground="{DynamicResource Theme.Accent}"
                            VerticalAlignment="Center"
                            Margin="10,0,1,0"
                            Visibility="Collapsed" />
@@ -768,7 +780,7 @@
                 <Border Background="{TemplateBinding Background}" CornerRadius="14" />
                 <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14" />
                 <Border x:Name="Hover" BorderBrush="{DynamicResource Theme.FieldBorderHover}" BorderThickness="2" CornerRadius="14" local:Motion.Opacity="0" />
-                <Border x:Name="Focus" BorderBrush="#3E9B78" BorderThickness="2" CornerRadius="14" local:Motion.Opacity="0" />
+                <Border x:Name="Focus" BorderBrush="{DynamicResource Theme.Accent}" BorderThickness="2" CornerRadius="14" local:Motion.Opacity="0" />
                 <DockPanel Margin="2">
                   <ToggleButton DockPanel.Dock="Right"
                                 Width="26"
@@ -821,14 +833,14 @@
                 <Border Margin="8,8,8,10"
                         Background="{DynamicResource Theme.Field}"
                         BorderBrush="{DynamicResource Theme.FieldBorder}"
-                        BorderThickness="1,1,1,3"
+                        BorderThickness="1"
                         CornerRadius="16"
                         Padding="4"
                         MinWidth="{Binding ActualWidth, ElementName=Chrome}"
                         MaxWidth="600"
                         MaxHeight="{TemplateBinding MaxDropDownHeight}">
                   <Border.Effect>
-                    <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#5C4A2A" />
+                    <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#202124" />
                   </Border.Effect>
                   <ScrollViewer local:ScrollEdgeFade.Surface="{DynamicResource Theme.Field}">
                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
@@ -896,7 +908,7 @@
             <Grid>
               <Border CornerRadius="22">
                 <Border.Effect>
-                  <DropShadowEffect Direction="270" ShadowDepth="6" BlurRadius="28" Opacity="0.24" Color="#5C4A2A" />
+                  <DropShadowEffect Direction="270" ShadowDepth="6" BlurRadius="28" Opacity="0.24" Color="#202124" />
                 </Border.Effect>
                 <Border.Background>
                   <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -930,7 +942,7 @@
                   </RadialGradientBrush>
                 </Border.Background>
               </Border>
-              <Border CornerRadius="22" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1,1,1,3" />
+              <Border CornerRadius="22" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1" />
             </Grid>
           </ControlTemplate>
         </Setter.Value>
@@ -946,7 +958,7 @@
     <Style x:Key="FormCard" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource Theme.Surface}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Theme.CardBorder}" />
-      <Setter Property="BorderThickness" Value="1,1,1,3" />
+      <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="16" />
       <Setter Property="Padding" Value="20,16,20,16" />
       <Setter Property="Margin" Value="0,0,0,12" />
@@ -954,7 +966,7 @@
 
     <!-- The app's single message style (FlashCard.cs), the same size everywhere: the cards do not
          set their own FontSize. A soft, opaque tint (the old low-alpha tint
-         blended over Theme.Surface, so stripes or spots behind do not show through) that stands out without
+         blended over Theme.Surface, so the glow or spots behind do not show through) that stands out without
          shouting, a round badge with the kind's symbol, the text on the right. Info notes in the
          setup, errors and warnings in the cards and panels, the progress of an action. -->
     <Style TargetType="local:FlashCard">
@@ -1095,9 +1107,9 @@
                      HorizontalOffset="-8"
                      VerticalOffset="2"
                      PopupAnimation="Fade">
-                <Border Margin="8,2,8,10" Background="{DynamicResource Theme.Field}" BorderBrush="#3E9B78" BorderThickness="1,1,1,3" CornerRadius="12" Padding="12,8,12,9" MaxWidth="360">
+                <Border Margin="8,2,8,10" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.Accent}" BorderThickness="1" CornerRadius="12" Padding="12,8,12,9" MaxWidth="360">
                   <Border.Effect>
-                    <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#5C4A2A" />
+                    <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#202124" />
                   </Border.Effect>
                   <TextBlock Text="{Binding Text, RelativeSource={RelativeSource TemplatedParent}}" TextWrapping="Wrap" Foreground="{DynamicResource Theme.TextStrong}" FontSize="12.5" FontWeight="Normal" />
                 </Border>
@@ -1105,10 +1117,10 @@
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Glyph" Property="Foreground" Value="#2F8A68" />
+                <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Theme.Accent}" />
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Glyph" Property="Foreground" Value="#2F8A68" />
+                <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Theme.Accent}" />
                 <Setter Property="IsHitTestVisible" Value="False" />
               </Trigger>
             </ControlTemplate.Triggers>
@@ -1174,7 +1186,7 @@
                 <Setter TargetName="PART_ContentHost" Property="VerticalAlignment" Value="Center" />
               </MultiTrigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Frame" Property="BorderBrush" Value="#3E9B78" />
+                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
               </Trigger>
               <Trigger Property="IsReadOnly" Value="True">
                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Theme.FieldDisabled}" />
@@ -1207,7 +1219,7 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Frame" Property="BorderBrush" Value="#3E9B78" />
+                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -1233,7 +1245,7 @@
               <Border x:Name="Veil" Background="{DynamicResource Theme.Hover}" CornerRadius="8" local:Motion.Opacity="0" />
               <DockPanel Margin="{TemplateBinding Padding}">
                 <TextBlock x:Name="Check" DockPanel.Dock="Right" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="11"
-                           Foreground="#3E9B78" VerticalAlignment="Center" Margin="12,0,0,0" Visibility="Hidden" />
+                           Foreground="{DynamicResource Theme.Accent}" VerticalAlignment="Center" Margin="12,0,0,0" Visibility="Hidden" />
                 <ContentPresenter VerticalAlignment="Center" />
               </DockPanel>
             </Grid>
@@ -1287,16 +1299,16 @@
                 </DockPanel>
               </Border>
               <Border x:Name="Hover" BorderBrush="{DynamicResource Theme.FieldBorderHover}" BorderThickness="1" CornerRadius="10" IsHitTestVisible="False" local:Motion.Opacity="0" />
-              <Border x:Name="Focus" BorderBrush="#3E9B78" BorderThickness="1" CornerRadius="10" IsHitTestVisible="False" local:Motion.Opacity="0" />
+              <Border x:Name="Focus" BorderBrush="{DynamicResource Theme.Accent}" BorderThickness="1" CornerRadius="10" IsHitTestVisible="False" local:Motion.Opacity="0" />
               <ToggleButton x:Name="Cover" Focusable="False" ClickMode="Press" Template="{StaticResource FormComboToggle}"
                             IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
               <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" Placement="Bottom" VerticalOffset="-4" HorizontalOffset="-8" PopupAnimation="Fade" local:Motion.Drops="True"
                      IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                 <Grid MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
-                  <Border Margin="8,8,8,10" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1,1,1,3" CornerRadius="12" Padding="4"
+                  <Border Margin="8,8,8,10" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1" CornerRadius="12" Padding="4"
                           MaxHeight="{TemplateBinding MaxDropDownHeight}">
                     <Border.Effect>
-                      <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#5C4A2A" />
+                      <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#202124" />
                     </Border.Effect>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" local:ScrollEdgeFade.Surface="{DynamicResource Theme.Field}">
                       <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
@@ -1335,7 +1347,7 @@
 
     <!-- Same size as every other button (TextButton): only the color changes. -->
     <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource TextButton}">
-      <Setter Property="Background" Value="#2F8A68" />
+      <Setter Property="Background" Value="{StaticResource Energy.Blue}" />
       <Setter Property="local:AppButton.Glow" Value="#4DFFFFFF" />
       <Setter Property="Foreground" Value="White" />
     </Style>
@@ -1352,7 +1364,7 @@
         <Setter.Value>
           <ControlTemplate TargetType="CheckBox">
             <DockPanel Background="Transparent">
-              <Border x:Name="Box" DockPanel.Dock="Left" Width="18" Height="18" CornerRadius="6" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1,1,1,2"
+              <Border x:Name="Box" DockPanel.Dock="Left" Width="18" Height="18" CornerRadius="6" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1"
                       VerticalAlignment="Center">
                 <TextBlock x:Name="Mark" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="11" Foreground="White"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
@@ -1364,18 +1376,18 @@
                 <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.FieldBorderHover}" />
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Box" Property="Background" Value="#2F8A68" />
-                <Setter TargetName="Box" Property="BorderBrush" Value="#226B50" />
+                <Setter TargetName="Box" Property="Background" Value="{StaticResource Energy.Blue}" />
+                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Energy.Blue}" />
                 <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
               </Trigger>
               <Trigger Property="IsChecked" Value="{x:Null}">
-                <Setter TargetName="Box" Property="Background" Value="#2F8A68" />
-                <Setter TargetName="Box" Property="BorderBrush" Value="#226B50" />
+                <Setter TargetName="Box" Property="Background" Value="{StaticResource Energy.Blue}" />
+                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Energy.Blue}" />
                 <Setter TargetName="Mark" Property="Text" Value="&#xE738;" />
                 <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Box" Property="BorderBrush" Value="#3E9B78" />
+                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
               </Trigger>
               <Trigger Property="HasContent" Value="False">
                 <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
@@ -1399,7 +1411,7 @@
           <ControlTemplate TargetType="RadioButton">
             <DockPanel Background="Transparent">
               <Grid DockPanel.Dock="Left" Width="18" Height="18" VerticalAlignment="Center">
-                <Border x:Name="Ring" CornerRadius="9" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1,1,1,2" />
+                <Border x:Name="Ring" CornerRadius="9" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1" />
                 <Ellipse x:Name="Dot" Width="7" Height="7" Fill="White" Visibility="Collapsed" />
               </Grid>
               <ContentPresenter x:Name="Label" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="False" />
@@ -1409,12 +1421,12 @@
                 <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Theme.FieldBorderHover}" />
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Ring" Property="Background" Value="#2F8A68" />
-                <Setter TargetName="Ring" Property="BorderBrush" Value="#226B50" />
+                <Setter TargetName="Ring" Property="Background" Value="{StaticResource Energy.Blue}" />
+                <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource Energy.Blue}" />
                 <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Ring" Property="BorderBrush" Value="#3E9B78" />
+                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
               </Trigger>
               <Trigger Property="HasContent" Value="False">
                 <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
@@ -1428,15 +1440,15 @@
       </Setter>
     </Style>
 
-    <!-- Tooltips across the app: a cream-colored bubble, with wrapping text. -->
+    <!-- Tooltips across the app: a bubble on the field colour, with wrapping text. -->
     <Style TargetType="ToolTip">
       <Setter Property="HasDropShadow" Value="False" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ToolTip">
-            <Border Margin="8,2,8,10" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1,1,1,3" CornerRadius="12" Padding="12,8,12,9" MaxWidth="420">
+            <Border Margin="8,2,8,10" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1" CornerRadius="12" Padding="12,8,12,9" MaxWidth="420">
               <Border.Effect>
-                <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#5C4A2A" />
+                <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#202124" />
               </Border.Effect>
               <ContentPresenter TextElement.FontFamily="{StaticResource Rounded}" TextElement.Foreground="{DynamicResource Theme.TextStrong}" TextElement.FontSize="12.5" TextElement.FontWeight="SemiBold">
                 <ContentPresenter.Resources>
@@ -1465,9 +1477,9 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ContextMenu">
-            <Border Margin="8,2,8,10" MinWidth="180" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1,1,1,3" CornerRadius="12" Padding="4">
+            <Border Margin="8,2,8,10" MinWidth="180" Background="{DynamicResource Theme.Field}" BorderBrush="{DynamicResource Theme.FieldBorder}" BorderThickness="1" CornerRadius="12" Padding="4">
               <Border.Effect>
-                <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#5C4A2A" />
+                <DropShadowEffect Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.18" Color="#202124" />
               </Border.Effect>
               <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
             </Border>

@@ -469,7 +469,7 @@ public sealed class EnvironmentViewModel : ObservableObject
         }
     }
 
-    /// <summary>An environment action in progress or containers starting up: the environment card scrolls in stripes.</summary>
+    /// <summary>An environment action in progress or containers starting up: the environment card is crossed by the glow.</summary>
     public bool IsHeaderBusy => isLoading || IsLifecycleRunning || Docker?.IsWarmingUp == true;
 
     public ICommand? RefreshCommand { get; set; }

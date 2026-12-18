@@ -85,7 +85,7 @@
                   Visibility="{Binding ReadyVisibility}"
                   ToolTip="Close the app, install the new version and open it again"
                   Style="{StaticResource AppButton}"
-                  Tag="#6BB36B"
+                  Tag="{StaticResource Energy.Green}"
                   Content="&#xE777;"
                   Margin="0,0,10,0"
                   local:AppButton.Label="Restart and update" />

@@ -6,14 +6,14 @@ using System.Windows.Threading;
 
 namespace Soffritto.Desktop;
 
-// Busy card: the background turns into 45-degree stripes, slanted to the right, in two close
-// shades that scroll, like the buttons of garden.filippoitaliano.com/atmosfere while a track is
-// playing (20 px stripes), on the card cream and softer. The brush is the card's own while it is busy:
+// Busy card: a soft slanted glow crosses the background from left to right, again and again. It rises
+// from the card's own tone into a hue and shifts to the neighbouring one before sinking back: blue to
+// violet, the app's sign that something is at work. The brush is the card's own while it is busy:
 // the Section style's brush is frozen and cannot be animated. When it turns off, the style comes back.
 //
-// The stripes fade in from the card's colour and fade back out to it. An action is often a chain of
+// The glow fades in from the card's colour and fades back out to it. An action is often a chain of
 // short reads: the card stays busy for Hold after the last one ends, so a new read in the meantime
-// continues the same stripes instead of switching them off and on again.
+// continues the same glow instead of switching it off and on again.
 public static class CardBusy
 {
     public static readonly DependencyProperty IsBusyProperty = DependencyProperty.RegisterAttached(
@@ -28,17 +28,21 @@ public static class CardBusy
         typeof(CardBusy),
         new PropertyMetadata(null));
 
-    // The gradient runs diagonally: a 40 px period along the diagonal gives 20 px stripes, and
-    // horizontally the pattern repeats every 40·√2 px, which is the scroll of one cycle.
-    private const double Period = 40;
+    // The gradient runs diagonally and repeats: a 560 px period along the diagonal, of which the glow
+    // takes the middle half, and horizontally the pattern repeats every 560·√2 px, which is the scroll
+    // of one cycle.
+    private const double Period = 560;
     private static readonly double Step = Period / Math.Sqrt(2);
     private static readonly double Loop = Period * Math.Sqrt(2);
 
-    private static readonly TimeSpan LoopDuration = TimeSpan.FromSeconds(1.8);
+    private static readonly TimeSpan LoopDuration = TimeSpan.FromSeconds(2.6);
+
+    // Where along the period the glow rises, peaks in its two hues and sinks back.
+    private static readonly double[] Offsets = [0, 0.25, 0.42, 0.58, 0.75, 1];
     private static readonly TimeSpan FadeIn = TimeSpan.FromMilliseconds(350);
     private static readonly TimeSpan FadeOut = TimeSpan.FromMilliseconds(700);
 
-    /// <summary>How long the stripes stay after the work ends, waiting for the next step of the same action.</summary>
+    /// <summary>How long the glow stay after the work ends, waiting for the next step of the same action.</summary>
     public static readonly TimeSpan Hold = TimeSpan.FromMilliseconds(500);
 
     // How many status dots inside the card are loading: any one of them makes the whole card busy.
@@ -49,8 +53,9 @@ public static class CardBusy
         new PropertyMetadata(0));
 
     /// <summary>
-    /// Prefix of the two theme colours of the stripes, <c>{Palette}Light</c> and <c>{Palette}Warm</c>.
-    /// The default is the cards' cream; a layer over another background names its own tones.
+    /// Prefix of the three theme colours of the glow: <c>{Palette}Light</c> at rest, <c>{Palette}Warm</c>
+    /// and <c>{Palette}Shift</c> for its two hues. The default is the cards' own; a layer over another
+    /// background names its own tones.
     /// </summary>
     public static readonly DependencyProperty PaletteProperty = DependencyProperty.RegisterAttached(
         "Palette",
@@ -150,19 +155,20 @@ public static class CardBusy
             hold.Stop();
             fadeOut++;
 
-            // The shades come from the theme (Theme.BusyLight/BusyWarm, or the border's Palette), day or night.
+            // The shades come from the theme (Theme.BusyLight/BusyWarm/BusyShift, or the border's Palette), day or night.
             var palette = GetPalette(border);
             var light = border.TryFindResource(palette + "Light") as Color? ?? Colors.White;
-            var warm = border.TryFindResource(palette + "Warm") as Color? ?? Colors.White;
+            var warm = border.TryFindResource(palette + "Warm") as Color? ?? light;
+            var shift = border.TryFindResource(palette + "Shift") as Color? ?? warm;
 
             if (brush is null)
             {
                 baseColor = (border.Background as SolidColorBrush)?.Color ?? light;
-                brush = Stripes(baseColor);
+                brush = Glow(baseColor);
                 border.Background = brush;
             }
 
-            Animate(brush, light, warm, FadeIn, completed: null);
+            Animate(brush, [light, light, warm, shift, light, light], FadeIn, completed: null);
         }
 
         public void HideLater()
@@ -182,9 +188,9 @@ public static class CardBusy
             }
 
             var generation = ++fadeOut;
-            Animate(brush, baseColor, baseColor, FadeOut, () =>
+            Animate(brush, [baseColor, baseColor, baseColor, baseColor, baseColor, baseColor], FadeOut, () =>
             {
-                // A Show in the meantime bumped the generation: the stripes stay.
+                // A Show in the meantime bumped the generation: the glow stays.
                 if (generation == fadeOut && !IsEffectivelyBusy(border))
                 {
                     border.ClearValue(Border.BackgroundProperty);
@@ -193,12 +199,12 @@ public static class CardBusy
             });
         }
 
-        private static void Animate(LinearGradientBrush target, Color light, Color warm, TimeSpan duration, Action? completed)
+        private static void Animate(LinearGradientBrush target, Color[] colors, TimeSpan duration, Action? completed)
         {
             var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
             for (var i = 0; i < target.GradientStops.Count; i++)
             {
-                var animation = new ColorAnimation(i < 2 ? light : warm, duration) { EasingFunction = ease };
+                var animation = new ColorAnimation(colors[i], duration) { EasingFunction = ease };
                 if (i == 0 && completed is not null)
                 {
                     animation.Completed += (_, _) => completed();
@@ -208,11 +214,11 @@ public static class CardBusy
             }
         }
 
-        // Every stop starts from the card's colour: the stripes rise out of it.
-        private static LinearGradientBrush Stripes(Color start)
+        // Every stop starts from the card's colour: the glow rises out of it.
+        private static LinearGradientBrush Glow(Color start)
         {
             var shift = new TranslateTransform();
-            var stripes = new LinearGradientBrush
+            var glow = new LinearGradientBrush
             {
                 MappingMode = BrushMappingMode.Absolute,
                 StartPoint = new Point(0, 0),
@@ -220,12 +226,13 @@ public static class CardBusy
                 SpreadMethod = GradientSpreadMethod.Repeat,
                 Transform = shift,
             };
-            stripes.GradientStops.Add(new GradientStop(start, 0));
-            stripes.GradientStops.Add(new GradientStop(start, 0.5));
-            stripes.GradientStops.Add(new GradientStop(start, 0.5));
-            stripes.GradientStops.Add(new GradientStop(start, 1));
+            foreach (var offset in Offsets)
+            {
+                glow.GradientStops.Add(new GradientStop(start, offset));
+            }
+
             shift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, Loop, LoopDuration) { RepeatBehavior = RepeatBehavior.Forever });
-            return stripes;
+            return glow;
         }
     }
 }

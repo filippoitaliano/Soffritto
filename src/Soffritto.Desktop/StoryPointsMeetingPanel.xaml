@@ -17,31 +17,28 @@
              Background="Transparent">
   <UserControl.Resources>
     <!-- Dark theme values: ApplyTheme replaces them according to the choice. -->
-    <SolidColorBrush x:Key="Bg" Color="#1A1717" />
-    <SolidColorBrush x:Key="Card" Color="#262021" />
-    <SolidColorBrush x:Key="CardLine" Color="#3D3330" />
-    <SolidColorBrush x:Key="Tile" Color="#3B332E" />
+    <SolidColorBrush x:Key="Bg" Color="#131314" />
+    <SolidColorBrush x:Key="Card" Color="#1E1F20" />
+    <SolidColorBrush x:Key="CardLine" Color="#3C4043" />
+    <SolidColorBrush x:Key="Tile" Color="#2D2F31" />
     <!-- The app button colors, redefined here: the meeting has its own theme, chosen at the start. -->
-    <SolidColorBrush x:Key="Theme.Control" Color="#3B332E" />
+    <SolidColorBrush x:Key="Theme.Control" Color="#2D2F31" />
     <SolidColorBrush x:Key="Theme.ChipOutline" Color="#24FFFFFF" />
     <SolidColorBrush x:Key="Theme.ButtonOutline" Color="#24FFFFFF" />
-    <SolidColorBrush x:Key="Theme.ButtonLip" Color="#2E000000" />
-    <SolidColorBrush x:Key="Theme.ButtonShine" Color="#40FFFFFF" />
-    <SolidColorBrush x:Key="Theme.ButtonGlow" Color="#4DFFFFFF" />
-    <Thickness x:Key="Theme.ButtonShineInset">0</Thickness>
-    <SolidColorBrush x:Key="Theme.TextSoft" Color="#DACDBA" />
-    <SolidColorBrush x:Key="Field" Color="#1F1B1B" />
-    <SolidColorBrush x:Key="Line" Color="#8A7A68" />
-    <SolidColorBrush x:Key="Text" Color="#F6EEE2" />
-    <SolidColorBrush x:Key="Dim" Color="#A8987F" />
-    <SolidColorBrush x:Key="Body" Color="#DACDBA" />
+    <SolidColorBrush x:Key="Theme.ButtonGlow" Color="#338AB4F8" />
+    <SolidColorBrush x:Key="Theme.TextSoft" Color="#C4C7C5" />
+    <SolidColorBrush x:Key="Field" Color="#18191A" />
+    <SolidColorBrush x:Key="Line" Color="#80868B" />
+    <SolidColorBrush x:Key="Text" Color="#F1F3F4" />
+    <SolidColorBrush x:Key="Dim" Color="#9AA0A6" />
+    <SolidColorBrush x:Key="Body" Color="#C4C7C5" />
     <SolidColorBrush x:Key="ExpertBrush" Color="#A78BFA" />
     <SolidColorBrush x:Key="DescriptionBrush" Color="#60A5FA" />
     <SolidColorBrush x:Key="ThinkingBrush" Color="#FBBF24" />
     <SolidColorBrush x:Key="VotesBrush" Color="#34D399" />
     <SolidColorBrush x:Key="ExpiredBrush" Color="#F87171" />
     <SolidColorBrush x:Key="OnAccent" Color="#1C1918" />
-    <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#80CDBDA6" />
+    <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#809AA0A6" />
 
     <!-- Buttons are the app's TV variants (App.xaml): TvTextButton for the secondary ones,
          TvAppButton (glyph, label and the color in Tag) for the main action of each screen. -->
@@ -76,8 +73,7 @@
     <Style x:Key="CardBorder" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource Card}" />
       <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
-      <!-- The bottom lip of the app's cards (FormCard), scaled to the TV. -->
-      <Setter Property="BorderThickness" Value="2,2,2,5" />
+      <Setter Property="BorderThickness" Value="2" />
       <Setter Property="CornerRadius" Value="28" />
       <Setter Property="Padding" Value="40,32" />
     </Style>

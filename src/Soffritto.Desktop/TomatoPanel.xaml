@@ -25,9 +25,9 @@
         </StackPanel>
       </DockPanel>
 
-      <!-- Page frame: cream border with a lip like the cards; the WebView's corners are clipped
+      <!-- Page frame: the same border as the cards; the WebView's corners are clipped
            by Clip (TomatoPanel.xaml.cs), because Border does not clip its children. -->
-      <Border CornerRadius="18" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1,1,1,3" Background="{DynamicResource Theme.Surface}">
+      <Border CornerRadius="18" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1" Background="{DynamicResource Theme.Surface}">
         <Border.Style>
           <Style TargetType="Border">
             <Setter Property="Margin" Value="16,0" />

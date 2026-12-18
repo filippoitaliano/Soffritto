@@ -45,7 +45,7 @@ public sealed class DockerEnvironmentViewModel : ObservableObject
     /// <summary>Container phase in words: “ready”, “off”, “starting: db ready · api starting · web starting”.</summary>
     public string PhaseText { get => phaseText; private set => SetProperty(ref phaseText, value); }
 
-    /// <summary>Containers starting: the environment dot pulses and the environment card shows moving stripes.</summary>
+    /// <summary>Containers starting: the environment dot pulses and the environment card shows moving glow.</summary>
     public bool IsWarmingUp { get => isWarmingUp; private set => SetProperty(ref isWarmingUp, value); }
 
     /// <summary>A failed container (exited by itself, or running without answering): red environment dot.</summary>

@@ -12,9 +12,8 @@ namespace Soffritto.Desktop;
 /// </summary>
 public class FramePanel : Decorator
 {
-    // How far the face goes from the frame's colour towards its light: the cards' ivory by day, so the
-    // bar does not look cold next to them, white at night.
-    private static readonly Color Ivory = Color.FromRgb(0xFF, 0xFD, 0xF7);
+    // How far the face goes from the frame's colour towards its light: the cards' white, by day and at night.
+    private static readonly Color Ivory = Colors.White;
     private const double LightLift = 0.92;
     private const double DarkLift = 0.11;
 

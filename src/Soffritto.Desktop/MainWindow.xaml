@@ -21,14 +21,14 @@
         Foreground="{DynamicResource Theme.Text}"
         Background="{DynamicResource Theme.WindowBackground}">
   <Window.Resources>
-    <!-- Service start/stop (Tag = the group's IsStop): standard grey when it starts, solid purple
+    <!-- Service start/stop (Tag = the group's IsStop): standard grey when it starts, Energy.Blue
          when it stops, so what is running and needs stopping stands out at a glance without the
-         weight of the alert red; the white glyph on top is about 4.6:1. The template is
-         IconButton's, with a hover that darkens the purple instead of the grey. -->
+         weight of the alert red. The template is IconButton's, with a white hover veil over the
+         blue instead of the tinted one over the grey. -->
     <Style x:Key="ServiceToggle" TargetType="Button" BasedOn="{StaticResource IconButton}">
       <Style.Triggers>
         <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
-          <Setter Property="Background" Value="#8764B8" />
+          <Setter Property="Background" Value="{StaticResource Energy.Blue}" />
           <Setter Property="local:AppButton.Glow" Value="#4DFFFFFF" />
           <Setter Property="Foreground" Value="White" />
         </DataTrigger>
@@ -203,7 +203,7 @@
                 <Setter TargetName="Frame" Property="Stroke" Value="{DynamicResource Theme.NoteFrameHover}" />
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Frame" Property="Stroke" Value="#3E9B78" />
+                <Setter TargetName="Frame" Property="Stroke" Value="{DynamicResource Theme.Accent}" />
                 <Setter TargetName="Frame" Property="StrokeDashArray" Value="{x:Null}" />
               </Trigger>
             </ControlTemplate.Triggers>
@@ -342,7 +342,7 @@
     <Style x:Key="Section" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource Theme.CardBackground}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Theme.CardBorder}" />
-      <Setter Property="BorderThickness" Value="1,1,1,3" />
+      <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="20" />
       <Setter Property="Padding" Value="14,8" />
       <Setter Property="Margin" Value="0,0,0,8" />
@@ -805,7 +805,7 @@
                       </DockPanel.InputBindings>
                       <TextBlock DockPanel.Dock="Left" Text="{Binding UnknownExpander.Glyph}" Style="{StaticResource ExpanderGlyph}" />
                       <TextBlock DockPanel.Dock="Left" Text="&#xE9CE;" Style="{StaticResource CardIcon}" />
-                      <local:StatusDot DockPanel.Dock="Right" Color="#E76F6F" ToolTip="{Binding UnknownHeader}" />
+                      <local:StatusDot DockPanel.Dock="Right" Color="#EA4335" ToolTip="{Binding UnknownHeader}" />
                       <TextBlock DockPanel.Dock="Left"
                                  Text="{Binding UnknownHeader}"
                                  ToolTip="{Binding UnknownHeader}"
@@ -954,7 +954,7 @@
                 Click="OpenNotifications_Click"
                 ToolTip="New work on pull requests, until you read it"
                 Style="{StaticResource AppButton}"
-                Tag="#A98BE3"
+                Tag="{StaticResource Energy.Blue}"
                 Content="&#xEA8F;"
                 local:AppButton.Label="Notifications"
                 local:AppButton.Badge="{Binding Notifications.BadgeText}" />
@@ -962,20 +962,20 @@
                 Click="OpenPullRequests_Click"
                 ToolTip="The pull requests that concern you, grouped by work item"
                 Style="{StaticResource AppButton}"
-                Tag="#3FB8A0"
+                Tag="{StaticResource Energy.Green}"
                 Content="&#xE943;"
                 local:AppButton.Label="Pull request" />
         <Button Click="OpenMeeting_Click"
                 ToolTip="A timed, turn-based game to give points to user stories"
                 Style="{StaticResource AppButton}"
-                Tag="#E07A9B"
+                Tag="{StaticResource Energy.Yellow}" Foreground="{StaticResource Energy.OnYellow}"
                 Content="&#xE716;"
                 local:AppButton.Label="Story points" />
         <Button x:Name="TomatoButton"
                 Click="OpenTomato_Click"
                 ToolTip="The garden's tomato timer, in a panel that doesn't stop the timer when closed"
                 Style="{StaticResource AppButton}"
-                Tag="#D9544D"
+                Tag="{StaticResource Energy.Red}"
                 Content="&#xE916;"
                 local:AppButton.Label="Pomodoro" />
         </StackPanel>
@@ -1151,7 +1151,7 @@
                   local:AppButton.Badge="{Binding Docker.MissingBadge}" />
         </StackPanel>
         </StackPanel>
-        <!-- Only in demo mode (Ctrl+D): a honey-coloured chip, the one spot of colour among the cream
+        <!-- Only in demo mode (Ctrl+D): an Energy.Yellow chip, the one spot of colour among the grey
              ones, so nobody takes the made-up data for real. A click leaves the demo. -->
         <StackPanel Visibility="{Binding DemoVisibility}"
                     VerticalAlignment="Center"
@@ -1162,9 +1162,9 @@
                   ToolTip="Demo mode: the data is made up and the actions do nothing. Click here or press Ctrl+D to go back to your environments."
                   ToolTipService.InitialShowDelay="100"
                   Style="{StaticResource BarButton}"
-                  Background="#F6C453"
-                  Foreground="#4A3310"
-                  BorderBrush="#B98A2A"
+                  Background="{StaticResource Energy.Yellow}"
+                  Foreground="{StaticResource Energy.OnYellow}"
+                  local:AppButton.Glow="#4DFFFFFF"
                   Margin="0"
                   Padding="8,1,9,0"
                   AutomationProperties.Name="Exit demo mode">
@@ -1368,12 +1368,12 @@
                 </Grid>
                 <DataTemplate.Triggers>
                   <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
-                    <Setter TargetName="EnvironmentCard" Property="BorderThickness" Value="2,2,2,4" />
+                    <Setter TargetName="EnvironmentCard" Property="BorderThickness" Value="2" />
                     <Setter TargetName="EnvironmentCard" Property="Margin" Value="-1,-1,-1,7" />
                     <DataTrigger.EnterActions>
                       <BeginStoryboard>
                         <Storyboard>
-                          <ColorAnimation Storyboard.TargetName="EnvironmentCard" Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)" To="#6BB36B" Duration="0:0:0.2" />
+                          <ColorAnimation Storyboard.TargetName="EnvironmentCard" Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)" To="#34A853" Duration="0:0:0.2" />
                         </Storyboard>
                       </BeginStoryboard>
                     </DataTrigger.EnterActions>
@@ -1513,7 +1513,7 @@
     <Border x:Name="SetupBackdrop"
             Grid.Row="0"
             Grid.RowSpan="2"
-            Background="#66352A1C"
+            Background="#661F1F1F"
             Visibility="Collapsed"
             Panel.ZIndex="5">
       <local:FloatingHost x:Name="SetupHost">
@@ -1532,7 +1532,7 @@
     <Border x:Name="MeetingBackdrop"
             Grid.Row="0"
             Grid.RowSpan="2"
-            Background="#66352A1C"
+            Background="#661F1F1F"
             Visibility="Collapsed"
             Panel.ZIndex="5">
       <local:StoryPointsMeetingPanel x:Name="Meeting" Margin="8" />
@@ -1558,7 +1558,7 @@
               MouseEnter="ChipCard_MouseEnter"
               MouseLeave="ChipCard_MouseLeave">
         <Border.Effect>
-          <DropShadowEffect Direction="270" ShadowDepth="3" BlurRadius="14" Opacity="0.2" Color="#5C4A2A" />
+          <DropShadowEffect Direction="270" ShadowDepth="3" BlurRadius="14" Opacity="0.2" Color="#202124" />
         </Border.Effect>
         <StackPanel>
           <DockPanel Style="{StaticResource CardHeader}" Cursor="Arrow">

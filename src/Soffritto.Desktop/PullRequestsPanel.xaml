@@ -111,11 +111,11 @@
          so the content does not move. -->
     <DataTemplate x:Key="GroupTemplate">
       <!-- The background comes from a style: CardBusy (an “Open in” running) replaces it with the
-           repository cards' moving stripes and, when it ends, clears its value to give it back. -->
+           repository cards' moving glow and, when it ends, clears its value to give it back. -->
       <Border x:Name="Card"
               local:CardBusy.IsBusy="{Binding IsBusy}"
               BorderBrush="{DynamicResource Theme.CardBorder}"
-              BorderThickness="1,1,1,3"
+              BorderThickness="1"
               CornerRadius="18"
               Margin="0,0,0,10">
         <Border.Style>
@@ -181,12 +181,12 @@
       </Border>
       <DataTemplate.Triggers>
         <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
-          <Setter TargetName="Card" Property="BorderThickness" Value="2,2,2,4" />
+          <Setter TargetName="Card" Property="BorderThickness" Value="2" />
           <Setter TargetName="Card" Property="Margin" Value="-1,-1,-1,9" />
           <DataTrigger.EnterActions>
             <BeginStoryboard>
               <Storyboard>
-                <ColorAnimation Storyboard.TargetName="Card" Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)" To="#6BB36B" Duration="0:0:0.2" />
+                <ColorAnimation Storyboard.TargetName="Card" Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)" To="#34A853" Duration="0:0:0.2" />
               </Storyboard>
             </BeginStoryboard>
           </DataTrigger.EnterActions>
@@ -207,7 +207,7 @@
        corners, so it needs no clipping. -->
   <Grid>
     <local:PanelPage x:Name="Page" />
-    <!-- PRs being read: the cards' moving stripes over the page, in translucent tones so it keeps its
+    <!-- PRs being read: the cards' moving glow over the page, in translucent tones so it keeps its
          colour. A layer of its own, because CardBusy replaces the background and clears it at the end. -->
     <Border Margin="1" CornerRadius="27" Background="Transparent" IsHitTestVisible="False" local:CardBusy.Palette="Theme.PanelBusy" local:CardBusy.IsBusy="{Binding IsLoading}" />
 

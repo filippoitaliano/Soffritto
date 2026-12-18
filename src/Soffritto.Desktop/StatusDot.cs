@@ -81,7 +81,7 @@ public sealed class StatusDot : Control
 
     /// <summary>
     /// What the template pulses on: <see cref="IsLoading"/>, held for <see cref="CardBusy.Hold"/> after it
-    /// ends, like the cards' stripes, so the short reads of one action make a single pulse.
+    /// ends, like the cards' glow, so the short reads of one action make a single pulse.
     /// </summary>
     public bool IsPulsing => (bool)GetValue(IsPulsingProperty);
 

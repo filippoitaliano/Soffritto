@@ -178,7 +178,7 @@ public sealed class RepoCardViewModel : ObservableObject
         }
     }
 
-    /// <summary>Read or action in progress: the card background scrolls in stripes (<see cref="CardBusy"/>).</summary>
+    /// <summary>Read or action in progress: the card background is crossed by the glow (<see cref="CardBusy"/>).</summary>
     public bool IsBusyVisual => IsLoading || isWorking || isEnvironmentBusy;
 
     /// <summary>Fetch, pull, prune and dropdown: visible from the start, hidden only if git is not available.</summary>

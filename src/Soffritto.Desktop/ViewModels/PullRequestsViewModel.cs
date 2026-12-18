@@ -364,7 +364,7 @@ public sealed class PullRequestGroup : ObservableObject
         }
     }
 
-    /// <summary>An “Open in” is running: the card shows the busy stripes of the repository cards.</summary>
+    /// <summary>An “Open in” is running: the card shows the busy glow of the repository cards.</summary>
     public bool IsBusy => !isNotBusy;
 
     /// <summary>Disabled during an “Open in” and when the branches cannot be assigned: the tooltip says why.</summary>

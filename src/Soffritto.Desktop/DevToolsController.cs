@@ -94,7 +94,7 @@ public sealed class DevToolsController
                 vm.SetTunnelOn(now);
                 vm.RefreshCommand?.Execute(null);
             });
-            // After the refresh has started: its reads take over the stripes without a gap (see CardBusy).
+            // After the refresh has started: its reads take over the glow without a gap (see CardBusy).
             vm.EndEnvironmentAction();
             requestScan();
         }
@@ -743,7 +743,7 @@ public sealed class DevToolsController
     // Stack and container actions can take minutes (compose up -d --build): without this guard every
     // extra click launched another compose in parallel on the same slot. While it runs, the environment
     // dot pulses and play stays disabled; clicks on the other compose buttons are ignored.
-    // The card being acted on shows moving stripes; the action tells DockerReadiness whether services are
+    // The card being acted on shows moving glow; the action tells DockerReadiness whether services are
     // starting (waiting, not failed) or being stopped on purpose (off, not failed).
     private Task RunStack(string pending, Func<string> action, DockerReadiness.ComposeAction kind, RepoCardViewModel? card = null, string? service = null)
     {

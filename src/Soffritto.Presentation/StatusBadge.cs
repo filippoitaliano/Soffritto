@@ -1,7 +1,7 @@
 namespace Soffritto.Presentation;
 
-// Status dot colors, the same for every dot in the VSIX and the app: soft tints, like
-// the header icons (Animal Crossing style), readable on both light and dark themes.
+// Status dot colors, the same for every dot in the VSIX and the app: bright, saturated hues
+// on neutral surfaces, readable on both light and dark themes.
 // Green all good (running, up to date, approved), orange needs attention, red error, blue in
 // progress (it pulses in the app: StatusDot), grey off or waiting (in the app
 // almost invisible, with just “Idle” in the tooltip: StatusDot); the neutral grey goes with a message
@@ -9,10 +9,10 @@ namespace Soffritto.Presentation;
 // theme background needs more contrast (see MigrationColors).
 public static class StatusBadge
 {
-    public const string OkColor = "#6BB36B";
-    public const string WarningColor = "#F4A261";
-    public const string ErrorColor = "#E76F6F";
-    public const string InfoColor = "#5AA9E6";
+    public const string OkColor = "#34A853";
+    public const string WarningColor = "#F9AB00";
+    public const string ErrorColor = "#EA4335";
+    public const string InfoColor = "#4285F4";
     public const string OffColor = "#B8B8B8";
     public const string NeutralColor = "#A8A8A8";
 }

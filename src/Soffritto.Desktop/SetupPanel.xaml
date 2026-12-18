@@ -20,7 +20,7 @@
       <Setter Property="MinWidth" Value="18" />
       <Setter Property="Height" Value="18" />
       <Setter Property="CornerRadius" Value="9" />
-      <Setter Property="Background" Value="#1D63ED" />
+      <Setter Property="Background" Value="#2A6FF0" />
       <Setter Property="Padding" Value="5,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="IsHitTestVisible" Value="False" />
@@ -115,7 +115,7 @@
     <!-- The tag of the sections that belong to the configuration: what ends up in config.json
          and in a provisioning soffritto.json. The other sections are handled on their own. -->
     <Style x:Key="ConfigBadge" TargetType="Border">
-      <Setter Property="Background" Value="#1F2F8A68" />
+      <Setter Property="Background" Value="{DynamicResource Theme.AccentWash}" />
       <Setter Property="CornerRadius" Value="9" />
       <Setter Property="Padding" Value="8,1,8,2" />
       <Setter Property="Margin" Value="10,1,0,0" />
@@ -127,7 +127,7 @@
       <Setter Property="Text" Value="in configuration" />
       <Setter Property="FontSize" Value="11" />
       <Setter Property="FontWeight" Value="Bold" />
-      <Setter Property="Foreground" Value="#2F8A68" />
+      <Setter Property="Foreground" Value="{DynamicResource Theme.Accent}" />
     </Style>
 
     <!-- The tag of the DevOps providers shown but not supported yet (GitHub, GitLab). -->
@@ -364,7 +364,7 @@
                                 <Image x:Name="Thumb" Source="{Binding Preview}" Width="200" Height="117" Stretch="UniformToFill"
                                        RenderOptions.BitmapScalingMode="HighQuality" />
                               </Border>
-                              <Border x:Name="Check" Width="22" Height="22" CornerRadius="11" Background="#2F8A68"
+                              <Border x:Name="Check" Width="22" Height="22" CornerRadius="11" Background="{StaticResource Energy.Blue}"
                                       HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0">
                                 <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"
                                            Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -376,7 +376,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                           <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                            <Setter TargetName="Frame" Property="BorderBrush" Value="#2F8A68" />
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
                           </DataTrigger>
                           <DataTrigger Binding="{Binding IsSelected}" Value="False">
                             <Setter TargetName="Check" Property="Visibility" Value="Collapsed" />
@@ -995,7 +995,7 @@
                 <TextBlock Text="{Binding MissingText}" TextWrapping="Wrap" FontSize="13" Margin="0,4,0,0">
                   <TextBlock.Style>
                     <Style TargetType="TextBlock">
-                      <Setter Property="Foreground" Value="#1D63ED" />
+                      <Setter Property="Foreground" Value="#2A6FF0" />
                       <Setter Property="FontWeight" Value="SemiBold" />
                       <Style.Triggers>
                         <DataTrigger Binding="{Binding MissingBadge}" Value="">

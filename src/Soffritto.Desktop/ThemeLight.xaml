@@ -1,105 +1,110 @@
-<!-- Light theme for the whole app (ThemeManager). Both theme files share the same keys. -->
+<!-- Light theme for the whole app (ThemeManager), in cool neutral greys: colour is left to what is
+     alive (the Energy.* brushes in App.xaml). Both theme files share the same keys. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <LinearGradientBrush x:Key="Theme.CardBackground" StartPoint="0,0" EndPoint="0,1">
-    <GradientStop Offset="0" Color="#FFFEFB" />
-    <GradientStop Offset="1" Color="#FFFCF5" />
+    <GradientStop Offset="0" Color="#FFFFFF" />
+    <GradientStop Offset="1" Color="#FFFFFF" />
   </LinearGradientBrush>
-  <Color x:Key="Theme.BusyLight">#FFFCF6</Color>
-  <Color x:Key="Theme.BusyWarm">#FBF4E6</Color>
-  <Color x:Key="Theme.Base0">#F7F5EE</Color>
-  <Color x:Key="Theme.Base1">#F3F1EA</Color>
-  <Color x:Key="Theme.Base2">#EDEFE8</Color>
-  <Color x:Key="Theme.SpotMint">#80DCEBE2</Color>
-  <Color x:Key="Theme.SpotMintClear">#00DCEBE2</Color>
-  <Color x:Key="Theme.SpotLight">#99FFFBEF</Color>
-  <Color x:Key="Theme.SpotLightClear">#00FFFBEF</Color>
-  <Color x:Key="Theme.SpotWarm">#66F2E0CD</Color>
-  <Color x:Key="Theme.SpotWarmClear">#00F2E0CD</Color>
-  <Color x:Key="Theme.ChromeBackdrop">#BCBDBB</Color>
+  <!-- The glow that crosses a busy card (CardBusy): the card's own tone, then blue shifting to violet. -->
+  <Color x:Key="Theme.BusyLight">#FFFFFF</Color>
+  <Color x:Key="Theme.BusyWarm">#D6E4FF</Color>
+  <Color x:Key="Theme.BusyShift">#E9DFFF</Color>
+  <Color x:Key="Theme.Base0">#F8FAFD</Color>
+  <Color x:Key="Theme.Base1">#F3F6FB</Color>
+  <Color x:Key="Theme.Base2">#EEF2F8</Color>
+  <Color x:Key="Theme.SpotMint">#40A8C7FA</Color>
+  <Color x:Key="Theme.SpotMintClear">#00A8C7FA</Color>
+  <Color x:Key="Theme.SpotLight">#99FFFFFF</Color>
+  <Color x:Key="Theme.SpotLightClear">#00FFFFFF</Color>
+  <Color x:Key="Theme.SpotWarm">#40D7C4F5</Color>
+  <Color x:Key="Theme.SpotWarmClear">#00D7C4F5</Color>
+  <Color x:Key="Theme.ChromeBackdrop">#C3C8D0</Color>
   <!-- Over the window while a floating panel is open (MainWindow, PanelVeil). -->
-  <SolidColorBrush x:Key="Theme.PanelVeil" Color="#38352A1C" />
-  <SolidColorBrush x:Key="Theme.Text" Color="#2E2820" />
-  <SolidColorBrush x:Key="Theme.TextStrong" Color="#3B3226" />
-  <SolidColorBrush x:Key="Theme.TextSoft" Color="#4A4033" />
-  <SolidColorBrush x:Key="Theme.LaneText" Color="#2A251E" />
-  <SolidColorBrush x:Key="Theme.LaneHeaderText" Color="#5A4C38" />
+  <SolidColorBrush x:Key="Theme.PanelVeil" Color="#381F1F1F" />
+  <SolidColorBrush x:Key="Theme.Text" Color="#1F1F1F" />
+  <SolidColorBrush x:Key="Theme.TextStrong" Color="#171717" />
+  <SolidColorBrush x:Key="Theme.TextSoft" Color="#444746" />
+  <SolidColorBrush x:Key="Theme.LaneText" Color="#1F1F1F" />
+  <SolidColorBrush x:Key="Theme.LaneHeaderText" Color="#5F6368" />
   <SolidColorBrush x:Key="Theme.FieldText" Color="#1F2328" />
-  <SolidColorBrush x:Key="Theme.LabelText" Color="#6B5B45" />
-  <SolidColorBrush x:Key="Theme.TextMuted" Color="#8A7A62" />
-  <SolidColorBrush x:Key="Theme.IconMuted" Color="#A8946F" />
-  <SolidColorBrush x:Key="Theme.CardBorder" Color="#D3C3A0" />
-  <SolidColorBrush x:Key="Theme.Separator" Color="#E9DEC6" />
-  <SolidColorBrush x:Key="Theme.SubtleBorder" Color="#EDE3CC" />
-  <SolidColorBrush x:Key="Theme.FieldBorder" Color="#E0D3B4" />
-  <SolidColorBrush x:Key="Theme.LaneBorder" Color="#E6DCC4" />
-  <SolidColorBrush x:Key="Theme.FieldBorderHover" Color="#CDB98C" />
-  <SolidColorBrush x:Key="Theme.Field" Color="#FFFEFA" />
+  <SolidColorBrush x:Key="Theme.LabelText" Color="#5F6368" />
+  <SolidColorBrush x:Key="Theme.TextMuted" Color="#747775" />
+  <SolidColorBrush x:Key="Theme.IconMuted" Color="#9AA0A6" />
+  <SolidColorBrush x:Key="Theme.CardBorder" Color="#D3DAE3" />
+  <SolidColorBrush x:Key="Theme.Separator" Color="#E4E8EE" />
+  <SolidColorBrush x:Key="Theme.SubtleBorder" Color="#E9EDF2" />
+  <SolidColorBrush x:Key="Theme.FieldBorder" Color="#DADFE6" />
+  <SolidColorBrush x:Key="Theme.LaneBorder" Color="#E1E6EC" />
+  <SolidColorBrush x:Key="Theme.FieldBorderHover" Color="#B4BCC8" />
+  <SolidColorBrush x:Key="Theme.Field" Color="#FAFBFD" />
   <!-- The page behind the columns and the panels (DottedBackdrop). -->
-  <SolidColorBrush x:Key="Theme.Paper" Color="#E8E8E4" />
-  <SolidColorBrush x:Key="Theme.Surface" Color="#FFFFFB" />
-  <SolidColorBrush x:Key="Theme.SurfaceSoft" Color="#FBF8EE" />
-  <SolidColorBrush x:Key="Theme.Panel" Color="#F7F5EE" />
-  <SolidColorBrush x:Key="Theme.PanelWarm" Color="#FBF7EE" />
-  <SolidColorBrush x:Key="Theme.Hover" Color="#F3ECDA" />
-  <SolidColorBrush x:Key="Theme.LaneHeader" Color="#F3ECDA" />
-  <SolidColorBrush x:Key="Theme.Control" Color="#F2E6CB" />
-  <SolidColorBrush x:Key="Theme.ControlHover" Color="#E6D5AE" />
-  <SolidColorBrush x:Key="Theme.FieldDisabled" Color="#F4EFE2" />
-  <SolidColorBrush x:Key="Theme.Note" Color="#FFF9F0" />
-  <SolidColorBrush x:Key="Theme.NoteWarm" Color="#FFF4E2" />
-  <SolidColorBrush x:Key="Theme.NoteFrame" Color="#E3C08F" />
-  <SolidColorBrush x:Key="Theme.NoteFrameHover" Color="#D3A464" />
-  <SolidColorBrush x:Key="Theme.WindowBackground" Color="#F5F3EC" />
-  <SolidColorBrush x:Key="Theme.TagBackground" Color="#1A0078D4" />
-  <SolidColorBrush x:Key="Theme.TagBorder" Color="#4D0078D4" />
-  <SolidColorBrush x:Key="Theme.TagText" Color="#0F6CBD" />
-  <SolidColorBrush x:Key="Theme.InfoBackground" Color="#120F6CBD" />
-  <SolidColorBrush x:Key="Theme.InfoText" Color="#0B4F8A" />
-  <SolidColorBrush x:Key="Theme.ErrorText" Color="#A4262C" />
-  <SolidColorBrush x:Key="Theme.WarningText" Color="#B35C00" />
-  <SolidColorBrush x:Key="Theme.SuccessText" Color="#2F6B2F" />
+  <SolidColorBrush x:Key="Theme.Paper" Color="#EEF1F5" />
+  <SolidColorBrush x:Key="Theme.Surface" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="Theme.SurfaceSoft" Color="#F6F8FB" />
+  <SolidColorBrush x:Key="Theme.Panel" Color="#F3F5F9" />
+  <SolidColorBrush x:Key="Theme.PanelWarm" Color="#F6F8FB" />
+  <SolidColorBrush x:Key="Theme.Hover" Color="#EDF1F6" />
+  <SolidColorBrush x:Key="Theme.LaneHeader" Color="#EDF1F6" />
+  <SolidColorBrush x:Key="Theme.Control" Color="#E7ECF3" />
+  <SolidColorBrush x:Key="Theme.ControlHover" Color="#D8DFE9" />
+  <SolidColorBrush x:Key="Theme.FieldDisabled" Color="#F1F3F6" />
+  <SolidColorBrush x:Key="Theme.Note" Color="#F8FAFD" />
+  <SolidColorBrush x:Key="Theme.NoteWarm" Color="#F1F5FB" />
+  <SolidColorBrush x:Key="Theme.NoteFrame" Color="#B9C3D2" />
+  <SolidColorBrush x:Key="Theme.NoteFrameHover" Color="#8E9BB0" />
+  <SolidColorBrush x:Key="Theme.WindowBackground" Color="#F3F5F9" />
+  <!-- The one accent of the neutral surfaces: focus, selection, checks, links. -->
+  <SolidColorBrush x:Key="Theme.Accent" Color="#2A6FF0" />
+  <SolidColorBrush x:Key="Theme.AccentWash" Color="#1F2A6FF0" />
+  <SolidColorBrush x:Key="Theme.TagBackground" Color="#1A2A6FF0" />
+  <SolidColorBrush x:Key="Theme.TagBorder" Color="#4D2A6FF0" />
+  <SolidColorBrush x:Key="Theme.TagText" Color="#0B57D0" />
+  <SolidColorBrush x:Key="Theme.InfoBackground" Color="#122A6FF0" />
+  <SolidColorBrush x:Key="Theme.InfoText" Color="#0B57D0" />
+  <SolidColorBrush x:Key="Theme.ErrorText" Color="#B3261E" />
+  <SolidColorBrush x:Key="Theme.WarningText" Color="#A85A00" />
+  <SolidColorBrush x:Key="Theme.SuccessText" Color="#146C2E" />
   <!-- FlashCard (App.xaml): background, border and badge for each kind of message. -->
-  <SolidColorBrush x:Key="Theme.FlashInfoFill" Color="#EEF5F7" />
-  <SolidColorBrush x:Key="Theme.FlashInfoBorder" Color="#CFE2EF" />
-  <SolidColorBrush x:Key="Theme.FlashInfoBadge" Color="#5B9BD8" />
-  <SolidColorBrush x:Key="Theme.FlashSuccessFill" Color="#F3F9F0" />
-  <SolidColorBrush x:Key="Theme.FlashSuccessBorder" Color="#DAECD7" />
-  <SolidColorBrush x:Key="Theme.FlashSuccessBadge" Color="#72B072" />
-  <SolidColorBrush x:Key="Theme.FlashWarningFill" Color="#FCF5EB" />
-  <SolidColorBrush x:Key="Theme.FlashWarningBorder" Color="#F5E0C7" />
-  <SolidColorBrush x:Key="Theme.FlashWarningBadge" Color="#E3A15E" />
-  <SolidColorBrush x:Key="Theme.FlashErrorFill" Color="#FAEEEA" />
-  <SolidColorBrush x:Key="Theme.FlashErrorBorder" Color="#F0CAC3" />
-  <SolidColorBrush x:Key="Theme.FlashErrorBadge" Color="#DB7066" />
-  <SolidColorBrush x:Key="Theme.ChipOutline" Color="#26000000" />
+  <SolidColorBrush x:Key="Theme.FlashInfoFill" Color="#EEF4FF" />
+  <SolidColorBrush x:Key="Theme.FlashInfoBorder" Color="#CFDFFB" />
+  <SolidColorBrush x:Key="Theme.FlashInfoBadge" Color="#3B7BF5" />
+  <SolidColorBrush x:Key="Theme.FlashSuccessFill" Color="#EDF7EF" />
+  <SolidColorBrush x:Key="Theme.FlashSuccessBorder" Color="#CDE8D3" />
+  <SolidColorBrush x:Key="Theme.FlashSuccessBadge" Color="#34A853" />
+  <SolidColorBrush x:Key="Theme.FlashWarningFill" Color="#FFF7E0" />
+  <SolidColorBrush x:Key="Theme.FlashWarningBorder" Color="#F7E2A6" />
+  <SolidColorBrush x:Key="Theme.FlashWarningBadge" Color="#F4A800" />
+  <SolidColorBrush x:Key="Theme.FlashErrorFill" Color="#FDEEEC" />
+  <SolidColorBrush x:Key="Theme.FlashErrorBorder" Color="#F6CBC7" />
+  <SolidColorBrush x:Key="Theme.FlashErrorBadge" Color="#EA4335" />
+  <SolidColorBrush x:Key="Theme.ChipOutline" Color="#1A000000" />
   <SolidColorBrush x:Key="Theme.DockerTagText" Color="#6D28D9" />
-  <SolidColorBrush x:Key="Theme.ProtectedDatabaseTagText" Color="#B91C1C" />
-  <SolidColorBrush x:Key="Theme.MeterBar" Color="#264A4033" />
+  <SolidColorBrush x:Key="Theme.ProtectedDatabaseTagText" Color="#B3261E" />
+  <SolidColorBrush x:Key="Theme.MeterBar" Color="#261F1F1F" />
   <SolidColorBrush x:Key="Theme.LayerBackendText" Color="#3F43A8" />
   <SolidColorBrush x:Key="Theme.LayerFrontendText" Color="#0B6470" />
   <SolidColorBrush x:Key="Theme.LayerAppText" Color="#6E3F94" />
-  <SolidColorBrush x:Key="Theme.NeutralTagText" Color="#55524C" />
-  <SolidColorBrush x:Key="Theme.OpaqueTagBackground" Color="#E5F1FB" />
-  <SolidColorBrush x:Key="Theme.OpaqueTagBorder" Color="#B2D6F2" />
-  <!-- Stripes over a panel's base (CardBusy.Palette="Theme.PanelBusy"): clear bands and slightly
-       warmer ones, so the background keeps its tone and only the stripes appear, as on the cards. -->
+  <SolidColorBrush x:Key="Theme.NeutralTagText" Color="#5F6368" />
+  <SolidColorBrush x:Key="Theme.OpaqueTagBackground" Color="#E6EEFF" />
+  <SolidColorBrush x:Key="Theme.OpaqueTagBorder" Color="#B9CFFB" />
+  <!-- The glow over a panel's base (CardBusy.Palette="Theme.PanelBusy"): clear, then translucent blue
+       and violet, so the background keeps its tone and only the glow appears, as on the cards. -->
   <Color x:Key="Theme.PanelBusyLight">#00FFFFFF</Color>
-  <Color x:Key="Theme.PanelBusyWarm">#12A47E48</Color>
-  <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#A65A4C38" />
-  <!-- The relief of the small buttons (IconButton): outline, lip below, light along the top. -->
-  <SolidColorBrush x:Key="Theme.ButtonOutline" Color="#70866535" />
-  <SolidColorBrush x:Key="Theme.ButtonLip" Color="#4D7A5418" />
-  <SolidColorBrush x:Key="Theme.ButtonShine" Color="#CCFFFFFF" />
-  <SolidColorBrush x:Key="Theme.ButtonGlow" Color="#CCFFE08F" />
-  <Thickness x:Key="Theme.ButtonShineInset">1,1,1,0</Thickness>
+  <Color x:Key="Theme.PanelBusyWarm">#242A6FF0</Color>
+  <Color x:Key="Theme.PanelBusyShift">#248B6CFF</Color>
+  <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#A65F6368" />
+  <!-- The small buttons (IconButton): a thin outline, and on hover a translucent blue that tints the
+       grey underneath. -->
+  <SolidColorBrush x:Key="Theme.ButtonOutline" Color="#24000000" />
+  <SolidColorBrush x:Key="Theme.ButtonGlow" Color="#2E2A6FF0" />
   <!-- Inside the top bar (FramePanel): chips, captions, separators. -->
-  <SolidColorBrush x:Key="Theme.BarText" Color="#4A4033" />
-  <SolidColorBrush x:Key="Theme.BarControl" Color="#F2E6CB" />
-  <SolidColorBrush x:Key="Theme.BarOutline" Color="#70866535" />
-  <SolidColorBrush x:Key="Theme.BarTrack" Color="#334A4033" />
-  <SolidColorBrush x:Key="Theme.BarHover" Color="#144A4033" />
-  <SolidColorBrush x:Key="Theme.BarLink" Color="#0F6CBD" />
+  <SolidColorBrush x:Key="Theme.BarText" Color="#444746" />
+  <SolidColorBrush x:Key="Theme.BarControl" Color="#E7ECF3" />
+  <SolidColorBrush x:Key="Theme.BarOutline" Color="#24000000" />
+  <SolidColorBrush x:Key="Theme.BarTrack" Color="#331F1F1F" />
+  <SolidColorBrush x:Key="Theme.BarHover" Color="#141F1F1F" />
+  <SolidColorBrush x:Key="Theme.BarLink" Color="#0B57D0" />
   <SolidColorBrush x:Key="Theme.BarDocker" Color="#6D28D9" />
-  <SolidColorBrush x:Key="Theme.BarProtectedDatabase" Color="#B91C1C" />
+  <SolidColorBrush x:Key="Theme.BarProtectedDatabase" Color="#B3261E" />
 </ResourceDictionary>
