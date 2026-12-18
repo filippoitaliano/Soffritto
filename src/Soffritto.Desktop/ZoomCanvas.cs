@@ -257,12 +257,15 @@ public sealed class ZoomCanvas : Decorator
             MoveTo(view with { X = view.X + x, Y = view.Y + y }, MoveTime);
         }
 
-        // The shortest move; what is larger than the canvas shows its beginning.
+        // The shortest move. What is larger than the canvas stays where it is while a piece of it is in
+        // view, otherwise it shows its beginning: a focused button that gets disabled (a start in progress)
+        // hands the focus to the nearest focusable ancestor, the whole board or a column's card list, and
+        // its request must not throw the view back to the start.
         static double Shift(double start, double end, double size)
         {
             if (end - start > size)
             {
-                return start <= Air && end >= size ? 0 : Air - start;
+                return start < size && end > 0 ? 0 : Air - start;
             }
 
             return start < 0 ? Air - start : end > size ? size - Air - end : 0;
