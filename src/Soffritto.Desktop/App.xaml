@@ -73,6 +73,24 @@
 
     <!-- Item container of a list whose items should enter softly: when it appears, the item fades
          in and rises by a few pixels. Only for lists whose items are not rebuilt on every refresh. -->
+    <!-- Progress of a long operation (update download, creation or destroy of an environment): one look everywhere. -->
+    <Style x:Key="ProgressTrack" TargetType="ProgressBar">
+      <Setter Property="Maximum" Value="100" />
+      <Setter Property="Height" Value="8" />
+      <Setter Property="Margin" Value="0,6,0,2" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ProgressBar">
+            <Grid>
+              <Border x:Name="PART_Track" CornerRadius="4" Background="{DynamicResource Theme.MeterBar}" />
+              <Border x:Name="PART_Indicator" CornerRadius="4" Background="{TemplateBinding Foreground}" HorizontalAlignment="Left" />
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <Style x:Key="EnterSoftly" TargetType="ContentPresenter">
       <Setter Property="RenderTransform">
         <Setter.Value>

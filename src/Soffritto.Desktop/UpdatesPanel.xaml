@@ -70,20 +70,8 @@
 
             <ProgressBar Visibility="{Binding ProgressVisibility}"
                          Value="{Binding Progress, Mode=OneWay}"
-                         Maximum="100"
-                         Height="8"
-                         Margin="0,6,0,2"
-                         Focusable="False"
-                         Foreground="{Binding Color}">
-              <ProgressBar.Template>
-                <ControlTemplate TargetType="ProgressBar">
-                  <Grid>
-                    <Border x:Name="PART_Track" CornerRadius="4" Background="{DynamicResource Theme.MeterBar}" />
-                    <Border x:Name="PART_Indicator" CornerRadius="4" Background="{TemplateBinding Foreground}" HorizontalAlignment="Left" />
-                  </Grid>
-                </ControlTemplate>
-              </ProgressBar.Template>
-            </ProgressBar>
+                         Foreground="{Binding Color}"
+                         Style="{StaticResource ProgressTrack}" />
           </StackPanel>
         </Border>
 

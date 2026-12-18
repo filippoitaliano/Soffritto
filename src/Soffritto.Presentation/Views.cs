@@ -17,7 +17,8 @@ public sealed record GitView(
     string PullToolTip,
     string? CurrentBranch,
     IReadOnlyList<string> Branches,
-    string Problems);
+    string Problems,
+    string? GitError = null);
 
 /// <param name="RunGlyph">Segoe Fluent Icons glyph of the run button: forward, rollback or nothing to do.</param>
 /// <param name="CanRun">False if the database is already at this migration.</param>

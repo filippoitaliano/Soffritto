@@ -111,7 +111,13 @@ public sealed class MainViewModel : ObservableObject
 
     public void Start()
     {
+        foreach (var environment in Environments)
+        {
+            ApplyLifecycle(environment, ReadLifecycle(environment));
+        }
+
         RefreshAll();
+        _ = FollowLifecycleAsync(lifetime.Token);
         _ = ScanProcessesAsync(lifetime.Token);
         _ = RefreshPeriodicallyAsync(lifetime.Token);
         _ = playwrightPreview.RunAsync(lifetime.Token);
@@ -174,6 +180,7 @@ public sealed class MainViewModel : ObservableObject
         playwrightPreview.Replace(Environments.SelectMany(e => e.Previews).ToList());
         OnPropertyChanged(nameof(EmptyVisibility));
 
+        ApplyLifecycle(environment, ReadLifecycle(environment));
         foreach (var card in environment.Repos)
         {
             card.RefreshExistence();
@@ -201,6 +208,50 @@ public sealed class MainViewModel : ObservableObject
         Environments.Remove(environment);
         playwrightPreview.Replace(Environments.SelectMany(e => e.Previews).ToList());
         OnPropertyChanged(nameof(EmptyVisibility));
+    }
+
+    private static Soffritto.Core.Docker.LifecycleView? ReadLifecycle(EnvironmentViewModel environment)
+        => environment.IsDocker && !AppSettings.Current.IsDemo ? Soffritto.Core.Docker.EnvironmentLifecycle.Read(environment.Number) : null;
+
+    // The creation or destroy of a Docker environment may run in this app, in the MCP worker or in the CLI:
+    // the lifecycle file is the only place all of them write, so the columns read it every second. A writer
+    // that dies leaves no event behind, which is why this is a poll and not a file watcher.
+    private async Task FollowLifecycleAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
+            {
+                var docker = new List<EnvironmentViewModel>();
+                UiThread.Run(() => docker.AddRange(Environments.Where(e => e.IsDocker)));
+                var read = docker.Select(e => (Environment: e, View: ReadLifecycle(e))).ToList();
+                UiThread.Run(() =>
+                {
+                    foreach (var (environment, view) in read)
+                    {
+                        if (Environments.Contains(environment))
+                        {
+                            ApplyLifecycle(environment, view);
+                        }
+                    }
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    // When an operation stops running the cards go back to normal and are read again: the folders changed meanwhile.
+    private void ApplyLifecycle(EnvironmentViewModel environment, Soffritto.Core.Docker.LifecycleView? view)
+    {
+        var wasRunning = environment.IsLifecycleRunning;
+        environment.Lifecycle = view;
+        if (wasRunning && !environment.IsLifecycleRunning && runtimes.TryGetValue(environment.Number, out var runtime))
+        {
+            runtime.Controller.Refresh(full: true);
+        }
     }
 
     private System.IO.FileSystemWatcher? configurationWatcher;

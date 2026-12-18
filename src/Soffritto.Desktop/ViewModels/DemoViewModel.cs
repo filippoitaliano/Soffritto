@@ -298,7 +298,7 @@ public sealed class DemoViewModel : ObservableObject
             ],
             "ready",
             null));
-        env.Docker.DestroyCommand = Say(env, "demo · “Destroy” does not touch containers, worktrees or ports");
+        env.Docker.DestroyCommand = new AsyncCommand(() => SimulateDestroyAsync(env));
         env.Docker.RepairEnvCommand = Say(env, "demo · env files not rewritten");
         env.OperationLog!.Append("worktrees created from release/1.9 for deck-server, deck-backoffice and deck-app");
         env.OperationLog.Append("database restored from the seed and migrated: 46 migrations");
@@ -307,6 +307,44 @@ public sealed class DemoViewModel : ObservableObject
         Context(env, "GameDbContext", (MigrationLabels.Applied, 46), (MigrationLabels.Missing, 0));
         Context(env, "IdentityDbContext", (MigrationLabels.Applied, 9), (MigrationLabels.Missing, 0));
         return env;
+    }
+
+    private int destroyAttempts;
+
+    // “Destroy” plays the steps of a destroy without touching anything: the first time it stops on the
+    // app worktree, as a locked folder would, the second time it goes through and the column comes back as it was.
+    private async Task SimulateDestroyAsync(EnvironmentViewModel env)
+    {
+        var fails = destroyAttempts++ % 2 == 0;
+        var steps = new List<(string Label, string? Path)> { ("stopping the containers", null), ("removing the images", null) };
+        steps.AddRange(env.Repos.Select(card => ($"removing worktree {card.Clone}", (string?)card.Path)));
+        steps.AddRange([("deleting the slot folder", null), ("releasing the pool ports", null), ("removing the environment from config.json", null)]);
+
+        var done = new List<string>();
+        Soffritto.Core.Docker.LifecycleView View(int index, Soffritto.Core.Docker.LifecycleCondition condition, string? error = null)
+            => new(env.Number, Soffritto.Core.Docker.LifecyclePhase.Destroying, condition, index + 1, steps.Count, steps[index].Label, steps[index].Path, error, DateTimeOffset.Now, done.ToList());
+
+        for (var index = 0; index < steps.Count; index++)
+        {
+            env.Lifecycle = View(index, Soffritto.Core.Docker.LifecycleCondition.Running);
+            await Task.Delay(1100);
+            if (fails && steps[index].Path is { } locked && env.Card(RepositoryType.App)?.Path == locked)
+            {
+                env.Lifecycle = View(index, Soffritto.Core.Docker.LifecycleCondition.Failed, $"worktree {locked} not removed: Permission denied");
+                SetActivity(env, "demo · destroy stopped halfway, nothing was removed: press Destroy again");
+                heldUntil[env] = tick + 4;
+                return;
+            }
+
+            if (steps[index].Path is { } path)
+            {
+                done.Add(path);
+            }
+        }
+
+        env.Lifecycle = null;
+        SetActivity(env, "demo · destroy simulated: containers, worktrees and ports untouched");
+        heldUntil[env] = tick + 4;
     }
 
     // The note stays in memory: it can be edited, but the next demo starts again from here.

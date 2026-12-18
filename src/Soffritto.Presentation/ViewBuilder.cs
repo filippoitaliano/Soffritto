@@ -41,7 +41,8 @@ public static class ViewBuilder
             PullToolTip: StatusText.PullToolTip(git),
             CurrentBranch: git.Error is null ? git.Branch : null,
             Branches: git.AllBranches,
-            Problems: string.Join(Environment.NewLine, problems));
+            Problems: string.Join(Environment.NewLine, problems),
+            GitError: git.Error);
     }
 
     /// <param name="schemaLock">The reason the schema must not be touched (protected database): no update buttons, and the note says so.</param>

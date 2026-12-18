@@ -45,6 +45,7 @@ public sealed class WpfRepoSink(
         card.GitActionsVisibility = Visibility(view.GitActionsVisible);
         card.PullToolTip = view.PullToolTip;
         card.BranchPicker.SetBranches(view.CurrentBranch, view.Branches);
+        card.SetGitProblem(view.GitError);
         environment.RefreshBranches();
     });
 

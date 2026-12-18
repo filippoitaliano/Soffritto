@@ -45,6 +45,18 @@ public sealed class EnvironmentViewModel : ObservableObject
                 }
             };
         }
+        foreach (var card in Repos)
+        {
+            card.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(RepoCardViewModel.IsProblem))
+                {
+                    OnAttentionChanged();
+                    OnPropertyChanged(nameof(StatusColor));
+                }
+            };
+        }
+
         isCollapsed = demoNote is null && AppSettings.Current.CollapsedEnvironments.Contains(Number);
         ToggleCollapseCommand = new RelayCommand(_ => IsCollapsed = !IsCollapsed);
         // The demo does not look up a slot in the real configuration: its number may match a real environment.
@@ -321,6 +333,95 @@ public sealed class EnvironmentViewModel : ObservableObject
 
     public string EnvWarningVisibility => envWarningText.Length > 0 ? "Visible" : "Collapsed";
 
+    private Soffritto.Core.Docker.LifecycleView? lifecycle;
+
+    /// <summary>
+    /// The creation or destruction of the environment, read from <c>EnvironmentLifecycle</c> whoever runs it
+    /// (this app, the MCP, the CLI): while it runs the header shows the step and the cards only their stage.
+    /// </summary>
+    public Soffritto.Core.Docker.LifecycleView? Lifecycle
+    {
+        get => lifecycle;
+        set
+        {
+            // Read again every second: only a new write (or a writer that died) changes the column.
+            if (lifecycle is null ? value is null : value is not null && lifecycle with { Done = value.Done } == value)
+            {
+                return;
+            }
+
+            lifecycle = value;
+            foreach (var card in Repos)
+            {
+                card.ApplyLifecycle(IsLifecycleRunning ? value : null);
+            }
+
+            OnPropertyChanged(nameof(Lifecycle));
+            OnPropertyChanged(nameof(IsLifecycleRunning));
+            OnPropertyChanged(nameof(LifecycleVisibility));
+            OnPropertyChanged(nameof(LifecycleTitle));
+            OnPropertyChanged(nameof(LifecycleLabel));
+            OnPropertyChanged(nameof(LifecyclePercent));
+            OnPropertyChanged(nameof(ActionsVisibility));
+            OnPropertyChanged(nameof(IsHeaderBusy));
+            OnPropertyChanged(nameof(StatusColor));
+            OnAttentionChanged();
+        }
+    }
+
+    public bool IsLifecycleRunning => lifecycle?.Condition == Soffritto.Core.Docker.LifecycleCondition.Running;
+
+    public string LifecycleVisibility => IsLifecycleRunning ? "Visible" : "Collapsed";
+
+    public string LifecycleTitle => lifecycle?.Title ?? string.Empty;
+
+    public string LifecycleLabel => lifecycle is null ? string.Empty : $"{lifecycle.Label}…";
+
+    /// <summary>The bar's colour: the same light blue as the update download.</summary>
+    public string LifecycleColor => StatusBadge.InfoColor;
+
+    public double LifecyclePercent => lifecycle is { Of: > 0 } l ? 100.0 * l.Step / l.Of : 0;
+
+    /// <summary>Tunnel, Destroy, Reset vars, Reset to dev and start/stop: hidden while the environment is created or destroyed.</summary>
+    public string ActionsVisibility => IsLifecycleRunning ? "Collapsed" : "Visible";
+
+    /// <summary>
+    /// What needs attention while nothing runs: a creation or destroy left halfway, and the cards whose folder
+    /// is missing or unreadable by git. Empty when all is well.
+    /// </summary>
+    public string AttentionText
+    {
+        get
+        {
+            if (IsLifecycleRunning)
+            {
+                return string.Empty;
+            }
+
+            var lines = new List<string>();
+            if (lifecycle?.Problem is { } problem)
+            {
+                lines.Add(problem);
+            }
+
+            var broken = Repos.Count(card => card.IsProblem);
+            if (broken > 0)
+            {
+                lines.Add(broken == 1 ? "1 repository needs attention" : $"{broken} repositories need attention");
+            }
+
+            return string.Join(Environment.NewLine, lines);
+        }
+    }
+
+    public string AttentionVisibility => AttentionText.Length > 0 ? "Visible" : "Collapsed";
+
+    private void OnAttentionChanged()
+    {
+        OnPropertyChanged(nameof(AttentionText));
+        OnPropertyChanged(nameof(AttentionVisibility));
+    }
+
     public string ActivityLine
     {
         get => activityLine;
@@ -348,8 +449,9 @@ public sealed class EnvironmentViewModel : ObservableObject
     /// ("ready"), off if the Docker environment is. Any other line is a message to read, so its grey
     /// is the neutral one, which the dot does not turn into “Idle”.
     /// </summary>
-    public string StatusColor => Docker?.HasFailure == true
-        ? StatusBadge.ErrorColor
+    public string StatusColor => IsLifecycleRunning ? StatusBadge.InfoColor
+        : Docker?.HasFailure == true ? StatusBadge.ErrorColor
+        : AttentionText.Length > 0 ? StatusBadge.WarningColor
         : activityLine != StatusText.IdleActivity ? StatusBadge.NeutralColor
         : Docker?.IsOff == true ? StatusBadge.OffColor : StatusBadge.OkColor;
 
@@ -368,7 +470,7 @@ public sealed class EnvironmentViewModel : ObservableObject
     }
 
     /// <summary>An environment action in progress or containers starting up: the environment card scrolls in stripes.</summary>
-    public bool IsHeaderBusy => isLoading || Docker?.IsWarmingUp == true;
+    public bool IsHeaderBusy => isLoading || IsLifecycleRunning || Docker?.IsWarmingUp == true;
 
     public ICommand? RefreshCommand { get; set; }
 

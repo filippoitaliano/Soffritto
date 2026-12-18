@@ -203,22 +203,122 @@ public sealed class RepoCardViewModel : ObservableObject
 
     public ICommand? PruneCommand { get => pruneCommand; set => SetProperty(ref pruneCommand, value); }
 
-    /// <summary>Checks the folder again: a missing card starts no reads and says so in place of its content.</summary>
+    private string problemText = string.Empty;
+    private string problemToolTip = string.Empty;
+    private bool folderMissing;
+    private bool gitBroken;
+    private string? stage;
+
+    /// <summary>
+    /// The folder is missing or git cannot read it: the card shows the problem in place of its content,
+    /// in the same form whatever the cause, and the environment header counts it.
+    /// </summary>
+    public bool IsProblem => stage is null && (folderMissing || gitBroken);
+
+    public string ProblemColor => StatusBadge.WarningColor;
+
+    /// <summary>“folder missing”, “not a git repository”: the cause in a few words.</summary>
+    public string ProblemText { get => problemText; private set => SetProperty(ref problemText, value); }
+
+    /// <summary>The full message of the cause, on the problem line's tooltip.</summary>
+    public string ProblemToolTip { get => problemToolTip; private set => SetProperty(ref problemToolTip, value); }
+
+    /// <summary>
+    /// While the environment is created or destroyed: “waiting”, “creating…”, “ready”, “removing…”,
+    /// “removed”, on the stage dot's tooltip. Null when nothing runs.
+    /// </summary>
+    public string StageText => stage ?? string.Empty;
+
+    public string StageVisibility => stage is null ? "Collapsed" : "Visible";
+
+    /// <summary>Stage dot: green when done, pulsing light blue on the step at work, grey while waiting.</summary>
+    public string StageColor => stage switch
+    {
+        "removed" or "ready" => StatusBadge.OkColor,
+        "waiting" => StatusBadge.OffColor,
+        _ => StatusBadge.InfoColor,
+    };
+
+    public bool IsStageWorking => stage is not null && stage.EndsWith('…');
+
+    /// <summary>
+    /// The stage of this repository in the running creation or destroy of its environment, or null to go back
+    /// to the normal card. During the operation the card does not read git: a worktree being added or removed
+    /// is not a problem.
+    /// </summary>
+    public void ApplyLifecycle(Soffritto.Core.Docker.LifecycleView? lifecycle)
+    {
+        var next = lifecycle is null ? null : StageOf(lifecycle);
+        if (next == stage)
+        {
+            return;
+        }
+
+        stage = next;
+        OnPropertyChanged(nameof(StageText));
+        OnPropertyChanged(nameof(StageVisibility));
+        OnPropertyChanged(nameof(StageColor));
+        OnPropertyChanged(nameof(IsStageWorking));
+        UpdatePanels();
+    }
+
+    // From the lifecycle record alone, not from the folders: another process may be mid-step, and the
+    // record lists the folders whose step is over.
+    private string StageOf(Soffritto.Core.Docker.LifecycleView lifecycle)
+    {
+        var destroying = lifecycle.Phase == Soffritto.Core.Docker.LifecyclePhase.Destroying;
+        if (SamePath(lifecycle.Path))
+        {
+            return destroying ? "removing…" : "creating…";
+        }
+
+        return lifecycle.Done.Any(SamePath) ? destroying ? "removed" : "ready" : "waiting";
+    }
+
+    private bool SamePath(string? other) => other is not null && string.Equals(
+        System.IO.Path.TrimEndingDirectorySeparator(other),
+        System.IO.Path.TrimEndingDirectorySeparator(Path),
+        StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The git read failed on an existing folder (<paramref name="error"/>), or succeeded (null).</summary>
+    public void SetGitProblem(string? error)
+    {
+        gitBroken = error is not null;
+        if (gitBroken && !folderMissing)
+        {
+            ProblemText = error!.StartsWith("No git repository", StringComparison.Ordinal) ? "not a git repository" : "git cannot read the folder";
+            ProblemToolTip = $"{error} {Path}";
+        }
+
+        UpdatePanels();
+    }
+
+    /// <summary>
+    /// Checks the folder again: a missing card starts no reads and says so in place of its content. While the
+    /// environment is created or destroyed no card reads.
+    /// </summary>
     public bool RefreshExistence()
     {
         var exists = Location.Exists();
         Preview?.Reload(Location);
 
-        MissingVisibility = exists ? "Collapsed" : "Visible";
-        ContentVisibility = exists ? "Visible" : "Collapsed";
-
+        folderMissing = !exists;
         if (!exists)
         {
-            RepoLine = $"{Clone} · folder not found";
-            RepoDetail = Path;
+            ProblemText = "folder missing";
+            ProblemToolTip = Path;
             UpstreamWarning = string.Empty;
         }
 
-        return exists;
+        UpdatePanels();
+        return exists && stage is null;
+    }
+
+    private void UpdatePanels()
+    {
+        var problem = IsProblem;
+        MissingVisibility = problem ? "Visible" : "Collapsed";
+        ContentVisibility = stage is null && !problem ? "Visible" : "Collapsed";
+        OnPropertyChanged(nameof(IsProblem));
     }
 }

@@ -439,10 +439,23 @@
     <DataTemplate x:Key="RepoCardTemplate">
       <Border Style="{StaticResource Section}" local:CardBusy.IsBusy="{Binding IsBusyVisual}">
         <StackPanel>
-          <StackPanel Visibility="{Binding MissingVisibility}">
-            <TextBlock Text="{Binding RepoLine}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
-            <TextBlock Text="{Binding RepoDetail}" Opacity="0.65" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
-          </StackPanel>
+          <!-- Creation or destroy of the environment in progress: one row per repository with its stage. -->
+          <DockPanel Visibility="{Binding StageVisibility}" ToolTip="{Binding Path}">
+            <local:StatusDot DockPanel.Dock="Right" Color="{Binding StageColor}" IsLoading="{Binding IsStageWorking}" ToolTip="{Binding StageText}" />
+            <TextBlock DockPanel.Dock="Left" Text="&#xEA68;" FontFamily="{StaticResource Codicons}" FontSize="16" Style="{StaticResource CardIcon}" />
+            <TextBlock Text="{Binding Clone}" FontWeight="Bold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="6,0,0,0" />
+          </DockPanel>
+
+          <!-- Folder missing or unreadable by git: the same form whatever the cause; the environment header counts it. -->
+          <DockPanel Visibility="{Binding MissingVisibility}">
+            <local:StatusDot DockPanel.Dock="Right" Color="{Binding ProblemColor}" VerticalAlignment="Top" Margin="0,5,0,0" />
+            <TextBlock DockPanel.Dock="Left" Text="&#xEA6C;" FontFamily="{StaticResource Codicons}" FontSize="16" Style="{StaticResource CardIcon}" Foreground="{DynamicResource Theme.WarningText}" VerticalAlignment="Top" Margin="0,2,0,0" />
+            <StackPanel Margin="6,0,8,0">
+              <TextBlock Text="{Binding Clone}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding ProblemText}" ToolTip="{Binding ProblemToolTip}" FontSize="12" Foreground="{DynamicResource Theme.WarningText}" Margin="0,2,0,0" />
+              <TextBlock Text="{Binding Path}" ToolTip="{Binding Path}" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+            </StackPanel>
+          </DockPanel>
 
           <StackPanel Visibility="{Binding ContentVisibility}">
             <!-- Pull stays fast-forward only: git itself refuses when it is not a
@@ -1235,6 +1248,7 @@
                           <Button DockPanel.Dock="Right"
                                   Command="{Binding Tools.Stack.ToggleCommand}"
                                   IsEnabled="{Binding Tools.Stack.ToggleEnabled}"
+                                  Visibility="{Binding ActionsVisibility}"
                                   ToolTip="{Binding Tools.Stack.ToggleToolTip}"
                                   ToolTipService.ShowOnDisabled="True"
                                   Tag="{Binding Tools.Stack.IsStop}"
@@ -1244,6 +1258,23 @@
                           <ContentControl Panel.ZIndex="1" DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource EnvironmentTags}" Focusable="False" IsTabStop="False" VerticalAlignment="Center" />
                         </DockPanel>
                         <ContentControl Content="{Binding}" ContentTemplate="{StaticResource MatchedWorkList}" Focusable="False" IsTabStop="False" />
+                        <!-- Creation or destroy in progress, whoever started it (app, MCP, CLI): step, what it is
+                             doing and how far it is. The cards below show only their stage meanwhile. -->
+                        <local:Reveal Shown="{Binding LifecycleVisibility}">
+                          <local:FlashCard Kind="Progress" Margin="0,6,0,0">
+                            <StackPanel>
+                              <TextBlock Text="{Binding LifecycleTitle}" FontWeight="Bold" />
+                              <TextBlock Text="{Binding LifecycleLabel}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                              <ProgressBar Value="{Binding LifecyclePercent, Mode=OneWay}" Foreground="{Binding LifecycleColor}" Style="{StaticResource ProgressTrack}" />
+                            </StackPanel>
+                          </local:FlashCard>
+                        </local:Reveal>
+                        <!-- A creation or destroy left halfway, and the repositories with a missing folder or unreadable by git. -->
+                        <local:Reveal Shown="{Binding AttentionVisibility}">
+                          <local:FlashCard Kind="Warning"
+                                           Content="{Binding AttentionText}"
+                                           Margin="0,6,0,0" />
+                        </local:Reveal>
                         <!-- Docker not responding (Docker environments only) and warnings about the env files (names, never values). -->
                         <local:Reveal Shown="{Binding Docker.UnreachableVisibility, FallbackValue=Collapsed}">
                           <local:FlashCard Kind="Error"
@@ -1280,7 +1311,7 @@
                         <!-- Secondary actions under the note: the header keeps only start/stop, reload and
                              eye, so name, tags and status have room. The tunnel switch is on the left,
                              the actions on the right. -->
-                        <DockPanel LastChildFill="False" Margin="0,6,0,0">
+                        <DockPanel LastChildFill="False" Margin="0,6,0,0" Visibility="{Binding ActionsVisibility}">
                           <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
                             <!-- The environment's tunnel: when checked, the environment has a pool tunnel with a
                                  port for each repository that exposes one. -->

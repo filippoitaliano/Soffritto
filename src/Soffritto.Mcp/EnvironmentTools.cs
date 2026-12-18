@@ -25,8 +25,26 @@ public static class EnvironmentTools
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
+    /// <summary>
+    /// The creation or destroy of Docker environment N, whoever runs it (the app, an MCP worker, the CLI):
+    /// running with its step, or left halfway (failed, interrupted) with what finishes it; null when there is none.
+    /// </summary>
+    internal static object? LifecycleSection(int number)
+        => Soffritto.Core.Docker.EnvironmentLifecycle.Read(number) is not { } view ? null : new
+        {
+            phase = view.PhaseName,
+            condition = view.Condition.ToString().ToLowerInvariant(),
+            step = view.Step,
+            of = view.Of,
+            label = view.Label,
+            folder = view.Path,
+            error = view.Error,
+            updated = view.Updated.ToString("HH:mm:ss"),
+            problem = view.Problem,
+        };
+
     [McpServerTool(Name = "list_environments", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("The configured environments, local (clones) and Docker (worktrees and containers), with the folders of the primary repositories (backend, frontend, app), the full list of repositories of each environment, and the environment a folder belongs to. An environment with protectedDatabase=true points to a protected database (for example one shared with others): it can be read and used normally, but no migrations are applied to it and its schema is never altered; for work that creates or applies migrations pick another environment (or create a Docker environment). Fast: it does not read databases, git, tunnels or containers.")]
+    [Description("The configured environments, local (clones) and Docker (worktrees and containers), with the folders of the primary repositories (backend, frontend, app), the full list of repositories of each environment, and the environment a folder belongs to. A Docker environment being created or destroyed, or left halfway by one of those, has a 'lifecycle' section (phase creating/destroying, condition running/failed/interrupted, step N of M and what it is doing): while it runs its folders come and go, so missing worktrees are expected and not a problem; when failed or interrupted, 'problem' says what finishes it. An environment with protectedDatabase=true points to a protected database (for example one shared with others): it can be read and used normally, but no migrations are applied to it and its schema is never altered; for work that creates or applies migrations pick another environment (or create a Docker environment). Fast: it does not read databases, git, tunnels or containers.")]
     public static string ListEnvironments(
         [Description("Folder to recognize, usually the session's working folder; empty = the server's current folder.")] string? folder = null)
     {
@@ -58,6 +76,7 @@ public static class EnvironmentTools
                     kind = environment.Kind == EnvironmentKind.Docker ? "docker" : "local",
                     protectedDatabase = environment.SchemaLockReason is not null ? true : (bool?)null,
                     protectedDatabaseReason = environment.SchemaLockReason,
+                    lifecycle = environment.Kind == EnvironmentKind.Docker ? LifecycleSection(environment.Number) : null,
                     backend = Folder(PrimaryIn(repositories, RepositoryType.Backend)),
                     frontend = Folder(PrimaryIn(repositories, RepositoryType.Frontend)),
                     app = Folder(PrimaryIn(repositories, RepositoryType.App)),
