@@ -313,16 +313,25 @@ public static class DockerEnvironmentProvisioner
     /// its own project only, its compose images removed, worktrees removed without --force, slot
     /// folder deleted, pool ports released, entry removed last (then
     /// <paramref name="onUnregistered"/>). The branches stay; the app deletes the note. Error or null.
+    /// With <paramref name="force"/>, after the person has seen the problems and accepted them, the
+    /// check is skipped and the worktrees are removed with --force: their uncommitted files are lost.
     /// </summary>
-    public static async Task<string?> DestroyAsync(AppConfiguration c, int number, Action<int> onUnregistered, Action<string> log, CancellationToken ct = default)
+    public static async Task<string?> DestroyAsync(AppConfiguration c, int number, Action<int> onUnregistered, Action<string> log, CancellationToken ct = default, bool force = false)
     {
-        var (ok, problems) = await CheckDestroyableAsync(c, number, ct).ConfigureAwait(false);
-        if (!ok)
+        if (c.Environment(number) is not { Kind: EnvironmentKind.Docker } environment)
         {
-            return $"environment {number} not destroyed: {string.Join("; ", problems)}";
+            return $"environment {number} is not a Docker environment";
         }
 
-        var environment = c.Environment(number)!;
+        if (!force)
+        {
+            var (ok, problems) = await CheckDestroyableAsync(c, number, ct).ConfigureAwait(false);
+            if (!ok)
+            {
+                return $"environment {number} not destroyed: {string.Join("; ", problems)}";
+            }
+        }
+
         var slot = DockerSlot.Of(c, environment);
         if (await ComposeRunner.CheckLabelAsync(slot, ct).ConfigureAwait(false) is { } labelError)
         {
@@ -377,7 +386,7 @@ public static class DockerEnvironmentProvisioner
                 continue;
             }
 
-            var remove = await SourceCloneRepository.RemoveWorktreeAsync(entry.Repository.SourceClone!, entry.Path, log, ct).ConfigureAwait(false);
+            var remove = await SourceCloneRepository.RemoveWorktreeAsync(entry.Repository.SourceClone!, entry.Path, log, ct, force).ConfigureAwait(false);
             if (!remove.Success)
             {
                 return $"worktree {entry.Path} not removed: {remove.GitError()}; the entry of environment {number} stays";

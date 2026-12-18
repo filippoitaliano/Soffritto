@@ -10,7 +10,7 @@ public sealed class MainViewModel : ObservableObject
     // Reads outlive the command that requested them: they stop only with the window.
     private readonly CancellationTokenSource lifetime = new();
     private readonly Dictionary<int, EnvironmentRuntime> runtimes = [];
-    private readonly IUserPrompt prompt = new DialogPrompt();
+    private readonly DialogPrompt prompt = new();
     private readonly IClipboard clipboard = new ClipboardText();
     private readonly PlaywrightPreviewController playwrightPreview;
 
@@ -334,8 +334,10 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>
     /// “Destroy” for a Docker environment: a check for no changes (code that would be lost),
     /// confirmation with the summary, the Compose Watch console and programs open on its folders
-    /// closed, then the destruction. The column
+    /// closed, then the destruction. When the check finds problems the confirmation lists them and
+    /// becomes “Destroy anyway”, which removes the worktrees with --force. The column
     /// disappears when the entry leaves config.json; the details go to the column's “Logs”, the outcome of the destruction to the log of the setup's “Docker” tab.
+    /// A refusal or an error is also shown in a window: the next read of the column would erase it from the activity line.
     /// </summary>
     public async Task DestroyDockerAsync(int number)
     {
@@ -352,7 +354,9 @@ public sealed class MainViewModel : ObservableObject
 
         if (docker.Slot is not { } slot)
         {
-            environment.ActivityLine = $"Environment {number} not destroyed: {docker.SlotError ?? "slot cannot be computed"}";
+            var slotError = docker.SlotError ?? "slot cannot be computed";
+            environment.Report($"Environment {number} not destroyed: {slotError}");
+            await ShowDestroyErrorAsync(number, slotError).ConfigureAwait(false);
             return;
         }
 
@@ -366,10 +370,10 @@ public sealed class MainViewModel : ObservableObject
             var (ok, problems) = await Task.Run(
                 () => Soffritto.Core.Docker.DockerEnvironmentProvisioner.CheckDestroyableAsync(configuration, number, lifetime.Token),
                 lifetime.Token).ConfigureAwait(false);
-            if (!ok)
+            var force = !ok;
+            if (force)
             {
-                environment.Report($"Environment {number} not destroyed: {string.Join("; ", problems)}");
-                return;
+                environment.Report($"destroy: work that would be lost: {string.Join("; ", problems)}");
             }
 
             // A program closed by hand can stay alive without windows (an editor extension keeping
@@ -380,7 +384,7 @@ public sealed class MainViewModel : ObservableObject
                 new($"project {slot.Project}", "compose", "containers and database volume"),
                 new("api and web images", "images"),
             };
-            removed.AddRange(slot.Repositories.Select(r => new ConfirmationRow(r.Path, "worktree", "without --force")));
+            removed.AddRange(slot.Repositories.Select(r => new ConfirmationRow(r.Path, "worktree", force ? "with --force" : "without --force")));
             removed.Add(new(slot.ComposeFolder, "slot", "with the env_files"));
             removed.Add(new("environment ports released", "pool"));
             removed.Add(new("environment note", "note"));
@@ -388,13 +392,16 @@ public sealed class MainViewModel : ObservableObject
 
             var confirmed = await prompt.ConfirmAsync(
                 new Confirmation(
-                    $"Destroy environment {number}",
-                    $"Docker environment {number} is removed entirely; the database is regenerated from the seed with a new environment. The branches in the source clones are kept.",
+                    force ? $"Destroy environment {number} anyway?" : $"Destroy environment {number}",
+                    force
+                        ? $"Docker environment {number} has work that would be lost. Destroy anyway removes the worktrees with --force: modified and untracked files are deleted, commits stay only in the branches of the source clones. The database is regenerated from the seed with a new environment."
+                        : $"Docker environment {number} is removed entirely; the database is regenerated from the seed with a new environment. The branches in the source clones are kept.",
                     [
+                        new("Work that would be lost", ProblemRows(problems)),
                         new("Programs to close, without saving", holders.Select(h => new ConfirmationRow($"{h.Name} on {h.Folder}", h.ProcessId.ToString(), "with children")).ToList()),
                         new("What gets removed", removed),
                     ],
-                    "Destroy"),
+                    force ? "Destroy anyway" : "Destroy"),
                 lifetime.Token).ConfigureAwait(false);
             if (!confirmed)
             {
@@ -420,11 +427,13 @@ public sealed class MainViewModel : ObservableObject
                         RemoveEnvironment(removed);
                     }),
                     Log,
-                    lifetime.Token),
+                    lifetime.Token,
+                    force),
                 lifetime.Token).ConfigureAwait(false);
             if (error is not null)
             {
                 environment.Report($"Environment {number} not destroyed: {error}");
+                await ShowDestroyErrorAsync(number, error).ConfigureAwait(false);
             }
             else
             {
@@ -441,12 +450,30 @@ public sealed class MainViewModel : ObservableObject
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             environment.Report($"Environment {number} not destroyed: {ex.Message}");
+            await ShowDestroyErrorAsync(number, ex.Message).ConfigureAwait(false);
         }
         finally
         {
             environment.EndOperation();
         }
     }
+
+    // A problem "<repository>: <reason>" gets the repository as its badge.
+    private static List<ConfirmationRow> ProblemRows(IReadOnlyList<string> problems)
+        => problems.Select(p => p.IndexOf(": ", StringComparison.Ordinal) is var colon and > 0
+                ? new ConfirmationRow(p[(colon + 2)..], p[..colon])
+                : new ConfirmationRow(p))
+            .ToList();
+
+    // The error stops the destruction where it happened: what was removed before it stays removed,
+    // the column's “Logs” has every step, and Destroy can be pressed again.
+    private Task ShowDestroyErrorAsync(int number, string error)
+        => prompt.InformAsync(
+            new Confirmation(
+                $"Environment {number} not destroyed",
+                "Destroy stopped at this error. The steps before it, if any, are in the column's Logs; press Destroy again once the cause is fixed.",
+                [new("Error", [new ConfirmationRow(error)])]),
+            lifetime.Token);
 
     // "Reset vars": rewrites the env files of the worktrees and containers, then reads the column again.
     // An error stays in the activity line: the reread would cover it with "ready".

@@ -6,7 +6,7 @@ namespace Soffritto.Desktop;
 
 public partial class ConfirmDialog : Window
 {
-    private ConfirmDialog(Confirmation confirmation, string cancelText)
+    private ConfirmDialog(Confirmation confirmation, string cancelText, bool canConfirm)
     {
         InitializeComponent();
         Title = confirmation.Title;
@@ -14,6 +14,7 @@ public partial class ConfirmDialog : Window
         DescriptionText.Text = confirmation.Description;
         ListsControl.ItemsSource = confirmation.Lists.Where(l => l.Rows.Count > 0).ToList();
         ConfirmButton.Content = confirmation.ConfirmText;
+        ConfirmButton.Visibility = canConfirm ? Visibility.Visible : Visibility.Collapsed;
         CancelButton.Content = cancelText;
         Loaded += (_, _) => CancelButton.Focus();
     }
@@ -23,8 +24,17 @@ public partial class ConfirmDialog : Window
     /// confirm button is clicked: Esc, Enter and closing the window count as cancel.
     /// </summary>
     public static bool Ask(Window? owner, Confirmation confirmation, string cancelText = "Annulla")
+        => Show(owner, new ConfirmDialog(confirmation, cancelText, canConfirm: true));
+
+    /// <summary>
+    /// The same window with only the close button, for an action that was refused before its
+    /// confirmation: the reason stays on screen until it is read. The confirm text is ignored.
+    /// </summary>
+    public static void Inform(Window? owner, Confirmation notice, string closeText = "OK")
+        => Show(owner, new ConfirmDialog(notice, closeText, canConfirm: false));
+
+    private static bool Show(Window? owner, ConfirmDialog dialog)
     {
-        var dialog = new ConfirmDialog(confirmation, cancelText);
 
         // A window never shown cannot be an owner; a hidden or minimized one gives no center.
         if (owner is { IsLoaded: true })
