@@ -66,37 +66,28 @@
   </UserControl.Resources>
 
   <!-- Same background and shadow as the PR panel (PullRequestsPanel.xaml). -->
-  <Grid>
-    <local:PanelPage x:Name="Page" />
-
-    <DockPanel Style="{StaticResource PanelBody}">
-      <DockPanel DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
-        <Button DockPanel.Dock="Right"
-                Click="Close_Click"
-                ToolTip="Close the panel (Esc)"
-                Style="{StaticResource CloseButton}" />
-        <Button DockPanel.Dock="Right" Style="{StaticResource ShrinkButton}" />
-        <Button DockPanel.Dock="Right"
-                Command="{Binding DismissAllCommand}"
-                Visibility="{Binding DismissAllVisibility}"
-                ToolTip="Mark all notifications as read, without opening the PRs"
-                Style="{StaticResource AppButton}"
-                Tag="#6BB36B"
-                Content="&#xE73E;"
-                local:AppButton.Label="Mark all as read" />
-        <Button DockPanel.Dock="Right"
-                Command="{Binding UndoDismissAllCommand}"
+  <local:PanelShell x:Name="Shell"
+                    Title="Notifications"
+                    Subtitle="{Binding Summary}"
+                    CloseToolTip="Close the panel (Esc)">
+    <local:PanelShell.HeaderExtra>
+      <StackPanel Orientation="Horizontal">
+        <Button Command="{Binding UndoDismissAllCommand}"
                 Visibility="{Binding UndoDismissAllVisibility}"
                 ToolTip="Bring back the notifications just marked as read"
                 Style="{StaticResource AppButton}"
                 Tag="#E0A458"
                 Content="&#xE7A7;"
                 local:AppButton.Label="Undo" />
-        <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="Notifications" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" />
-          <TextBlock Text="{Binding Summary}" FontSize="12" Opacity="0.55" Margin="1,1,0,0" />
-        </StackPanel>
-      </DockPanel>
+        <Button Command="{Binding DismissAllCommand}"
+                Visibility="{Binding DismissAllVisibility}"
+                ToolTip="Mark all notifications as read, without opening the PRs"
+                Style="{StaticResource AppButton}"
+                Tag="#6BB36B"
+                Content="&#xE73E;"
+                local:AppButton.Label="Mark all as read" />
+      </StackPanel>
+    </local:PanelShell.HeaderExtra>
 
       <Grid>
         <ScrollViewer Style="{StaticResource PanelScroll}">
@@ -105,6 +96,5 @@
         <!-- Nothing to read: the header already says it. -->
         <local:GreekKey Visibility="{Binding EmptyVisibility}" />
       </Grid>
-    </DockPanel>
-  </Grid>
+  </local:PanelShell>
 </UserControl>

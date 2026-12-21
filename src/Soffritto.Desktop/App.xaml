@@ -886,6 +886,81 @@
       </Style.Triggers>
     </Style>
 
+    <!-- The panels' shared skeleton (PanelShell.cs): paper, header with title, subtitle, the panel's own
+         button, shrink and close, then the body. Every panel looks the same because it is drawn once here. -->
+    <Style TargetType="local:PanelShell">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="local:PanelShell">
+            <Grid>
+              <local:PanelPage x:Name="PART_Page" />
+              <ContentPresenter Content="{TemplateBinding Overlay}" />
+              <DockPanel x:Name="Body" Style="{StaticResource PanelBody}">
+                <DockPanel DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
+                  <Button x:Name="PART_Close"
+                          DockPanel.Dock="Right"
+                          ToolTip="{TemplateBinding CloseToolTip}"
+                          Style="{StaticResource CloseButton}" />
+                  <Button x:Name="Shrink" DockPanel.Dock="Right" Style="{StaticResource ShrinkButton}" />
+                  <Button x:Name="PART_Dock"
+                          DockPanel.Dock="Right"
+                          ToolTip="Move the panel to the right of the window, beside the columns"
+                          AutomationProperties.Name="Dock to the right"
+                          Style="{StaticResource IconButton}"
+                          Content="&#xE90D;" />
+                  <ContentPresenter DockPanel.Dock="Right" Content="{TemplateBinding HeaderExtra}" VerticalAlignment="Center" />
+                  <StackPanel VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="{TemplateBinding Title}"
+                                 FontWeight="ExtraBold"
+                                 FontSize="21"
+                                 Foreground="{DynamicResource Theme.TextStrong}" />
+                      <ContentPresenter Content="{TemplateBinding TitleExtra}" />
+                    </StackPanel>
+                    <ContentPresenter x:Name="Sub" Content="{TemplateBinding Subtitle}" Margin="1,1,0,0">
+                      <ContentPresenter.Resources>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="FontSize" Value="12.5" />
+                          <Setter Property="Opacity" Value="0.7" />
+                          <Setter Property="TextWrapping" Value="Wrap" />
+                        </Style>
+                      </ContentPresenter.Resources>
+                    </ContentPresenter>
+                  </StackPanel>
+                </DockPanel>
+                <ContentPresenter />
+              </DockPanel>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="Subtitle" Value="{x:Null}">
+                <Setter TargetName="Sub" Property="Visibility" Value="Collapsed" />
+              </Trigger>
+              <Trigger Property="CanDock" Value="False">
+                <Setter TargetName="PART_Dock" Property="Visibility" Value="Collapsed" />
+              </Trigger>
+              <!-- Beside the columns there is nothing to drag, resize or shrink: the shrink button goes away
+                   and the dock button becomes the one that brings the panel back to floating. -->
+              <Trigger Property="local:PanelShell.IsDocked" Value="True">
+                <!-- Beside the columns the panel is not floating over anything: no shadow, like the stage. -->
+                <Setter TargetName="PART_Page" Property="local:PanelPage.HasShadow" Value="False" />
+                <Setter TargetName="Shrink" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="PART_Dock" Property="Content" Value="&#xE923;" />
+                <Setter TargetName="PART_Dock" Property="ToolTip" Value="Bring the panel back over the window, where it can be moved and resized" />
+                <Setter TargetName="PART_Dock" Property="AutomationProperties.Name" Value="Float again" />
+              </Trigger>
+              <Trigger Property="BodyToEdge" Value="True">
+                <Setter TargetName="Body" Property="Margin" Value="0" />
+              </Trigger>
+              <Trigger Property="ShowButtons" Value="False">
+                <Setter TargetName="PART_Close" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="Shrink" Property="Visibility" Value="Collapsed" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <!-- The floating panels' previous background, not in use now and kept to bring it back: a cream base
          with three soft spots. To use it, put a Control with this style in place of PanelPage. -->
     <Style x:Key="PanelGradient" TargetType="Control">

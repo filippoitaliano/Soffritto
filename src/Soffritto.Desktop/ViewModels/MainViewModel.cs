@@ -79,6 +79,13 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>The header's “+”, which the demo hides.</summary>
     public string NewDockerVisibility => "Visible";
 
+    /// <summary>
+    /// The “Notifications”, “Pull request” and “Story points” buttons of the top bar: they read the work
+    /// items and the pull requests of the configured server (AzureDevOpsAccess), so without that
+    /// configuration they are hidden instead of opening a panel that can only show an error.
+    /// </summary>
+    public string WorkItemPanelsVisibility => AzureDevOpsAccess.IsAvailable ? "Visible" : "Collapsed";
+
     private readonly string baseTitle;
 
     public string WindowTitle => baseTitle;
@@ -592,7 +599,13 @@ public sealed class MainViewModel : ObservableObject
             runtime.Controller.Refresh(full: true);
         }
 
-        _ = PullRequests.RefreshAsync();
+        // With the integration off or unconfigured the read would only bring back its own error, into a
+        // panel the top bar no longer opens.
+        if (AzureDevOpsAccess.IsAvailable)
+        {
+            _ = PullRequests.RefreshAsync();
+        }
+
         _ = UpdatesViewModel.Current.CheckAutomaticallyAsync();
     }
 

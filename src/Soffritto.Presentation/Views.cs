@@ -20,6 +20,19 @@ public sealed record GitView(
     string Problems,
     string? GitError = null);
 
+/// <summary>
+/// A repository whose folder is missing, or that git cannot read: what the card says about it and which of
+/// its actions can still run. Built by <see cref="ViewBuilder.FolderMissing"/> and
+/// <see cref="ViewBuilder.GitUnreadable"/>.
+/// </summary>
+/// <param name="ToolActionsVisible">The checkout's own tools: open in the editor, setup, start and stop, extra command.</param>
+public sealed record RepoProblemView(
+    string ProblemText,
+    string ProblemLine,
+    string ProblemToolTip,
+    bool GitActionsVisible,
+    bool ToolActionsVisible);
+
 /// <param name="RunGlyph">Segoe Fluent Icons glyph of the run button: forward, rollback or nothing to do.</param>
 /// <param name="CanRun">False if the database is already at this migration.</param>
 public sealed record MigrationRowView(

@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using Microsoft.Win32;
 using Soffritto.Desktop.ViewModels;
+using Soffritto.Presentation;
 
 namespace Soffritto.Desktop;
 
@@ -11,10 +12,12 @@ public partial class SetupPanel : UserControl
     public SetupPanel()
     {
         InitializeComponent();
+        Shell.CloseRequested += Close;
 
         // Fields bound directly to the configuration don't notify the ViewModel: validation
         // runs again on every keystroke, from any box.
         AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => (DataContext as SetupViewModel)?.Revalidate()));
+
         DataContextChanged += (_, _) =>
         {
             PatBox.Clear();
@@ -47,8 +50,11 @@ public partial class SetupPanel : UserControl
         }
 
         ImportButton.Visibility = locked;
-        SaveButton.Visibility = locked;
         ConfigurationHint.Visibility = locked;
+
+        // Save and “Discard changes” follow PendingVisibility, which already counts the demo: writing
+        // their Visibility here would replace that binding with a fixed value.
+        (DataContext as SetupViewModel)?.DemoChanged();
         DemoHint.Visibility = isDemo ? Visibility.Visible : Visibility.Collapsed;
 
         if (isDemo && PreferencesTab.IsChecked != true)
@@ -114,21 +120,37 @@ public partial class SetupPanel : UserControl
         }
     }
 
-    /// <summary>The X and Cancel: the host decides how to hide it.</summary>
+    /// <summary>The X of the panel: the host decides how to hide it.</summary>
     public event Action? CloseRequested;
+
+    /// <summary>The panel's paper, which the window gives its frame to.</summary>
+    public PanelPage Page => Shell.Page;
 
     /// <summary>False until there is a valid configuration: without one, there is nothing to see behind the panel.</summary>
     public bool CanClose
     {
-        set
-        {
-            CloseButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-            ShrinkButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-            CancelButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-        }
+        set => Shell.ShowButtons = value;
     }
 
-    private void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
+    // Closing throws away the draft (MainWindow.HideSetup clears the DataContext), so the changes that
+    // are not in config.json are named before they are lost.
+    private void Close()
+    {
+        if (DataContext is SetupViewModel { HasUnsavedChanges: true } vm
+            && !ConfirmDialog.Ask(
+                Window.GetWindow(this),
+                new Confirmation(
+                    "Unsaved changes",
+                    "These sections of the setup no longer match config.json. Closing now loses what was typed; Save writes it and restarts the app.",
+                    [new ConfirmationList("Changed sections", [.. vm.ChangedSections.Select(section => new ConfirmationRow(section))])],
+                    ConfirmText: "Close and lose them"),
+                cancelText: "Keep editing"))
+        {
+            return;
+        }
+
+        CloseRequested?.Invoke();
+    }
 
     // The PasswordBox is not bound: the PAT goes to the ViewModel on every keystroke and never sits in the XAML.
     private void Pat_Changed(object sender, RoutedEventArgs e)
@@ -195,6 +217,17 @@ public partial class SetupPanel : UserControl
         if (dialog.ShowDialog(Window.GetWindow(this)) == true)
         {
             editor.SeedPath = dialog.FileName;
+        }
+    }
+
+    // The PAT lives in a PasswordBox, which binds to nothing: the panel clears it itself when the
+    // fields go back to the saved configuration.
+    private void Revert_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is SetupViewModel vm)
+        {
+            vm.Revert();
+            PatBox.Clear();
         }
     }
 

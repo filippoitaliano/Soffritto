@@ -22,6 +22,10 @@ public static class StatusText
     public const string CopyFailed = "copy failed";
     public const string Unresolved = "unresolved";
 
+    public const string FolderMissing = "folder missing";
+    public const string NotAGitRepository = "not a git repository";
+    public const string GitUnreadable = "git cannot read the folder";
+
     public static string Stamp(DateTimeOffset now) => $"updated {now:HH:mm:ss}";
 
     public static string WorkingFolder(string root)

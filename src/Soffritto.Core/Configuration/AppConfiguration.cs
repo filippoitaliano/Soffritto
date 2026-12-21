@@ -980,12 +980,24 @@ public sealed class AzureDevOpsConfiguration
 
     public AzureAuthentication Authentication { get; set; } = AzureAuthentication.Windows;
 
+    /// <summary>
+    /// Whether the app, the VSIX, the CLI and the MCP use this integration: turning it off keeps the URL,
+    /// the project and the PAT where they are, so turning it back on needs no new setup. On for a file
+    /// written before this field existed.
+    /// </summary>
+    public bool Enabled { get; set; } = true;
+
     /// <summary>The PAT in clear text: accepted only in the imported file, never written by the program.</summary>
     public string? Pat { get; set; }
 
     /// <summary>The PAT encrypted with DPAPI for the current Windows user: readable only by them, on this machine.</summary>
     public string? PatProtected { get; set; }
 
+    /// <summary>The integration is filled in: the setup validates it and its “Test connection” can use it.</summary>
     [JsonIgnore]
     public bool IsConfigured => !string.IsNullOrWhiteSpace(CollectionUrl);
+
+    /// <summary>The integration is filled in and turned on: only then does anything read from the server.</summary>
+    [JsonIgnore]
+    public bool IsActive => Enabled && IsConfigured;
 }

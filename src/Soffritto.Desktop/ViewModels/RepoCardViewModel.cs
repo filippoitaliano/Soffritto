@@ -27,6 +27,7 @@ public sealed class RepoCardViewModel : ObservableObject
     private string pullToolTip = string.Empty;
     private string missingVisibility = "Collapsed";
     private string contentVisibility = "Visible";
+    private string cardVisibility = "Visible";
     private string errorLine = string.Empty;
     private string errorVisibility = "Collapsed";
     private bool isNotBusy = true;
@@ -190,6 +191,9 @@ public sealed class RepoCardViewModel : ObservableObject
 
     public string ContentVisibility { get => contentVisibility; private set => SetProperty(ref contentVisibility, value); }
 
+    /// <summary>The card itself, header included: away only while the environment is created or destroyed.</summary>
+    public string CardVisibility { get => cardVisibility; private set => SetProperty(ref cardVisibility, value); }
+
     public string ErrorLine { get => errorLine; set => SetProperty(ref errorLine, value); }
 
     public string ErrorVisibility { get => errorVisibility; set => SetProperty(ref errorVisibility, value); }
@@ -204,18 +208,20 @@ public sealed class RepoCardViewModel : ObservableObject
     public ICommand? PruneCommand { get => pruneCommand; set => SetProperty(ref pruneCommand, value); }
 
     private string problemText = string.Empty;
+    private string problemLine = string.Empty;
     private string problemToolTip = string.Empty;
     private bool folderMissing;
     private bool gitBroken;
     private string? stage;
 
     /// <summary>
-    /// The folder is missing or git cannot read it: the card shows the problem in place of its content,
-    /// in the same form whatever the cause, and the environment header counts it.
+    /// The folder is missing or git cannot read it: the card keeps its header and shows the cause in its
+    /// error box, in the same form whatever the cause, and the environment header counts it.
     /// </summary>
     public bool IsProblem => stage is null && (folderMissing || gitBroken);
 
-    public string ProblemColor => StatusBadge.WarningColor;
+    /// <summary>The cause and the folder it is about, on one line, for the card's error box.</summary>
+    public string ProblemLine { get => problemLine; private set => SetProperty(ref problemLine, value); }
 
     /// <summary>“folder missing”, “not a git repository”: the cause in a few words.</summary>
     public string ProblemText { get => problemText; private set => SetProperty(ref problemText, value); }
@@ -286,8 +292,7 @@ public sealed class RepoCardViewModel : ObservableObject
         gitBroken = error is not null;
         if (gitBroken && !folderMissing)
         {
-            ProblemText = error!.StartsWith("No git repository", StringComparison.Ordinal) ? "not a git repository" : "git cannot read the folder";
-            ProblemToolTip = $"{error} {Path}";
+            Apply(ViewBuilder.GitUnreadable(error!, Path));
         }
 
         UpdatePanels();
@@ -305,19 +310,37 @@ public sealed class RepoCardViewModel : ObservableObject
         folderMissing = !exists;
         if (!exists)
         {
-            ProblemText = "folder missing";
-            ProblemToolTip = Path;
+            Apply(ViewBuilder.FolderMissing(Path));
             UpstreamWarning = string.Empty;
+        }
+        else if (Tool is not null)
+        {
+            Tool.Available = true;
         }
 
         UpdatePanels();
         return exists && stage is null;
     }
 
+    /// <summary>Writes on the card what <see cref="ViewBuilder"/> decided for a repository in trouble.</summary>
+    private void Apply(RepoProblemView view)
+    {
+        ProblemText = view.ProblemText;
+        ProblemLine = view.ProblemLine;
+        ProblemToolTip = view.ProblemToolTip;
+        GitActionsVisibility = view.GitActionsVisible ? "Visible" : "Collapsed";
+
+        if (Tool is not null)
+        {
+            Tool.Available = view.ToolActionsVisible;
+        }
+    }
+
     private void UpdatePanels()
     {
         var problem = IsProblem;
         MissingVisibility = problem ? "Visible" : "Collapsed";
+        CardVisibility = stage is null ? "Visible" : "Collapsed";
         ContentVisibility = stage is null && !problem ? "Visible" : "Collapsed";
         OnPropertyChanged(nameof(IsProblem));
     }

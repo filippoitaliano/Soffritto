@@ -188,21 +188,28 @@
     </Style>
   </UserControl.Resources>
 
-  <Border Background="{DynamicResource Bg}"
-          TextElement.Foreground="{DynamicResource Text}"
-          TextElement.FontFamily="{StaticResource Rounded}"
-          CornerRadius="22"
-          ClipToBounds="True">
-    <Grid>
-      <!-- Halo in the phase color, top right behind the timer. -->
-      <Border Opacity="0.22">
-        <Border.Background>
-          <RadialGradientBrush Center="0.78,0.25" GradientOrigin="0.78,0.25" RadiusX="0.6" RadiusY="0.8">
-            <GradientStop Offset="0" Color="{Binding PhaseColor}" />
-            <GradientStop Offset="1" Color="Transparent" />
-          </RadialGradientBrush>
-        </Border.Background>
-      </Border>
+  <!-- The panel's own skeleton (PanelShell): paper, header and body like the Pomodoro's, whose page also
+       keeps its own colours inside the panel. Only the meeting is read from a TV, so title and buttons keep
+       the app's size and the Viewbox scales what is inside the frame. -->
+  <local:PanelShell x:Name="Shell"
+                    Title="Story points meeting"
+                    CloseToolTip="Close (Esc): the meeting stays where it is">
+    <!-- Page frame, as in the Pomodoro: the meeting's light or dark background with its halo, inside the
+         panel's paper and with the paper's own margins around it. -->
+    <local:RoundedStage Radius="18"
+                        Margin="16,0"
+                        Background="{DynamicResource Bg}"
+                        TextElement.Foreground="{DynamicResource Text}"
+                        TextElement.FontFamily="{StaticResource Rounded}">
+        <!-- Halo in the phase color, top right behind the timer. -->
+        <Border Opacity="0.22">
+          <Border.Background>
+            <RadialGradientBrush Center="0.78,0.25" GradientOrigin="0.78,0.25" RadiusX="0.6" RadiusY="0.8">
+              <GradientStop Offset="0" Color="{Binding PhaseColor}" />
+              <GradientStop Offset="1" Color="Transparent" />
+            </RadialGradientBrush>
+          </Border.Background>
+        </Border>
 
       <Viewbox Stretch="Uniform">
         <Grid Width="1600" Height="900">
@@ -211,22 +218,14 @@
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
 
-          <!-- Header: title, then during the turns a dot and the story counter; utility commands on the right. -->
+          <!-- Commands of the meeting in progress, read from the TV like the rest: the story counter on the
+               left, skip and start over on the right. -->
           <DockPanel Grid.Row="0" Margin="48,30,40,0" Height="60">
-            <Button DockPanel.Dock="Right"
-                    Click="Close_Click"
-                    ToolTip="Close (Esc): the meeting stays where it is"
-                    Style="{StaticResource TvTextButton}"
-                    Width="26"
-                    Padding="0"
-                    Content="Close"
-                    ContentTemplate="{StaticResource CloseGlyph}" />
             <Button DockPanel.Dock="Right"
                     Command="{Binding NewMeetingCommand}"
                     Visibility="{Binding TurnVisibility}"
                     ToolTip="Stop the meeting and go back to the participants"
                     Style="{StaticResource TvTextButton}"
-                    Margin="0,0,12,0"
                     Content="Start over" />
             <Button DockPanel.Dock="Right"
                     Command="{Binding SkipCommand}"
@@ -235,11 +234,7 @@
                     Style="{StaticResource TvTextButton}"
                     Margin="0,0,12,0"
                     Content="Skip story" />
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <TextBlock Text="Story points meeting" FontSize="24" Style="{StaticResource DimText}" VerticalAlignment="Center" />
-              <Ellipse Visibility="{Binding TurnVisibility}" Width="6" Height="6" Fill="{DynamicResource Dim}" VerticalAlignment="Center" Margin="16,2,16,0" />
-              <TextBlock Text="{Binding StoryCounter}" Visibility="{Binding TurnVisibility}" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" />
-            </StackPanel>
+            <TextBlock Text="{Binding StoryCounter}" Visibility="{Binding TurnVisibility}" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" />
           </DockPanel>
 
           <!-- Participants and theme. -->
@@ -307,9 +302,11 @@
                     HorizontalAlignment="Center"
                     Content="&#xE716;"
                     local:AppButton.Label="Prepare the meeting" />
-            <Border Visibility="{Binding ErrorVisibility}" Background="#33F87171" CornerRadius="16" Padding="24,14" Margin="0,28,0,0" MaxWidth="1100">
-              <TextBlock Text="{Binding ErrorLine}" FontSize="22" TextWrapping="Wrap" TextAlignment="Center" />
-            </Border>
+            <local:FlashCard Kind="Error"
+                             Content="{Binding ErrorLine}"
+                             Visibility="{Binding ErrorVisibility}"
+                             Margin="0,28,0,0"
+                             MaxWidth="1100" />
           </StackPanel>
 
           <TextBlock Grid.Row="1"
@@ -632,9 +629,10 @@
                     </StackPanel>
 
                     <StackPanel DockPanel.Dock="Bottom">
-                      <Border Visibility="{Binding ErrorVisibility}" Background="#33F87171" CornerRadius="16" Padding="18,10" Margin="0,0,0,14">
-                        <TextBlock Text="{Binding ErrorLine}" FontSize="18" TextWrapping="Wrap" />
-                      </Border>
+                      <local:FlashCard Kind="Error"
+                                       Content="{Binding ErrorLine}"
+                                       Visibility="{Binding ErrorVisibility}"
+                                       Margin="0,0,0,14" />
                       <Button Command="{Binding SaveCommand}"
                               IsEnabled="{Binding CanSave}"
                               Style="{StaticResource TvAppButton}"
@@ -759,6 +757,6 @@
           </Grid>
         </Grid>
       </Viewbox>
-    </Grid>
-  </Border>
+    </local:RoundedStage>
+  </local:PanelShell>
 </UserControl>

@@ -96,6 +96,10 @@ public sealed class DemoViewModel : ObservableObject
     // The “+” works on real source clones: the demo does not have it.
     public string NewDockerVisibility => "Collapsed";
 
+    // The demo's pull requests, notifications and stories are made up and need no server: their buttons
+    // stay even when the configuration has no Azure DevOps.
+    public string WorkItemPanelsVisibility => "Visible";
+
     public string AppVersion { get; }
 
     public IReadOnlyList<EnvironmentViewModel> Environments { get; }

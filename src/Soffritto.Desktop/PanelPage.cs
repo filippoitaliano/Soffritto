@@ -12,18 +12,33 @@ namespace Soffritto.Desktop;
 /// </summary>
 public sealed class PanelPage : FramePanel
 {
+    /// <summary>
+    /// False for a paper that is not floating over anything, and casts no shadow: the panel docked beside the
+    /// columns. It is a property and not Effect set from the outside, because the shadow is assigned here, and a
+    /// local value wins over any trigger that tried to clear it.
+    /// </summary>
+    public static readonly DependencyProperty HasShadowProperty = DependencyProperty.Register(
+        nameof(HasShadow), typeof(bool), typeof(PanelPage), new PropertyMetadata(true, OnHasShadowChanged));
+
     public PanelPage()
     {
         Radius = 28;
         Padding = new Thickness(1);
         Child = new RoundedStage { Radius = 27, Children = { new DottedBackdrop { HasDots = false } } };
-        Effect = new DropShadowEffect
-        {
-            Direction = 270,
-            ShadowDepth = 6,
-            BlurRadius = 28,
-            Opacity = 0.24,
-            Color = Color.FromRgb(0x5C, 0x4A, 0x2A),
-        };
+        Effect = Shadow();
     }
+
+    public bool HasShadow { get => (bool)GetValue(HasShadowProperty); set => SetValue(HasShadowProperty, value); }
+
+    private static DropShadowEffect Shadow() => new()
+    {
+        Direction = 270,
+        ShadowDepth = 6,
+        BlurRadius = 28,
+        Opacity = 0.24,
+        Color = Color.FromRgb(0x5C, 0x4A, 0x2A),
+    };
+
+    private static void OnHasShadowChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
+        => ((PanelPage)element).Effect = (bool)e.NewValue ? Shadow() : null;
 }

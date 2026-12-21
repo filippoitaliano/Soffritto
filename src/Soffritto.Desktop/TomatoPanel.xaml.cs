@@ -36,6 +36,7 @@ public partial class TomatoPanel : UserControl
     public TomatoPanel()
     {
         InitializeComponent();
+        Shell.CloseRequested += () => CloseRequested?.Invoke();
         PageHost.SizeChanged += (_, _) =>
         {
             PageHost.Clip = new RectangleGeometry(new Rect(PageHost.RenderSize), 16, 16);
@@ -45,6 +46,9 @@ public partial class TomatoPanel : UserControl
 
     /// <summary>The panel's X: the host decides how to hide it.</summary>
     public event Action? CloseRequested;
+
+    /// <summary>The panel's paper, which the window gives its frame to.</summary>
+    public PanelPage Page => Shell.Page;
 
     /// <summary>Creates the page on first open; later opens find it as it was.</summary>
     public async void EnsurePage()
@@ -115,7 +119,6 @@ public partial class TomatoPanel : UserControl
         }
     }
 
-    private void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 
     private void OpenInBrowser_Click(object sender, RoutedEventArgs e) => OpenExternally(Address.ToString());
 

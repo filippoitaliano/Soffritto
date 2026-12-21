@@ -41,12 +41,18 @@ public static class AzureDevOpsSecrets
             : throw new PlatformNotSupportedException("the PAT is encrypted with the Windows user (DPAPI)");
 
     /// <summary>
-    /// The connection of the configured project, or the reason there is none: not configured, or a
-    /// PAT that cannot be read. Windows authentication needs no secret.
+    /// The connection of the configured project, or the reason there is none: turned off, not configured,
+    /// or a PAT that cannot be read. Windows authentication needs no secret.
     /// </summary>
     public static AzureDevOpsConnection? Connect(AzureDevOpsConfiguration azure, out string? problem)
     {
         problem = null;
+        if (azure.IsConfigured && !azure.Enabled)
+        {
+            problem = "the Azure DevOps integration is off (Azure DevOps tab of the setup): the URL, the project and the PAT are kept";
+            return null;
+        }
+
         if (!azure.IsConfigured)
         {
             problem = "Azure DevOps is not configured (Azure DevOps tab of the setup)";

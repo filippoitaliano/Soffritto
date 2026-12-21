@@ -21,18 +21,7 @@
       <Setter Property="Margin" Value="0,0,0,6" />
     </Style>
   </UserControl.Resources>
-  <Grid>
-    <local:PanelPage x:Name="Page" />
-
-    <DockPanel Style="{StaticResource PanelBody}">
-      <DockPanel DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
-        <Button DockPanel.Dock="Right"
-                Click="Close_Click"
-                ToolTip="Close (Esc)"
-                Style="{StaticResource CloseButton}" />
-        <Button DockPanel.Dock="Right" Style="{StaticResource ShrinkButton}" />
-        <TextBlock Text="Updates" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
-      </DockPanel>
+  <local:PanelShell x:Name="Shell" Title="Updates" CloseToolTip="Close (Esc)">
 
       <StackPanel>
         <StackPanel.Style>
@@ -103,6 +92,5 @@
                   Content="Release notes" />
         </WrapPanel>
       </StackPanel>
-    </DockPanel>
-  </Grid>
+  </local:PanelShell>
 </UserControl>

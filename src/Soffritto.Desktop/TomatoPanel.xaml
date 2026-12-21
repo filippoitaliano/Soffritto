@@ -4,26 +4,16 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Soffritto.Desktop">
-  <Grid>
-    <local:PanelPage x:Name="Page" />
-
-    <DockPanel Style="{StaticResource PanelBody}">
-      <DockPanel DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
-        <Button DockPanel.Dock="Right"
-                Click="Close_Click"
-                ToolTip="Close the panel (Esc): the timer keeps running"
-                Style="{StaticResource CloseButton}" />
-        <Button DockPanel.Dock="Right" Style="{StaticResource ShrinkButton}" />
-        <Button DockPanel.Dock="Right"
-                Click="OpenInBrowser_Click"
-                ToolTip="Open the tomato timer in the default browser"
-                Style="{StaticResource IconButton}"
-                Content="&#xE8A7;" />
-        <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="Pomodoro" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" />
-          <TextBlock Text="garden.filippoitaliano.com" FontSize="12" Opacity="0.55" Margin="1,1,0,0" />
-        </StackPanel>
-      </DockPanel>
+  <local:PanelShell x:Name="Shell"
+                    Title="Pomodoro"
+                    Subtitle="garden.filippoitaliano.com"
+                    CloseToolTip="Close the panel (Esc): the timer keeps running">
+    <local:PanelShell.HeaderExtra>
+      <Button Click="OpenInBrowser_Click"
+              ToolTip="Open the tomato timer in the default browser"
+              Style="{StaticResource IconButton}"
+              Content="&#xE8A7;" />
+    </local:PanelShell.HeaderExtra>
 
       <!-- Page frame: cream border with a lip like the cards; the WebView's corners are clipped
            by Clip (TomatoPanel.xaml.cs), because Border does not clip its children. -->
@@ -50,6 +40,5 @@
                      Margin="24" />
         </Grid>
       </Border>
-    </DockPanel>
-  </Grid>
+  </local:PanelShell>
 </UserControl>

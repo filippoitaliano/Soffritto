@@ -12,23 +12,13 @@
     <Style TargetType="ComboBox" BasedOn="{StaticResource FormComboBox}" />
     <Style TargetType="CheckBox" BasedOn="{StaticResource FormCheckBox}" />
   </UserControl.Resources>
-  <Grid>
-    <local:PanelPage x:Name="Page" />
-
-    <DockPanel Style="{StaticResource PanelBody}">
-      <DockPanel DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
-        <Button DockPanel.Dock="Right"
-                Click="Close_Click"
-                ToolTip="Close (Esc)"
-                Style="{StaticResource CloseButton}" />
-        <Button DockPanel.Dock="Right" Style="{StaticResource ShrinkButton}" />
-        <Button DockPanel.Dock="Right"
-                Command="{Binding RefreshCreateCommand}"
-                ToolTip="Reload the suggested number and the branches of the source clones"
-                Style="{StaticResource IconButton}"
-                Content="&#xE72C;" />
-        <TextBlock Text="New Docker environment" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
-      </DockPanel>
+  <local:PanelShell x:Name="Shell" Title="New Docker environment" CloseToolTip="Close (Esc)">
+    <local:PanelShell.HeaderExtra>
+      <Button Command="{Binding RefreshCreateCommand}"
+              ToolTip="Reload the suggested number and the branches of the source clones"
+              Style="{StaticResource IconButton}"
+              Content="&#xE72C;" />
+    </local:PanelShell.HeaderExtra>
 
       <ScrollViewer Style="{StaticResource PanelScroll}">
         <StackPanel Margin="16,0,12,4">
@@ -86,6 +76,5 @@
           </Border>
         </StackPanel>
       </ScrollViewer>
-    </DockPanel>
-  </Grid>
+  </local:PanelShell>
 </UserControl>

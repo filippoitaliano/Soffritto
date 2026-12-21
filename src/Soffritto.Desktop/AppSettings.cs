@@ -6,7 +6,7 @@ namespace Soffritto.Desktop;
 
 /// <summary>
 /// The app's settings (Preferences tab of the setup, Ctrl+G, Ctrl+T, Ctrl+D), kept apart from the
-/// config.json configuration: they apply immediately, without a restart. Kitten, background and its scenes,
+/// config.json configuration: they apply immediately, without a restart. Kitten, Pomodoro button, background and its scenes,
 /// theme, hidden columns and the widths of the top-bar sections are saved on every change next to the environment notes; the demo is not:
 /// reopening the app on made-up data would be confusing.
 /// </summary>
@@ -16,6 +16,7 @@ public sealed class AppSettings : ObservableObject
 
     private bool showCat;
     private bool showScenery;
+    private bool showTomato = true;
     private bool isDemo;
     private ThemeMode theme = ThemeMode.System;
     private bool dockerCleanupOnExit = true;
@@ -34,6 +35,9 @@ public sealed class AppSettings : ObservableObject
     public bool ShowCat { get => showCat; set => SetAndSave(ref showCat, value); }
 
     public bool ShowScenery { get => showScenery; set => SetAndSave(ref showScenery, value); }
+
+    /// <summary>The “Pomodoro” button of the top bar: on by default. Turning it off only hides the button.</summary>
+    public bool ShowTomato { get => showTomato; set => SetAndSave(ref showTomato, value); }
 
     public bool IsDemo { get => isDemo; set => SetProperty(ref isDemo, value); }
 
@@ -166,6 +170,7 @@ public sealed class AppSettings : ObservableObject
                     settings.showScenery = saved.ShowScenery;
                     settings.theme = Enum.TryParse<ThemeMode>(saved.Theme, out var mode) ? mode : ThemeMode.System;
                     settings.dockerCleanupOnExit = saved.DockerCleanupOnExit ?? true;
+                    settings.showTomato = saved.ShowTomato ?? true;
                     if (saved.MeetingInitials is { Length: >= 2 } initials)
                     {
                         settings.meetingInitials = initials;
@@ -199,7 +204,7 @@ public sealed class AppSettings : ObservableObject
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(new Saved(showCat, showScenery, [.. meetingInitials], [.. collapsedEnvironments], dockerCleanupOnExit, theme.ToString(), [.. sceneries], new Dictionary<string, double>(sectionWidths))));
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(new Saved(showCat, showScenery, [.. meetingInitials], [.. collapsedEnvironments], dockerCleanupOnExit, theme.ToString(), [.. sceneries], new Dictionary<string, double>(sectionWidths), showTomato)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -207,7 +212,7 @@ public sealed class AppSettings : ObservableObject
     }
 
     // Fields added over time are missing from files written earlier: the defaults apply.
-    private sealed record Saved(bool ShowCat, bool ShowScenery, string[]? MeetingInitials = null, int[]? CollapsedEnvironments = null, bool? DockerCleanupOnExit = null, string? Theme = null, string[]? Sceneries = null, Dictionary<string, double>? SectionWidths = null);
+    private sealed record Saved(bool ShowCat, bool ShowScenery, string[]? MeetingInitials = null, int[]? CollapsedEnvironments = null, bool? DockerCleanupOnExit = null, string? Theme = null, string[]? Sceneries = null, Dictionary<string, double>? SectionWidths = null, bool? ShowTomato = null);
 }
 
 public sealed record ThemeOption(ThemeMode Mode, string Label);

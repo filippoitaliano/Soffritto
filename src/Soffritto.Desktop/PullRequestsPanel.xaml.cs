@@ -10,12 +10,15 @@ public partial class PullRequestsPanel : UserControl
     public PullRequestsPanel()
     {
         InitializeComponent();
+        Shell.CloseRequested += () => CloseRequested?.Invoke();
     }
 
     /// <summary>The panel's X: the host decides how to hide it.</summary>
     public event Action? CloseRequested;
 
-    private void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
+    /// <summary>The panel's paper, which the window gives its frame to.</summary>
+    public PanelPage Page => Shell.Page;
+
 
     /// <summary>Scrolls the panel to the group's card, if any. Call it once layout is done.</summary>
     public void Reveal(PullRequestGroup group)

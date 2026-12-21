@@ -446,18 +446,9 @@
             <TextBlock Text="{Binding Clone}" FontWeight="Bold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="6,0,0,0" />
           </DockPanel>
 
-          <!-- Folder missing or unreadable by git: the same form whatever the cause; the environment header counts it. -->
-          <DockPanel Visibility="{Binding MissingVisibility}">
-            <local:StatusDot DockPanel.Dock="Right" Color="{Binding ProblemColor}" VerticalAlignment="Top" Margin="0,5,0,0" />
-            <TextBlock DockPanel.Dock="Left" Text="&#xEA6C;" FontFamily="{StaticResource Codicons}" FontSize="16" Style="{StaticResource CardIcon}" Foreground="{DynamicResource Theme.WarningText}" VerticalAlignment="Top" Margin="0,2,0,0" />
-            <StackPanel Margin="6,0,8,0">
-              <TextBlock Text="{Binding Clone}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
-              <TextBlock Text="{Binding ProblemText}" ToolTip="{Binding ProblemToolTip}" FontSize="12" Foreground="{DynamicResource Theme.WarningText}" Margin="0,2,0,0" />
-              <TextBlock Text="{Binding Path}" ToolTip="{Binding Path}" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
-            </StackPanel>
-          </DockPanel>
-
-          <StackPanel Visibility="{Binding ContentVisibility}">
+          <!-- The card keeps its header even with a missing or unreadable folder: only the body, which
+               would have nothing to read, makes way for the error (CardVisibility / ContentVisibility). -->
+          <StackPanel Visibility="{Binding CardVisibility}">
             <!-- Pull stays fast-forward only: git itself refuses when it is not a
                  fast-forward, which is why the button can always be visible. -->
             <DockPanel Style="{StaticResource CardHeader}">
@@ -507,6 +498,7 @@
               <!-- The editor (Visual Studio or VS Code, as the tooltip says) is the first action after the git ones. -->
               <Button DockPanel.Dock="Right"
                       Command="{Binding Tool.OpenCommand}"
+                      Visibility="{Binding Tool.OpenVisibility}"
                       ToolTip="{Binding Tool.OpenToolTip}"
                       Style="{StaticResource IconButton}"
                       Content="&#xE943;" />
@@ -580,7 +572,9 @@
               </Grid>
             </DockPanel>
 
-            <!-- Card body: with the card collapsed, header, timestamp and errors remain. -->
+            <!-- Card body: with the card collapsed, header, timestamp and errors remain. A missing or
+                 unreadable folder leaves the card in that same shape: there is nothing to read. -->
+            <StackPanel Visibility="{Binding ContentVisibility}">
             <local:Reveal Shown="{Binding Expander.BodyVisibility}">
               <Border Style="{StaticResource CardSeparator}" />
             </local:Reveal>
@@ -611,7 +605,7 @@
                 <TextBlock DockPanel.Dock="Right"
                            Text="{Binding UpstreamWarning}"
                            Visibility="{Binding UpstreamWarningVisibility}"
-                           Foreground="#C42B1C"
+                           Foreground="{DynamicResource Theme.ErrorText}"
                            FontSize="12"
                            FontWeight="Bold" />
                 <TextBlock DockPanel.Dock="Right"
@@ -912,6 +906,15 @@
                               Focusable="False" />
               </StackPanel>
             </local:Reveal>
+            </StackPanel>
+
+            <!-- Folder missing or unreadable by git: the card's own error, in the same box as the others. -->
+            <local:Reveal Shown="{Binding MissingVisibility}">
+              <local:FlashCard Kind="Error"
+                               Content="{Binding ProblemLine}"
+                               ToolTip="{Binding ProblemToolTip}"
+                               Margin="0,8,0,0" />
+            </local:Reveal>
 
             <!-- Configuration, database, git or action errors. -->
             <local:Reveal Shown="{Binding ErrorVisibility}">
@@ -952,6 +955,7 @@
         <StackPanel x:Name="TopBarLeft" Orientation="Horizontal">
         <Button x:Name="NotificationsButton"
                 Click="OpenNotifications_Click"
+                Visibility="{Binding WorkItemPanelsVisibility}"
                 ToolTip="New work on pull requests, until you read it"
                 Style="{StaticResource AppButton}"
                 Tag="#A98BE3"
@@ -960,12 +964,14 @@
                 local:AppButton.Badge="{Binding Notifications.BadgeText}" />
         <Button x:Name="PullRequestsButton"
                 Click="OpenPullRequests_Click"
+                Visibility="{Binding WorkItemPanelsVisibility}"
                 ToolTip="The pull requests that concern you, grouped by work item"
                 Style="{StaticResource AppButton}"
                 Tag="#3FB8A0"
                 Content="&#xE943;"
                 local:AppButton.Label="Pull request" />
         <Button Click="OpenMeeting_Click"
+                Visibility="{Binding WorkItemPanelsVisibility}"
                 ToolTip="A timed, turn-based game to give points to user stories"
                 Style="{StaticResource AppButton}"
                 Tag="#E07A9B"
@@ -1181,7 +1187,16 @@
     <!-- The stage: a rounded container, like the content area of blindtales.app, with the columns,
          their background and the kitten inside. It is 8 px from the window and from the header; its
          radius is the cards' 20 plus the 8 px around them, so the two curves run parallel. The 1 px padding leaves the panel's line in view. -->
-    <local:FramePanel x:Name="Stage" Grid.Row="1" Margin="8" Padding="1" Radius="28">
+    <!-- The stage shares the row with the docked panel: with nothing docked the right column is 0 wide and
+         the handle is hidden, so the stage has the whole row as before. -->
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MinWidth="360" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition x:Name="DockColumn" Width="0" MinWidth="0" />
+      </Grid.ColumnDefinitions>
+
+    <local:FramePanel x:Name="Stage" Margin="8" Padding="1" Radius="28">
       <local:RoundedStage Radius="27">
         <!-- A dotted notebook page in stone greys. PixelBackdrop is the pixel-art alternative. -->
         <local:DottedBackdrop Canvas="{Binding ElementName=Canvas}" />
@@ -1448,6 +1463,32 @@
       </local:RoundedStage>
     </local:FramePanel>
 
+      <!-- The handle that shares the row between columns and docked panel: the top bar's row of dots,
+           in the middle of the gap the two 8 px margins leave. -->
+      <!-- Width 8 like the gap everywhere else in the window: the stage gives up its right margin
+           (MainWindow.Dock) so stage, handle and panel keep the window's one spacing. -->
+      <GridSplitter x:Name="DockHandle"
+                    Grid.Column="1"
+                    Width="8"
+                    Visibility="Collapsed"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
+                    Background="Transparent"
+                    Cursor="SizeWE"
+                    AutomationProperties.Name="Resize the docked panel">
+        <GridSplitter.Template>
+          <ControlTemplate TargetType="GridSplitter">
+            <Border Background="Transparent">
+              <Line Style="{StaticResource DotSeparator}" VerticalAlignment="Center" HorizontalAlignment="Center" />
+            </Border>
+          </ControlTemplate>
+        </GridSplitter.Template>
+      </GridSplitter>
+
+      <!-- Where a docked panel lives: same 8 px as the stage, so the two keep the window's padding. -->
+      <Grid x:Name="DockArea" Grid.Column="2" Margin="0,8,8,8" />
+    </Grid>
+
     <!-- Dims header and columns a little while a floating panel is open. It lets the clicks through: the
          buttons that open the panels and, with the “New Docker environment” one, the columns still work. -->
     <Border x:Name="PanelVeil"
@@ -1525,9 +1566,10 @@
       </local:FloatingHost>
     </Border>
 
-    <!-- Story points meeting: covers the whole window, header included, because it is shown on
-         a TV. The veil stays as a frame a few pixels wide and does not close it on click: in a
-         meeting a wrong click must not make the timer disappear. The window assigns the
+    <!-- Story points meeting: a panel like the others, in a host of its own with the veil that blocks the
+         window, and opened as large as the window allows, because it is shown on a TV. The veil does not
+         close it on click: in a meeting a wrong click must not make the timer disappear. From the header it
+         can be moved, resized and shrunk to a small square, like the setup. The window assigns the
          DataContext (real or demo). -->
     <Border x:Name="MeetingBackdrop"
             Grid.Row="0"
@@ -1535,7 +1577,13 @@
             Background="#66352A1C"
             Visibility="Collapsed"
             Panel.ZIndex="5">
-      <local:StoryPointsMeetingPanel x:Name="Meeting" Margin="8" />
+      <local:FloatingHost x:Name="MeetingHost">
+        <local:StoryPointsMeetingPanel x:Name="Meeting"
+                                       local:FloatingHost.InitialWidth="100000"
+                                       local:FloatingHost.InitialHeight="100000"
+                                       MinWidth="640"
+                                       MinHeight="400" />
+      </local:FloatingHost>
     </Border>
 
     <!-- Card of a header chip: it appears when hovering the chip, centered below it, and stays

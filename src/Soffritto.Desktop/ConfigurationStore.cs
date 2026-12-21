@@ -146,7 +146,7 @@ public static class AzureDevOpsAccess
     private static readonly Lazy<AzureDevOpsConnection?> Connection = new(() =>
     {
         var azure = ActiveConfiguration.Current.AzureDevOps;
-        if (!azure.IsConfigured)
+        if (!azure.IsActive)
         {
             return null;
         }
@@ -158,6 +158,12 @@ public static class AzureDevOpsAccess
     private static readonly Lazy<PullRequestReader?> Reader = new(() => Connection.Value is { } c ? new PullRequestReader(c) : null);
 
     private static readonly Lazy<StoryPointsBoard?> Board = new(() => Connection.Value is { } c ? new StoryPointsBoard(c) : null);
+
+    /// <summary>
+    /// Whether the integration is on and the configuration holds what the pull requests, the
+    /// notifications and the story points meeting need: without it the top bar hides their buttons.
+    /// </summary>
+    public static bool IsAvailable => Problem() is null;
 
     public static Task<MyPullRequests> ReadAsync()
         => Problem() is { } problem
@@ -177,6 +183,11 @@ public static class AzureDevOpsAccess
     private static string? Problem()
     {
         var azure = ActiveConfiguration.Current.AzureDevOps;
+        if (azure.IsConfigured && !azure.Enabled)
+        {
+            return "The Azure DevOps integration is off: turn it back on in the DevOps tab of the setup.";
+        }
+
         if (!azure.IsConfigured)
         {
             return "Azure DevOps is not configured: fill in the DevOps tab in the setup.";

@@ -205,34 +205,24 @@
   <!-- A card floating over the window: the plain page, the border and the shadow are an
        element behind the content (PanelPage). Margins keep the content away from the
        corners, so it needs no clipping. -->
-  <Grid>
-    <local:PanelPage x:Name="Page" />
-    <!-- PRs being read: the cards' moving stripes over the page, in translucent tones so it keeps its
-         colour. A layer of its own, because CardBusy replaces the background and clears it at the end. -->
-    <Border Margin="1" CornerRadius="27" Background="Transparent" IsHitTestVisible="False" local:CardBusy.Palette="Theme.PanelBusy" local:CardBusy.IsBusy="{Binding IsLoading}" />
-
-    <DockPanel Style="{StaticResource PanelBody}">
-      <DockPanel DockPanel.Dock="Top" Margin="22,18,16,4" Style="{StaticResource PanelHeader}">
-        <Button DockPanel.Dock="Right"
-                Click="Close_Click"
-                ToolTip="Close the panel (Esc)"
-                Style="{StaticResource CloseButton}" />
-        <Button DockPanel.Dock="Right" Style="{StaticResource ShrinkButton}" />
-        <!-- 8 px between the header buttons: the close button brings its own 4 on the left (IconButton). -->
-        <Button DockPanel.Dock="Right"
-                Command="{Binding RefreshCommand}"
-                ToolTip="Reload the pull requests from Azure DevOps"
-                Style="{StaticResource TextButton}"
-                Margin="0,0,4,0"
-                VerticalAlignment="Center"
-                Content="Refresh" />
-        <StackPanel VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal">
-            <TextBlock Text="Pull request" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" />
-            <local:StatusDot Color="{Binding StatusColor}" IsLoading="{Binding IsLoading}" ToolTip="{Binding StatusLine}" Margin="4,-6,-6,-6" />
-          </StackPanel>
-        </StackPanel>
-      </DockPanel>
+  <local:PanelShell x:Name="Shell" Title="Pull request" CloseToolTip="Close the panel (Esc)">
+    <local:PanelShell.TitleExtra>
+      <local:StatusDot Color="{Binding StatusColor}" IsLoading="{Binding IsLoading}" ToolTip="{Binding StatusLine}" Margin="4,-6,-6,-6" />
+    </local:PanelShell.TitleExtra>
+    <local:PanelShell.Overlay>
+      <!-- PRs being read: the cards' moving stripes over the page, in translucent tones so it keeps its
+           colour. A layer of its own, because CardBusy replaces the background and clears it at the end. -->
+      <Border Margin="1" CornerRadius="27" Background="Transparent" IsHitTestVisible="False" local:CardBusy.Palette="Theme.PanelBusy" local:CardBusy.IsBusy="{Binding IsLoading}" />
+    </local:PanelShell.Overlay>
+    <local:PanelShell.HeaderExtra>
+      <!-- 8 px between the header buttons: the close button brings its own 4 on the left (IconButton). -->
+      <Button Command="{Binding RefreshCommand}"
+              ToolTip="Reload the pull requests from Azure DevOps"
+              Style="{StaticResource TextButton}"
+              Margin="0,0,4,0"
+              VerticalAlignment="Center"
+              Content="Refresh" />
+    </local:PanelShell.HeaderExtra>
 
       <ScrollViewer Style="{StaticResource PanelScroll}">
         <StackPanel Margin="16,0,12,4">
@@ -256,6 +246,5 @@
           <ItemsControl x:Name="ToReviewList" ItemsSource="{Binding ToReview}" ItemTemplate="{StaticResource GroupTemplate}" />
         </StackPanel>
       </ScrollViewer>
-    </DockPanel>
-  </Grid>
+  </local:PanelShell>
 </UserControl>
