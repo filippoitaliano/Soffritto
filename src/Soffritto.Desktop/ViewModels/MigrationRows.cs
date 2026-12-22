@@ -29,7 +29,7 @@ public sealed class RecentMigrationRowViewModel(int position, string name, strin
 
     public string RunToolTip { get; init; } = string.Empty;
 
-    public string RunGlyph { get; init; } = string.Empty;
+    public IconName RunIcon { get; init; }
 
     public bool CanRun { get; init; }
 

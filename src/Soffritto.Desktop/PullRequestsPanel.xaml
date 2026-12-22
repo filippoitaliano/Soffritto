@@ -225,7 +225,7 @@
     </local:PanelShell.HeaderExtra>
 
       <ScrollViewer Style="{StaticResource PanelScroll}">
-        <StackPanel Margin="16,0,12,4">
+        <StackPanel Style="{StaticResource PanelScrollContent}">
           <local:FlashCard Kind="Error"
                            Content="{Binding ErrorLine}"
                            Visibility="{Binding ErrorVisibility}"

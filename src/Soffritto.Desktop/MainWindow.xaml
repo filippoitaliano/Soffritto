@@ -407,7 +407,7 @@
                   Visibility="{Binding ConsoleVisibility}"
                   ToolTip="{Binding ConsoleToolTip}"
                   Style="{StaticResource IconButton}"
-                  Content="&#xE756;" />
+                  local:AppButton.Icon="Terminal" />
           <!-- How many lines, or why the log cannot be read: in the title's tooltip, not on view. -->
           <TextBlock DockPanel.Dock="Left" Text="{Binding Header}" ToolTip="{Binding State}" ToolTipService.IsEnabled="{Binding HasState}" Style="{StaticResource CardTitle}" />
         </DockPanel>
@@ -478,37 +478,35 @@
                       ToolTip="{Binding PullToolTip}"
                       IsEnabled="{Binding IsNotBusy}"
                       Style="{StaticResource IconButton}"
-                      FontFamily="{StaticResource Codicons}" FontSize="16"
-                      Content="&#xEA9A;" />
+                      local:AppButton.Icon="GitPull" />
               <Button DockPanel.Dock="Right"
                       Command="{Binding FetchCommand}"
                       Visibility="{Binding GitActionsVisibility}"
                       ToolTip="git fetch — update the remote-tracking refs and reload the repository status"
                       IsEnabled="{Binding IsNotBusy}"
                       Style="{StaticResource IconButton}"
-                      FontFamily="{StaticResource Codicons}" FontSize="16"
-                      Content="&#xF101;" />
+                      local:AppButton.Icon="GitFetch" />
               <Button DockPanel.Dock="Right"
                       Command="{Binding PruneCommand}"
                       Visibility="{Binding GitActionsVisibility}"
                       ToolTip="Delete local branches whose remote branch no longer exists (asks for confirmation)"
                       IsEnabled="{Binding IsNotBusy}"
                       Style="{StaticResource IconButton}"
-                      Content="&#xE74D;" />
+                      local:AppButton.Icon="Trash" />
               <!-- The editor (Visual Studio or VS Code, as the tooltip says) is the first action after the git ones. -->
               <Button DockPanel.Dock="Right"
                       Command="{Binding Tool.OpenCommand}"
                       Visibility="{Binding Tool.OpenVisibility}"
                       ToolTip="{Binding Tool.OpenToolTip}"
                       Style="{StaticResource IconButton}"
-                      Content="&#xE943;" />
+                      local:AppButton.Icon="Code" />
               <!-- The setup (e.g. installing the dependencies), between the editor and start: only when configured. -->
               <Button DockPanel.Dock="Right"
                       Command="{Binding Tool.SetupCommand}"
                       Visibility="{Binding Tool.SetupVisibility}"
                       ToolTip="{Binding Tool.SetupToolTip}"
                       Style="{StaticResource IconButton}"
-                      Content="&#xE7B8;" />
+                      local:AppButton.Icon="Package" />
               <!-- Start and stop are the same button: the glyph says what it will do, red if it stops. -->
               <Button DockPanel.Dock="Right"
                       Command="{Binding Tool.ToggleCommand}"
@@ -518,7 +516,7 @@
                       ToolTipService.ShowOnDisabled="True"
                       Tag="{Binding Tool.IsStop}"
                       Style="{StaticResource ServiceToggle}"
-                      Content="{Binding Tool.ToggleGlyph}" />
+                      local:AppButton.Icon="{Binding Tool.ToggleIcon}" />
               <Button DockPanel.Dock="Right"
                       Command="{Binding Tool.SideCommand}"
                       Visibility="{Binding Tool.SideIconVisibility}"
@@ -526,7 +524,7 @@
                       ToolTip="{Binding Tool.SideToolTip}"
                       ToolTipService.ShowOnDisabled="True"
                       Style="{StaticResource IconButton}"
-                      Content="{Binding Tool.SideGlyph}" />
+                      local:AppButton.Icon="{Binding Tool.SideIcon}" />
               <Button DockPanel.Dock="Right"
                       Command="{Binding Tool.SideCommand}"
                       Visibility="{Binding Tool.SideTextVisibility}"
@@ -678,8 +676,8 @@
                       <local:LaneGrid.ItemTemplate>
                         <DataTemplate>
                           <local:Lane Badge="{Binding PortNumber}" Text="{Binding Host}" Note="{Binding Note}" NoteBrush="{Binding NoteColor}">
-                            <local:LaneAction Glyph="&#xE8C8;" Command="{Binding CopyCommand}" ToolTip="{Binding CopyToolTip}" />
-                            <local:LaneAction Glyph="&#xE8A7;" Command="{Binding OpenCommand}" ToolTip="{Binding OpenToolTip}" />
+                            <local:LaneAction Icon="Copy" Command="{Binding CopyCommand}" ToolTip="{Binding CopyToolTip}" />
+                            <local:LaneAction Icon="OpenExternal" Command="{Binding OpenCommand}" ToolTip="{Binding OpenToolTip}" />
                           </local:Lane>
                         </DataTemplate>
                       </local:LaneGrid.ItemTemplate>
@@ -720,12 +718,12 @@
                           Click="OpenPreview_Click"
                           ToolTip="Expand to the whole window"
                           Style="{StaticResource IconButton}"
-                          Content="&#xE740;" />
+                          local:AppButton.Icon="Expand" />
                   <Button DockPanel.Dock="Right"
                           Command="{Binding OpenExternalCommand}"
                           ToolTip="Open the page of Claude's browser in the default browser (or the dev server if there is none)"
                           Style="{StaticResource IconButton}"
-                          Content="&#xE8A7;" />
+                          local:AppButton.Icon="OpenExternal" />
                   <!-- A fixed title: the page title or address, and why the preview is off, are in the tooltip. -->
                   <TextBlock DockPanel.Dock="Left"
                              Text="Playwright"
@@ -861,7 +859,7 @@
                             <local:LaneGrid.ItemTemplate>
                               <DataTemplate>
                                 <local:Lane Badge="{Binding Position}" Text="{Binding Name}" Note="{Binding Note}" NoteBrush="{Binding NoteColor}">
-                                  <local:LaneAction Glyph="{Binding RunGlyph}" Command="{Binding RunCommand}" IsEnabled="{Binding RunEnabled}" ToolTip="{Binding RunToolTip}" />
+                                  <local:LaneAction Icon="{Binding RunIcon}" Command="{Binding RunCommand}" IsEnabled="{Binding RunEnabled}" ToolTip="{Binding RunToolTip}" />
                                 </local:Lane>
                               </DataTemplate>
                             </local:LaneGrid.ItemTemplate>
@@ -876,7 +874,7 @@
                                     ToolTip="Newer migrations"
                                     Style="{StaticResource IconButton}"
                                     Margin="0"
-                                    Content="&#xE76B;" />
+                                    local:AppButton.Icon="ChevronLeft" />
                             <TextBlock Text="{Binding PageLabel}"
                                        FontSize="11"
                                        Opacity="0.6"
@@ -886,7 +884,7 @@
                                     IsEnabled="{Binding CanGoNext}"
                                     ToolTip="Older migrations"
                                     Style="{StaticResource IconButton}"
-                                    Content="&#xE76C;" />
+                                    local:AppButton.Icon="ChevronRight" />
                           </StackPanel>
                           </StackPanel>
                         </local:Reveal>
@@ -959,7 +957,7 @@
                 ToolTip="New work on pull requests, until you read it"
                 Style="{StaticResource AppButton}"
                 Tag="#A98BE3"
-                Content="&#xEA8F;"
+                local:AppButton.Icon="Bell"
                 local:AppButton.Label="Notifications"
                 local:AppButton.Badge="{Binding Notifications.BadgeText}" />
         <Button x:Name="PullRequestsButton"
@@ -968,7 +966,7 @@
                 ToolTip="The pull requests that concern you, grouped by work item"
                 Style="{StaticResource AppButton}"
                 Tag="#3FB8A0"
-                Content="&#xE943;"
+                local:AppButton.Icon="Code"
                 local:AppButton.Label="Pull request" />
         <Button x:Name="MeetingButton"
                 Click="OpenMeeting_Click"
@@ -976,14 +974,14 @@
                 ToolTip="A timed, turn-based game to give points to user stories"
                 Style="{StaticResource AppButton}"
                 Tag="#E07A9B"
-                Content="&#xE716;"
+                local:AppButton.Icon="People"
                 local:AppButton.Label="Story points" />
         <Button x:Name="TomatoButton"
                 Click="OpenTomato_Click"
                 ToolTip="The garden's tomato timer, in a panel that doesn't stop the timer when closed"
                 Style="{StaticResource AppButton}"
                 Tag="#D9544D"
-                Content="&#xE916;"
+                local:AppButton.Icon="Timer"
                 local:AppButton.Label="Pomodoro" />
         </StackPanel>
         </local:ShrinkBox>
@@ -1147,6 +1145,7 @@
                   ToolTip="Reload all idle environments: git fetch, migrations and dev tunnels"
                   Style="{StaticResource BarButton}"
                   Margin="0,0,5,0"
+                  local:AppButton.Icon="Refresh"
                   Content="Refresh all" />
           <!-- The badge counts the dev migrations missing from the seed: sync it from the “Docker” tab. -->
           <Button x:Name="SetupButton"
@@ -1154,6 +1153,7 @@
                   ToolTip="App preferences (theme, kitten, background, demo), environments, repositories, Docker (seed, disk space, logs), tunnels and DevOps"
                   Style="{StaticResource BarButton}"
                   Margin="0"
+                  local:AppButton.Icon="Settings"
                   Content="Setup"
                   local:AppButton.Badge="{Binding Docker.MissingBadge}" />
         </StackPanel>
@@ -1172,14 +1172,11 @@
                   Background="#F6C453"
                   Foreground="#4A3310"
                   BorderBrush="#B98A2A"
+                  FontWeight="ExtraBold"
                   Margin="0"
-                  Padding="8,1,9,0"
-                  AutomationProperties.Name="Exit demo mode">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock Text="&#xE7FC;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="14" VerticalAlignment="Center" Margin="0,0,6,0" />
-              <TextBlock Text="Demo" FontWeight="ExtraBold" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
+                  AutomationProperties.Name="Exit demo mode"
+                  local:AppButton.Icon="Gamepad"
+                  Content="Demo" />
         </StackPanel>
         </StackPanel>
       </Grid>
@@ -1253,12 +1250,12 @@
                                   Command="{Binding ToggleCollapseCommand}"
                                   ToolTip="Hide the column: reopen it from its number in the header"
                                   Style="{StaticResource IconButton}"
-                                  Content="&#xED1A;" />
+                                  local:AppButton.Icon="Hide" />
                           <Button DockPanel.Dock="Right"
                                   Command="{Binding RefreshCommand}"
                                   ToolTip="Reload the environment, run git fetch and query the dev tunnels"
                                   Style="{StaticResource IconButton}"
-                                  Content="&#xE72C;" />
+                                  local:AppButton.Icon="Refresh" />
                           <!-- Environment start/stop: Kestrel, dev server and tunnel hosts of all the
                                cards; stop also stops the app and Metro, start does not (see DevToolsController). -->
                           <Button DockPanel.Dock="Right"
@@ -1269,7 +1266,7 @@
                                   ToolTipService.ShowOnDisabled="True"
                                   Tag="{Binding Tools.Stack.IsStop}"
                                   Style="{StaticResource ServiceToggle}"
-                                  Content="{Binding Tools.Stack.ToggleGlyph}" />
+                                  local:AppButton.Icon="{Binding Tools.Stack.ToggleIcon}" />
                           <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" FontWeight="ExtraBold" FontSize="15" Foreground="{DynamicResource Theme.TextStrong}" VerticalAlignment="Center" />
                           <ContentControl Panel.ZIndex="1" DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource EnvironmentTags}" Focusable="False" IsTabStop="False" VerticalAlignment="Center" />
                         </DockPanel>
@@ -1437,7 +1434,7 @@
             </Style>
           </Border.Style>
           <StackPanel Orientation="Horizontal">
-            <Button Click="ZoomOut_Click" Style="{StaticResource ZoomButton}" Content="&#xE738;"
+            <Button Click="ZoomOut_Click" Style="{StaticResource ZoomButton}" local:AppButton.Icon="Minus"
                     AutomationProperties.Name="Zoom out" ToolTip="Zoom out (Ctrl+wheel, Ctrl+-)" />
             <TextBlock Text="{Binding ZoomText, ElementName=Canvas}"
                        Width="36"
@@ -1445,11 +1442,11 @@
                        VerticalAlignment="Center"
                        FontSize="11"
                        Foreground="{DynamicResource Theme.TextSoft}" />
-            <Button Click="ZoomIn_Click" Style="{StaticResource ZoomButton}" Content="&#xE710;"
+            <Button Click="ZoomIn_Click" Style="{StaticResource ZoomButton}" local:AppButton.Icon="Plus"
                     AutomationProperties.Name="Zoom in" ToolTip="Zoom in (Ctrl+wheel, Ctrl++)" />
-            <Button Click="ZoomFit_Click" Style="{StaticResource ZoomButton}" Content="&#xE9A6;"
+            <Button Click="ZoomFit_Click" Style="{StaticResource ZoomButton}" local:AppButton.Icon="Fit"
                     AutomationProperties.Name="Show all environments" ToolTip="Show all the environments" />
-            <Button Click="ZoomReset_Click" Style="{StaticResource ZoomButton}" Content="&#xE80F;"
+            <Button Click="ZoomReset_Click" Style="{StaticResource ZoomButton}" local:AppButton.Icon="Home"
                     AutomationProperties.Name="Reset view" ToolTip="Back to 100% and to the initial position (Ctrl+0)" />
           </StackPanel>
         </Border>

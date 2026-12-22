@@ -614,7 +614,7 @@ public sealed class DemoViewModel : ObservableObject
             var state = states[position - 1];
             rows.Add(new RecentMigrationRowViewModel(position, names[position % names.Length], state)
             {
-                RunGlyph = state == MigrationLabels.Missing ? "\uE768" : "\uE7A7",
+                RunIcon = state == MigrationLabels.Missing ? IconName.Play : IconName.Undo,
                 RunToolTip = "Update does not run in the demo",
                 CanRun = position != applied,
                 RunCommand = Say(env, $"demo · update up to migration {position} not run"),

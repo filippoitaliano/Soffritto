@@ -53,7 +53,7 @@
                   Style="{StaticResource IconButton}"
                   VerticalAlignment="Top"
                   Margin="0,8,10,0"
-                  Content="&#xE73E;" />
+                  local:AppButton.Icon="Check" />
         </Grid>
       </Border>
       <DataTemplate.Triggers>
@@ -75,23 +75,21 @@
         <Button Command="{Binding UndoDismissAllCommand}"
                 Visibility="{Binding UndoDismissAllVisibility}"
                 ToolTip="Bring back the notifications just marked as read"
-                Style="{StaticResource AppButton}"
-                Tag="#E0A458"
-                Content="&#xE7A7;"
-                local:AppButton.Label="Undo" />
+                Style="{StaticResource PrimaryButton}"
+                local:AppButton.Icon="Undo"
+                Content="Undo" />
         <Button Command="{Binding DismissAllCommand}"
                 Visibility="{Binding DismissAllVisibility}"
                 ToolTip="Mark all notifications as read, without opening the PRs"
-                Style="{StaticResource AppButton}"
-                Tag="#6BB36B"
-                Content="&#xE73E;"
-                local:AppButton.Label="Mark all as read" />
+                Style="{StaticResource PrimaryButton}"
+                local:AppButton.Icon="Check"
+                Content="Mark all as read" />
       </StackPanel>
     </local:PanelShell.HeaderExtra>
 
       <Grid>
         <ScrollViewer Style="{StaticResource PanelScroll}">
-          <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource NotificationTemplate}" ItemContainerStyle="{StaticResource EnterSoftly}" Margin="16,0,12,4" />
+          <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource NotificationTemplate}" ItemContainerStyle="{StaticResource EnterSoftly}" Style="{StaticResource PanelScrollContent}" />
         </ScrollViewer>
         <!-- Nothing to read: the header already says it. -->
         <local:GreekKey Visibility="{Binding EmptyVisibility}" />

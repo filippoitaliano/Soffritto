@@ -300,7 +300,7 @@
                     Style="{StaticResource TvAppButton}"
                     Tag="{x:Static vm:MeetingButtonColors.Description}"
                     HorizontalAlignment="Center"
-                    Content="&#xE716;"
+                    local:AppButton.Icon="People"
                     local:AppButton.Label="Prepare the meeting" />
             <local:FlashCard Kind="Error"
                              Content="{Binding ErrorLine}"
@@ -333,7 +333,7 @@
                         Style="{StaticResource TvAppButton}"
                         Tag="{x:Static vm:MeetingButtonColors.Votes}"
                         Margin="16,0,0,0"
-                        Content="&#xE768;"
+                        local:AppButton.Icon="Play"
                         local:AppButton.Label="Start the meeting" />
               </StackPanel>
               <!-- Four tiles with the same layout: the value, as large as fits (a long one like
@@ -530,7 +530,7 @@
                       <Button Command="{Binding NextCommand}"
                               Style="{StaticResource TvAppButton}"
                               Tag="{Binding PhaseButtonColor}"
-                              Content="&#xE72A;"
+                              local:AppButton.Icon="ArrowRight"
                               local:AppButton.Label="Next" />
                     </StackPanel>
 
@@ -638,7 +638,7 @@
                               Style="{StaticResource TvAppButton}"
                               Tag="{x:Static vm:MeetingButtonColors.Votes}"
                               HorizontalAlignment="Center"
-                              Content="&#xE74E;"
+                              local:AppButton.Icon="Save"
                               local:AppButton.Label="{Binding SaveLabel}" />
                     </StackPanel>
 
@@ -725,7 +725,7 @@
                       Tag="{x:Static vm:MeetingButtonColors.Description}"
                       HorizontalAlignment="Center"
                       Margin="0,24,0,0"
-                      Content="&#xE710;"
+                      local:AppButton.Icon="Plus"
                       local:AppButton.Label="New meeting" />
               <Border Style="{StaticResource CardBorder}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" local:ScrollEdgeFade.Surface="{DynamicResource Card}">

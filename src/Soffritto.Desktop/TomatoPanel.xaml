@@ -12,7 +12,7 @@
       <Button Click="OpenInBrowser_Click"
               ToolTip="Open the tomato timer in the default browser"
               Style="{StaticResource IconButton}"
-              Content="&#xE8A7;" />
+              local:AppButton.Icon="OpenExternal" />
     </local:PanelShell.HeaderExtra>
 
       <!-- Page frame: cream border with a lip like the cards; the WebView's corners are clipped

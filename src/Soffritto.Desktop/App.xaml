@@ -130,11 +130,6 @@
       <Setter Property="Margin" Value="4,0,0,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
-      <Setter Property="FontWeight" Value="Normal" />
-      <!-- Even, like the 26 px button: an odd glyph box lands on half a pixel and layout rounding
-           moves it up and left. -->
-      <Setter Property="FontSize" Value="14" />
       <Setter Property="local:ButtonMotion.FaceGrowth" Value="1" />
       <Setter Property="Template">
         <Setter.Value>
@@ -149,7 +144,11 @@
               <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource ButtonRadius}" />
               <!-- 1 px at the bottom for the lip, as in the app buttons. -->
               <Border Margin="0,0,0,1">
-                <ContentPresenter x:Name="Face" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" RecognizesAccessKey="False" />
+                <!-- AppButton.Icon alone, the content alone, or the icon before the content. -->
+                <StackPanel x:Name="Face" Orientation="Horizontal" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                  <local:Icon x:Name="Icon" Kind="{Binding (local:AppButton.Icon), RelativeSource={RelativeSource TemplatedParent}}" Margin="0,0,6,0" />
+                  <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="False" />
+                </StackPanel>
               </Border>
               <!-- AppButton.Badge: the same notification badge as the app buttons (AppButton). -->
               <Border x:Name="Badge"
@@ -174,8 +173,11 @@
               </Border>
             </Grid>
             <ControlTemplate.Triggers>
+              <Trigger Property="Content" Value="{x:Null}">
+                <Setter TargetName="Icon" Property="Margin" Value="0" />
+              </Trigger>
               <!-- The play triangle weighs on its left side: 1 px to the right to look centred. -->
-              <Trigger Property="Content" Value="&#xE768;">
+              <Trigger Property="local:AppButton.Icon" Value="Play">
                 <Setter TargetName="Face" Property="Margin" Value="2,0,0,0" />
               </Trigger>
               <Trigger Property="local:AppButton.Badge" Value="">
@@ -297,11 +299,7 @@
               <!-- Equal side margins. 1 px at the bottom: halfway between the center of the face (above
                    the 3 px lip) and that of the whole pill, where the eye sees them centered. -->
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,14,1">
-                <ContentPresenter VerticalAlignment="Center"
-                                  RecognizesAccessKey="False"
-                                  TextElement.FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" TextElement.FontWeight="Normal"
-                                  TextElement.FontSize="15"
-                                  TextElement.Foreground="White" />
+                <local:Icon Kind="{Binding (local:AppButton.Icon), RelativeSource={RelativeSource TemplatedParent}}" Size="{Binding (local:AppButton.IconSize), RelativeSource={RelativeSource TemplatedParent}}" Foreground="White" />
                 <TextBlock Text="{Binding (local:AppButton.Label), RelativeSource={RelativeSource TemplatedParent}}"
                            FontWeight="Bold"
                            FontSize="13"
@@ -363,9 +361,11 @@
 
     <!-- Unlike the header's apps, the main action of a screen can be disabled (no stories, no
          votes yet): it fades like IconButton. The label is the button's accessible name, since
-         the Content is a glyph. -->
+         the icon has none. -->
     <Style x:Key="TvAppButton" TargetType="Button" BasedOn="{StaticResource AppButton}">
       <Setter Property="Margin" Value="0" />
+      <!-- 15 px doubled: 30 on screen, already even. -->
+      <Setter Property="local:AppButton.IconSize" Value="15" />
       <Setter Property="AutomationProperties.Name" Value="{Binding (local:AppButton.Label), RelativeSource={RelativeSource Self}}" />
       <Setter Property="LayoutTransform">
         <Setter.Value>
@@ -470,20 +470,17 @@
       <Setter Property="Foreground" Value="{DynamicResource Theme.TextSoft}" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Focusable" Value="False" />
-      <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
-      <Setter Property="FontWeight" Value="Normal" />
-      <Setter Property="FontSize" Value="12" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Grid x:Name="Root" Background="Transparent">
               <Border x:Name="Veil" Margin="2" CornerRadius="10" Background="{DynamicResource Theme.Control}" Opacity="0" />
               <Border x:Name="Press" Margin="2" CornerRadius="10" Background="{DynamicResource Theme.ControlHover}" Opacity="0" />
-              <ContentPresenter x:Name="Glyph"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Opacity="0.7"
-                                RecognizesAccessKey="False" />
+              <local:Icon x:Name="Glyph"
+                          Kind="{Binding (local:AppButton.Icon), RelativeSource={RelativeSource TemplatedParent}}"
+                          Size="12"
+                          HorizontalAlignment="Center"
+                          Opacity="0.7" />
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
@@ -638,7 +635,7 @@
                               ToolTip="{Binding ToolTip}"
                               ToolTipService.ShowOnDisabled="True"
                               Style="{StaticResource LaneActionButton}"
-                              Content="{Binding Glyph}" />
+                              local:AppButton.Icon="{Binding Icon}" />
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -871,7 +868,7 @@
 
     <Style x:Key="ShrinkButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
       <Setter Property="local:FloatingHost.IsShrinkButton" Value="True" />
-      <Setter Property="Content" Value="&#xE73F;" />
+      <Setter Property="local:AppButton.Icon" Value="Shrink" />
       <Setter Property="ToolTip" Value="Shrink to a small square in the bottom right corner; click the square to come back" />
       <Setter Property="AutomationProperties.Name" Value="Shrink" />
     </Style>
@@ -907,7 +904,7 @@
                           ToolTip="Move the panel to the right of the window, beside the columns"
                           AutomationProperties.Name="Dock to the right"
                           Style="{StaticResource IconButton}"
-                          Content="&#xE90D;" />
+                          local:AppButton.Icon="DockRight" />
                   <ContentPresenter DockPanel.Dock="Right" Content="{TemplateBinding HeaderExtra}" VerticalAlignment="Center" />
                   <StackPanel VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal">
@@ -944,7 +941,7 @@
                 <!-- Beside the columns the panel is not floating over anything: no shadow, like the stage. -->
                 <Setter TargetName="PART_Page" Property="local:PanelPage.HasShadow" Value="False" />
                 <Setter TargetName="Shrink" Property="Visibility" Value="Collapsed" />
-                <Setter TargetName="PART_Dock" Property="Content" Value="&#xE923;" />
+                <Setter TargetName="PART_Dock" Property="local:AppButton.Icon" Value="Float" />
                 <Setter TargetName="PART_Dock" Property="ToolTip" Value="Bring the panel back over the window, where it can be moved and resized" />
                 <Setter TargetName="PART_Dock" Property="AutomationProperties.Name" Value="Float again" />
               </Trigger>
@@ -1717,17 +1714,68 @@
       </Setter>
     </Style>
 
-    <!-- The scrolling content of a floating panel: the bar sits over the content's right margin
-         (4 + 12 = the 16 on the left). In the small square there is no bar, and the content's own side
-         margins are taken back: the body's thin one is enough. -->
+    <!-- The scrolling content of a floating panel. Like the canvas it reaches the paper's edges and slides
+         under them with the same shadow (ScrollEdgeShade): it takes back the body's bottom margin, which
+         PanelScrollContent gives to the content. An area with a footer below (the setup) says so with
+         EndsAtFooter and stays square. In the small square there is no bar and the area is the whole paper. -->
     <Style x:Key="PanelScroll" TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
-      <Setter Property="local:ScrollEdgeFade.Surface" Value="{DynamicResource Theme.Paper}" />
       <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
-      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="Margin" Value="0,0,0,-16" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollViewer">
+            <Grid>
+              <!-- 1 px: the paper's line stays in view, as around the canvas. -->
+              <local:RoundedStage x:Name="Clip" Margin="1,0,1,1" Radius="27" SquareTop="True">
+                <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                        Margin="{TemplateBinding Padding}"
+                                        CanContentScroll="{TemplateBinding CanContentScroll}"
+                                        CanHorizontallyScroll="False"
+                                        CanVerticallyScroll="False"
+                                        Content="{TemplateBinding Content}"
+                                        ContentTemplate="{TemplateBinding ContentTemplate}" />
+                <local:ScrollEdgeShade x:Name="Shade" />
+              </local:RoundedStage>
+              <!-- The bottom margin keeps the bar out of the rounded corner. -->
+              <ScrollBar x:Name="PART_VerticalScrollBar"
+                         HorizontalAlignment="Right"
+                         Margin="0,0,4,16"
+                         Cursor="Arrow"
+                         Minimum="0"
+                         Maximum="{TemplateBinding ScrollableHeight}"
+                         ViewportSize="{TemplateBinding ViewportHeight}"
+                         Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                         Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="local:ScrollEdgeFade.EndsAtFooter" Value="True">
+                <Setter TargetName="Clip" Property="Margin" Value="1,0" />
+                <Setter TargetName="Clip" Property="Radius" Value="0" />
+                <Setter TargetName="PART_VerticalScrollBar" Property="Margin" Value="0" />
+              </Trigger>
+              <Trigger Property="local:FloatingHost.IsMini" Value="True">
+                <Setter TargetName="Clip" Property="Margin" Value="1" />
+                <Setter TargetName="Clip" Property="Radius" Value="27" />
+                <Setter TargetName="Clip" Property="SquareTop" Value="False" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
       <Style.Triggers>
         <Trigger Property="local:FloatingHost.IsMini" Value="True">
           <Setter Property="VerticalScrollBarVisibility" Value="Hidden" />
-          <Setter Property="Margin" Value="-16,0,-12,0" />
+          <Setter Property="Margin" Value="-8" />
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- What scrolls inside PanelScroll: the panel's margins, thinner in the small square. -->
+    <Style x:Key="PanelScrollContent" TargetType="FrameworkElement">
+      <Setter Property="Margin" Value="15,0,15,19" />
+      <Style.Triggers>
+        <Trigger Property="local:FloatingHost.IsMini" Value="True">
+          <Setter Property="Margin" Value="7" />
         </Trigger>
       </Style.Triggers>
     </Style>

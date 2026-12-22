@@ -256,8 +256,24 @@
         <RadioButton x:Name="PreferencesTab" Content="Preferences" Tag="Preferenze" Checked="Tab_Checked" Style="{StaticResource SetupTab}" />
       </StackPanel>
 
-      <!-- Fixed footer: errors, outcome, buttons -->
-      <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="0,1,0,0" Padding="22,10,22,14" Style="{StaticResource HideWhenMini}">
+      <!-- Fixed footer: errors, outcome, buttons. With none of them to show (the demo) it goes away. -->
+      <Border x:Name="Footer" DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="0,1,0,0" Padding="22,10,22,14">
+        <Border.Style>
+          <Style TargetType="Border" BasedOn="{StaticResource HideWhenMini}">
+            <Style.Triggers>
+              <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                  <Condition Binding="{Binding Visibility, ElementName=ImportButton}" Value="Collapsed" />
+                  <Condition Binding="{Binding PendingVisibility}" Value="Collapsed" />
+                  <Condition Binding="{Binding ErrorsVisibility}" Value="Collapsed" />
+                  <Condition Binding="{Binding WarningsVisibility}" Value="Collapsed" />
+                  <Condition Binding="{Binding NoticeVisibility}" Value="Collapsed" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Visibility" Value="Collapsed" />
+              </MultiDataTrigger>
+            </Style.Triggers>
+          </Style>
+        </Border.Style>
         <StackPanel>
           <local:FlashCard Kind="Error" Visibility="{Binding ErrorsVisibility}" Margin="0,0,0,8" MaxHeight="120">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -287,8 +303,17 @@
         </StackPanel>
       </Border>
 
-      <ScrollViewer x:Name="SectionsScroll" Style="{StaticResource PanelScroll}" Margin="0" Padding="22,0,22,4">
-        <StackPanel x:Name="Sections">
+      <ScrollViewer x:Name="SectionsScroll" Margin="0" Padding="22,0,22,0">
+        <ScrollViewer.Style>
+          <Style TargetType="ScrollViewer" BasedOn="{StaticResource PanelScroll}">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding Visibility, ElementName=Footer}" Value="Visible">
+                <Setter Property="local:ScrollEdgeFade.EndsAtFooter" Value="True" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </ScrollViewer.Style>
+        <StackPanel x:Name="Sections" Margin="0,0,0,20">
 
           <!-- Preferences: the DataContext is AppSettings.Current, which saves on every change and the
                window applies (MainWindow.ApplySettings). -->
@@ -464,11 +489,11 @@
                           <TextBox Text="{Binding Id, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
                         </StackPanel>
                         <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Top">
-                          <Button Content="&#xE70E;" ToolTip="Move up in the catalog" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="0"
+                          <Button local:AppButton.Icon="ChevronUp" ToolTip="Move up in the catalog" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="0"
                                   Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-                          <Button Content="&#xE70D;" ToolTip="Move down in the catalog" CommandParameter="{Binding}" Style="{StaticResource IconButton}"
+                          <Button local:AppButton.Icon="ChevronDown" ToolTip="Move down in the catalog" CommandParameter="{Binding}" Style="{StaticResource IconButton}"
                                   Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-                          <Button Content="&#xE74D;" ToolTip="Remove from the catalog (the folder on disk stays)" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="10,0,0,0"
+                          <Button local:AppButton.Icon="Trash" ToolTip="Remove from the catalog (the folder on disk stays)" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="10,0,0,0"
                                   Command="{Binding DataContext.RemoveRepositoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                         </StackPanel>
                       </Grid>
@@ -540,7 +565,7 @@
                             <ItemsControl.ItemTemplate>
                               <DataTemplate>
                                 <DockPanel Margin="0,0,0,6">
-                                  <Button DockPanel.Dock="Right" Content="&#xE74D;" ToolTip="Remove the context"
+                                  <Button DockPanel.Dock="Right" local:AppButton.Icon="Trash" ToolTip="Remove the context"
                                           Command="{Binding DataContext.RemoveContextCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                           CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0" />
                                   <Grid>
@@ -757,7 +782,7 @@
                             <ItemsControl.ItemTemplate>
                               <DataTemplate>
                                 <DockPanel Margin="0,0,0,6" ToolTip="{Binding LockToolTip}" ToolTipService.ShowOnDisabled="True">
-                                  <Button DockPanel.Dock="Right" Content="&#xE74D;" ToolTip="Remove the value" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0"
+                                  <Button DockPanel.Dock="Right" local:AppButton.Icon="Trash" ToolTip="Remove the value" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0"
                                           IsEnabled="{Binding IsEditable}"
                                           Command="{Binding DataContext.RemoveSlotCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
                                   <Grid>
@@ -792,7 +817,7 @@
                             <ItemsControl.ItemTemplate>
                               <DataTemplate>
                                 <DockPanel Margin="0,0,0,6">
-                                  <Button DockPanel.Dock="Right" Content="&#xE74D;" ToolTip="Remove the variable" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0"
+                                  <Button DockPanel.Dock="Right" local:AppButton.Icon="Trash" ToolTip="Remove the variable" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0"
                                           Command="{Binding DataContext.RemoveManualCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
                                   <Grid>
                                     <Grid.ColumnDefinitions>
@@ -923,7 +948,7 @@
                         <TextBox Grid.Column="2" Text="{Binding Root, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
                         <CheckBox Grid.Column="3" IsChecked="{Binding ProtectedDatabase}" Style="{StaticResource Switch}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                   ToolTip="Protected database: migrations are read but not applied and the schema is not altered" />
-                        <Button Grid.Column="4" Content="&#xE74D;" ToolTip="Remove the environment (the folders on disk stay)" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0"
+                        <Button Grid.Column="4" local:AppButton.Icon="Trash" ToolTip="Remove the environment (the folders on disk stay)" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0"
                                 Command="{Binding DataContext.RemoveEnvironmentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                       </Grid>
                     </DataTemplate>
@@ -983,7 +1008,7 @@
                       Command="{Binding RefreshCommand}"
                       ToolTip="Reload the seed (with git fetch of the source clone) and the Docker disk space"
                       Style="{StaticResource IconButton}"
-                      Content="&#xE72C;" />
+                      local:AppButton.Icon="Refresh" />
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="Database seed" Style="{StaticResource SectionTitle}" />
                 <Border Margin="10,1,0,0" ToolTip="Migrations of the development branch missing from the seed: “Align seed” adds them.">
@@ -1150,7 +1175,7 @@
                       Command="{Binding RefreshCommand}"
                       ToolTip="Check again what is installed"
                       Style="{StaticResource IconButton}"
-                      Content="&#xE72C;" />
+                      local:AppButton.Icon="Refresh" />
               <TextBlock Text="External programs" Style="{StaticResource SectionTitle}" />
             </DockPanel>
             <TextBlock Text="The app uses them but does not install them by itself. “Install” opens a console with winget, where you choose and confirm; once installed, press “Check again” above." Style="{StaticResource SectionHint}" />
@@ -1198,7 +1223,7 @@
                           Command="{Binding CopyMcpPathCommand}"
                           ToolTip="Copy the path of the server exe"
                           Style="{StaticResource IconButton}"
-                          Content="&#xE8C8;" />
+                          local:AppButton.Icon="Copy" />
                   <TextBlock Text="{Binding McpPath}" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis" ToolTip="{Binding McpPath}" VerticalAlignment="Center" />
                 </DockPanel>
                 <Button HorizontalAlignment="Left"

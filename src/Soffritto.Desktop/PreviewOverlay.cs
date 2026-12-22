@@ -36,9 +36,9 @@ public sealed class PreviewOverlay : Grid
 
         var exit = new Button
         {
-            Content = "",
             ToolTip = "Back to the columns (Esc)",
         };
+        AppButton.SetIcon(exit, IconName.Shrink);
         exit.SetResourceReference(StyleProperty, "IconButton");
         exit.Click += (_, _) => Close();
 

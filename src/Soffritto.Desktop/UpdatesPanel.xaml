@@ -73,11 +73,10 @@
           <Button Command="{Binding RestartCommand}"
                   Visibility="{Binding ReadyVisibility}"
                   ToolTip="Close the app, install the new version and open it again"
-                  Style="{StaticResource AppButton}"
-                  Tag="#6BB36B"
-                  Content="&#xE777;"
+                  Style="{StaticResource PrimaryButton}"
+                  local:AppButton.Icon="Restart"
                   Margin="0,0,10,0"
-                  local:AppButton.Label="Restart and update" />
+                  Content="Restart and update" />
           <Button Command="{Binding CheckCommand}"
                   IsEnabled="{Binding CanCheck}"
                   ToolTip="Look for a new release now"

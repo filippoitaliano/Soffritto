@@ -17,11 +17,11 @@
       <Button Command="{Binding RefreshCreateCommand}"
               ToolTip="Reload the suggested number and the branches of the source clones"
               Style="{StaticResource IconButton}"
-              Content="&#xE72C;" />
+              local:AppButton.Icon="Refresh" />
     </local:PanelShell.HeaderExtra>
 
       <ScrollViewer Style="{StaticResource PanelScroll}">
-        <StackPanel Margin="16,0,12,4">
+        <StackPanel Style="{StaticResource PanelScrollContent}">
           <TextBlock Text="Worktrees from the source clones, database from the seed and the slot's containers. Creation details show up under “Logs” in the new environment's card."
                      TextWrapping="Wrap"
                      FontSize="13"

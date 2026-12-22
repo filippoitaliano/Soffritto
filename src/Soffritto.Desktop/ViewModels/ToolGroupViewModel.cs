@@ -11,15 +11,11 @@ public sealed class ToolGroupViewModel : ObservableObject
     private string stateToolTip = string.Empty;
     private bool canStop;
     private bool toggleEnabled;
-    private string toggleGlyph = PlayGlyph;
+    private IconName toggleIcon = IconName.Play;
     private string toggleToolTip = string.Empty;
     private bool sideEnabled;
     private string sideToolTip = string.Empty;
     private bool available = true;
-
-    // Segoe Fluent Icons glyphs for start (Play) and stop (Stop).
-    private const string PlayGlyph = "";
-    private const string StopGlyph = "";
 
     public ToolGroupViewModel(string openText, string openToolTip)
     {
@@ -88,11 +84,11 @@ public sealed class ToolGroupViewModel : ObservableObject
 
     /// <summary>
     /// An extra action (localhost in the frontend, the Metro bundler in the app): the button is there only
-    /// when it is set, as an icon with <see cref="SideGlyph"/> or as text with <see cref="SideText"/>.
+    /// when it is set, as an icon with <see cref="SideIcon"/> or as text with <see cref="SideText"/>.
     /// </summary>
     public ICommand? SideCommand { get; set; }
 
-    public string SideGlyph { get; set; } = string.Empty;
+    public IconName SideIcon { get; set; }
 
     public string SideText { get; set; } = string.Empty;
 
@@ -120,7 +116,7 @@ public sealed class ToolGroupViewModel : ObservableObject
 
     public bool ToggleEnabled { get => toggleEnabled; private set => SetProperty(ref toggleEnabled, value); }
 
-    public string ToggleGlyph { get => toggleGlyph; private set => SetProperty(ref toggleGlyph, value); }
+    public IconName ToggleIcon { get => toggleIcon; private set => SetProperty(ref toggleIcon, value); }
 
     public string ToggleToolTip { get => toggleToolTip; private set => SetProperty(ref toggleToolTip, value); }
 
@@ -132,7 +128,7 @@ public sealed class ToolGroupViewModel : ObservableObject
     {
         IsStop = canStop;
         ToggleEnabled = canStop || canStart;
-        ToggleGlyph = canStop ? StopGlyph : PlayGlyph;
+        ToggleIcon = canStop ? IconName.Stop : IconName.Play;
         ToggleToolTip = canStop ? stopToolTip ?? "Stop (closes the console and all child processes)" : startToolTip;
     }
 

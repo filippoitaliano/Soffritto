@@ -4,8 +4,9 @@ using System.Windows.Media;
 namespace Soffritto.Desktop;
 
 /// <summary>
-/// A faint inner shadow over the edges of the canvas, only on the sides where the content
-/// continues: the cards seem to slide under the frame. It grows with the offset, like ScrollEdgeFade.
+/// A faint inner shadow over the edges of the canvas or of a panel's scrolling content, only on the sides
+/// where the content continues: the cards seem to slide under the frame. It grows with the offset, like
+/// ScrollEdgeFade, which drives it in the panels (PanelScroll style).
 /// </summary>
 public sealed class ScrollEdgeShade : FrameworkElement
 {
@@ -18,6 +19,8 @@ public sealed class ScrollEdgeShade : FrameworkElement
     public static readonly DependencyProperty CanvasProperty = DependencyProperty.Register(
         nameof(Canvas), typeof(ZoomCanvas), typeof(ScrollEdgeShade), new PropertyMetadata(null, OnCanvasChanged));
 
+    private Thickness shown;
+
     public ScrollEdgeShade()
     {
         IsHitTestVisible = false;
@@ -26,13 +29,19 @@ public sealed class ScrollEdgeShade : FrameworkElement
 
     public ZoomCanvas? Canvas { get => (ZoomCanvas?)GetValue(CanvasProperty); set => SetValue(CanvasProperty, value); }
 
+    /// <summary>Without a canvas: how much content is hidden beyond each side.</summary>
+    public void Show(Thickness beyond)
+    {
+        if (beyond != shown)
+        {
+            shown = beyond;
+            InvalidateVisual();
+        }
+    }
+
     protected override void OnRender(DrawingContext drawingContext)
     {
-        if (Canvas?.Beyond is not { } beyond)
-        {
-            return;
-        }
-
+        var beyond = Canvas?.Beyond ?? shown;
         var (width, height) = (ActualWidth, ActualHeight);
         Draw(new Rect(0, 0, width, Size), new Point(0, 0), new Point(0, 1), beyond.Top);
         Draw(new Rect(0, height - Size, width, Size), new Point(0, 1), new Point(0, 0), beyond.Bottom);

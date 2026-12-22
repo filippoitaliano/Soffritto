@@ -16,9 +16,6 @@ namespace Soffritto.Desktop;
 /// </summary>
 public sealed class DevToolsController
 {
-    // Segoe Fluent Icons glyph of the globe with a cursor: the dev server on localhost.
-    private const string LocalhostGlyph = "";
-
     private readonly EnvironmentViewModel vm;
     private readonly Action requestScan;
     private readonly Action<RepoCardViewModel> refreshTunnel;
@@ -167,7 +164,7 @@ public sealed class DevToolsController
                 if (card.Preview is { } preview)
                 {
                     // The dev server on localhost, bypassing the tunnel: the globe stays reserved for dev tunnels.
-                    tool.SideGlyph = LocalhostGlyph;
+                    tool.SideIcon = IconName.OpenExternal;
                     tool.SideCommand = new AsyncCommand(() => Run(() => OpenInBrowser(preview.FrontendUrl)));
                     ShowPreviewUrl(tool, preview);
 
@@ -272,7 +269,7 @@ public sealed class DevToolsController
 
         if (card.Preview is { } preview)
         {
-            tool.SideGlyph = LocalhostGlyph;
+            tool.SideIcon = IconName.OpenExternal;
             tool.SideCommand = new AsyncCommand(() => Run(() => OpenInBrowser(preview.FrontendUrl)));
             ShowPreviewUrl(tool, preview);
             preview.OpenExternalCommand = new AsyncCommand(() =>

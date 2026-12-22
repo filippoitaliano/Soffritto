@@ -10,6 +10,7 @@ namespace Soffritto.Desktop;
 /// an edge dissolves over <see cref="Size"/> pixels instead of being cut flat, so cards and borders
 /// cut by the viewport do not leave a hard line. The fade grows with the offset, so at the start of
 /// the scroll it appears gradually, and an edge with nothing beyond it stays sharp.
+/// The floating panels do not dissolve: their template has the canvas's shadow instead (ScrollEdgeShade).
 /// An area that says what it lies on (<see cref="SurfaceProperty"/>) gets the fade painted on top (ScrollEdgeVeil).
 /// The others get an opacity mask, fit for plain text only: a mask renders the whole content through an
 /// intermediate surface, where thin borders come out doubled or cut and texts lose ClearType.
@@ -37,6 +38,14 @@ public static class ScrollEdgeFade
 
     public static void SetSurface(DependencyObject element, Brush? value) => element.SetValue(SurfaceProperty, value);
 
+    /// <summary>On a panel's scrolling content (PanelScroll): below it there is a footer, not the paper's rounded edge.</summary>
+    public static readonly DependencyProperty EndsAtFooterProperty = DependencyProperty.RegisterAttached(
+        "EndsAtFooter", typeof(bool), typeof(ScrollEdgeFade), new PropertyMetadata(false));
+
+    public static bool GetEndsAtFooter(DependencyObject element) => (bool)element.GetValue(EndsAtFooterProperty);
+
+    public static void SetEndsAtFooter(DependencyObject element, bool value) => element.SetValue(EndsAtFooterProperty, value);
+
     private static void OnIsEnabledChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         // Text boxes scroll their own text: a faded caret or selection would look like a glitch.
@@ -58,6 +67,12 @@ public static class ScrollEdgeFade
 
     private static void Update(ScrollViewer viewer)
     {
+        if (viewer.Template?.FindName("Shade", viewer) is ScrollEdgeShade shade)
+        {
+            shade.Show(Edges(viewer));
+            return;
+        }
+
         if (viewer.Template?.FindName("PART_ScrollContentPresenter", viewer) is not FrameworkElement presenter
             || viewer.Template.FindName("HorizontalFade", viewer) is not UIElement horizontal)
         {
@@ -68,11 +83,7 @@ public static class ScrollEdgeFade
         {
             var margin = (viewer.Content as FrameworkElement)?.Margin ?? default;
             veil.Show(
-                new Thickness(
-                    Beyond(viewer.HorizontalOffset),
-                    Beyond(viewer.VerticalOffset),
-                    Beyond(viewer.ScrollableWidth - viewer.HorizontalOffset),
-                    Beyond(viewer.ScrollableHeight - viewer.VerticalOffset)),
+                Edges(viewer),
                 Math.Max(0, margin.Left - Overhang),
                 Math.Max(0, margin.Right - Overhang));
             return;
@@ -81,6 +92,12 @@ public static class ScrollEdgeFade
         presenter.OpacityMask = Mask(new Point(0, presenter.ActualHeight), viewer.VerticalOffset, viewer.ScrollableHeight, presenter.ActualHeight);
         horizontal.OpacityMask = Mask(new Point(presenter.ActualWidth, 0), viewer.HorizontalOffset, viewer.ScrollableWidth, presenter.ActualWidth);
     }
+
+    private static Thickness Edges(ScrollViewer viewer) => new(
+        Beyond(viewer.HorizontalOffset),
+        Beyond(viewer.VerticalOffset),
+        Beyond(viewer.ScrollableWidth - viewer.HorizontalOffset),
+        Beyond(viewer.ScrollableHeight - viewer.VerticalOffset));
 
     private static double Beyond(double hidden) => Math.Clamp(hidden, 0, Size);
 
