@@ -3,7 +3,8 @@ using System.Runtime.Versioning;
 
 namespace Soffritto.Presentation;
 
-public sealed record ProcessRow(int ProcessId, string Name, string CommandLine, string ExecutablePath);
+/// <param name="WorkingDirectory">Filled only by <see cref="ProcessTable.ReadAll"/>; empty if it cannot be read.</param>
+public sealed record ProcessRow(int ProcessId, string Name, string CommandLine, string ExecutablePath, string WorkingDirectory = "");
 
 /// <summary>Snapshot of only the processes the tools can recognise (console, node, devtunnel, Kestrel).</summary>
 public static class ProcessTable
@@ -17,7 +18,12 @@ public static class ProcessTable
 
     /// <summary>All the machine's processes, for finding who is holding a folder open.</summary>
     public static IReadOnlyList<ProcessRow> ReadAll()
-        => OperatingSystem.IsWindows() ? Query("SELECT ProcessId, Name, CommandLine, ExecutablePath FROM Win32_Process") : [];
+        => OperatingSystem.IsWindows() ? ReadAllWindows() : [];
+
+    [SupportedOSPlatform("windows")]
+    private static List<ProcessRow> ReadAllWindows()
+        => Query("SELECT ProcessId, Name, CommandLine, ExecutablePath FROM Win32_Process")
+            .ConvertAll(p => p with { WorkingDirectory = ProcessWorkingDirectory.Of(p.ProcessId) });
 
     [SupportedOSPlatform("windows")]
     private static List<ProcessRow> ReadWindows(IEnumerable<string> apiProcesses)
