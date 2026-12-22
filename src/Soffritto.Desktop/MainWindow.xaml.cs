@@ -114,11 +114,11 @@ public partial class MainWindow : Window
         };
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewMouseDown += OnPreviewMouseDown;
-        PullRequests.CloseRequested += () => CloseFrom(PullRequests, HidePullRequests);
-        Notifications.CloseRequested += () => CloseFrom(Notifications, HideNotifications);
-        Docker.CloseRequested += () => CloseFrom(Docker, HideDocker);
-        Updates.CloseRequested += () => CloseFrom(Updates, HideUpdates);
-        Tomato.CloseRequested += () => CloseFrom(Tomato, HideTomato);
+        PullRequests.CloseRequested += HidePullRequests;
+        Notifications.CloseRequested += HideNotifications;
+        Docker.CloseRequested += HideDocker;
+        Updates.CloseRequested += HideUpdates;
+        Tomato.CloseRequested += HideTomato;
         AddHandler(PanelShell.DockRequestedEvent, new RoutedEventHandler(OnDockRequested));
         Floating.MinimizeRequested += Minimize;
         SetupHost.MinimizeRequested += Minimize;
@@ -273,6 +273,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        // Already open in the column: opening it again would throw away its unsaved changes.
+        if (docked == Setup)
+        {
+            return;
+        }
+
         ShowSetup(null);
     }
 
@@ -282,6 +288,7 @@ public partial class MainWindow : Window
     {
         if (wantsDock.Contains(Setup) && docked is null)
         {
+            ParkOthers(Setup);
             Dock(Setup);
             return;
         }
@@ -350,10 +357,14 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (docked == Meeting)
+        {
+            CloseFrom(Meeting, HideMeeting);
+            return;
+        }
+
         (demo?.Meeting ?? viewModel.Meeting).IsLight = !ThemeManager.IsDark;
-        HidePullRequests();
-        HideNotifications();
-        HideUpdates();
+        ParkOthers(Meeting);
         FloatingHost.Reset(Meeting);
         MeetingBackdrop.Visibility = Visibility.Visible;
         MeetingBackdrop.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150)));
@@ -365,6 +376,7 @@ public partial class MainWindow : Window
     {
         if (wantsDock.Contains(Meeting) && docked is null)
         {
+            ParkOthers(Meeting);
             Dock(Meeting);
             return;
         }
@@ -437,7 +449,7 @@ public partial class MainWindow : Window
     // layout: the panel and the body of the card just expanded are not measured yet.
     private void ShowInPullRequests(PullRequestNotification notification)
     {
-        HideNotifications();
+        ParkOthers(PullRequests);
         if (!IsOpen(PullRequests))
         {
             ShowPullRequests();
@@ -474,10 +486,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        HidePullRequests();
-        HideNotifications();
-        HideDocker();
-        HideUpdates();
+        ParkOthers(Tomato);
         tomatoOpen = true;
         Tomato.IsHitTestVisible = true;
         Tomato.EnsurePage();
@@ -485,8 +494,10 @@ public partial class MainWindow : Window
     }
 
     // Reduced to a small square a panel is no longer the open one: the others open and close, a click
-    // outside and Esc leave it there.
-    private static bool IsOpen(FrameworkElement panel) => panel.Visibility == Visibility.Visible && !FloatingHost.GetIsMini(panel);
+    // outside and Esc leave it there. The Pomodoro stays Visible when closed too (HideTomato).
+    private bool IsOpen(FrameworkElement panel) => panel == Tomato
+        ? tomatoOpen
+        : panel.Visibility == Visibility.Visible && !FloatingHost.GetIsMini(panel);
 
     private void Minimize(FrameworkElement panel)
     {
@@ -560,6 +571,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        var wasDocked = LeaveColumn(Tomato);
         tomatoOpen = false;
         Tomato.IsHitTestVisible = false;
         if (Tomato.IsKeyboardFocusWithin)
@@ -567,8 +579,12 @@ public partial class MainWindow : Window
             Keyboard.Focus(this);
         }
 
-        Tomato.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(120)));
-        FadeVeil(0);
+        // Out of the column it is back at the centre of the window: fading there would make it flash.
+        Tomato.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(wasDocked ? 0 : 120)));
+        if (!wasDocked)
+        {
+            FadeVeil(0);
+        }
     }
 
     private void HidePullRequests() => HideFloating(PullRequests);
@@ -631,6 +647,7 @@ public partial class MainWindow : Window
         panel.HorizontalAlignment = HorizontalAlignment.Stretch;
         panel.VerticalAlignment = VerticalAlignment.Stretch;
         panel.Visibility = Visibility.Visible;
+        panel.BeginAnimation(OpacityProperty, null);
         panel.Opacity = 1;
         PanelShell.SetIsDocked(panel, true);
 
@@ -698,7 +715,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        panel.Visibility = Visibility.Collapsed;
+        // Never the Pomodoro: hidden, its timer would be throttled (HideTomato).
+        if (panel != Tomato)
+        {
+            panel.Visibility = Visibility.Collapsed;
+        }
+
         Floating.Children.Add(panel);
 
         if (reopen)
@@ -726,24 +748,27 @@ public partial class MainWindow : Window
     /// <summary>Open and floating: the docked panel is open too, but a click outside must not close it.</summary>
     private bool IsFloatingOpen(FrameworkElement panel) => IsOpen(panel) && docked != panel;
 
-    // Closing a panel that sits in the column: it leaves the column first, then follows its own way out.
+    // Closing the setup or the meeting from the column: there is no veil of theirs to fade out.
     private void CloseFrom(FrameworkElement panel, Action close)
     {
-        if (docked == panel)
+        if (!LeaveColumn(panel))
         {
-            wantsDock.Remove(panel);
-            Undock(reopen: false);
+            close();
+        }
+    }
 
-            if (panel == Tomato)
-            {
-                // The page keeps running: HideTomato is what parks it without unloading the WebView.
-                close();
-            }
-
-            return;
+    // A panel closed from the column frees it, whatever closes it (X, Esc, its button), and opens floating
+    // the next time. False when the panel is not there.
+    private bool LeaveColumn(FrameworkElement panel)
+    {
+        if (docked != panel)
+        {
+            return false;
         }
 
-        close();
+        wantsDock.Remove(panel);
+        Undock(reopen: false);
+        return true;
     }
 
     // Wherever the panel is now (floating, small square, its own host), it leaves it without a trace.
@@ -824,7 +849,7 @@ public partial class MainWindow : Window
     // A panel already closed stays as it is: the fade would start from full opacity.
     private void HideFloating(FrameworkElement panel)
     {
-        if (!IsOpen(panel))
+        if (!IsOpen(panel) || LeaveColumn(panel))
         {
             return;
         }
@@ -856,7 +881,7 @@ public partial class MainWindow : Window
         }
 
         // The panels' buttons and the small squares always get through: they open their own and close the other.
-        var onPanelButton = PullRequestsButton.IsMouseOver || NotificationsButton.IsMouseOver || TomatoButton.IsMouseOver || NewDockerButton.IsMouseOver || UpdatesButton.IsMouseOver || Floating.IsMouseOverMini;
+        var onPanelButton = PullRequestsButton.IsMouseOver || NotificationsButton.IsMouseOver || TomatoButton.IsMouseOver || NewDockerButton.IsMouseOver || UpdatesButton.IsMouseOver || MeetingButton.IsMouseOver || Floating.IsMouseOverMini;
 
         // The “New Docker environment” pane does not close on an outside click: the creation must
         // stay visible while you look at the columns. X, Esc and the “+” close it.
@@ -933,29 +958,17 @@ public partial class MainWindow : Window
             Overlay.Close();
             e.Handled = true;
         }
-        else if (e.Key == Key.Escape && IsOpen(PullRequests))
+        else if (e.Key == Key.Escape && PanelForEsc() is { } panel)
         {
-            HidePullRequests();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape && IsOpen(Notifications))
-        {
-            HideNotifications();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape && tomatoOpen)
-        {
-            HideTomato();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape && IsOpen(Updates))
-        {
-            HideUpdates();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape && IsOpen(Docker))
-        {
-            HideDocker();
+            if (panel == Tomato)
+            {
+                HideTomato();
+            }
+            else
+            {
+                HideFloating(panel);
+            }
+
             e.Handled = true;
         }
         else if (e.Key == Key.G && Keyboard.Modifiers == ModifierKeys.Control)
@@ -978,6 +991,13 @@ public partial class MainWindow : Window
             ZoomWith(e.Key);
             e.Handled = true;
         }
+    }
+
+    // The floating panel lies above: Esc closes it before the one in the column.
+    private FrameworkElement? PanelForEsc()
+    {
+        FrameworkElement[] panels = [PullRequests, Notifications, Tomato, Updates, Docker];
+        return panels.FirstOrDefault(IsFloatingOpen) ?? panels.FirstOrDefault(p => p == docked);
     }
 
     private void ZoomWith(Key key)

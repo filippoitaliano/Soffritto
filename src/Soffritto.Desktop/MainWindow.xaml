@@ -970,7 +970,8 @@
                 Tag="#3FB8A0"
                 Content="&#xE943;"
                 local:AppButton.Label="Pull request" />
-        <Button Click="OpenMeeting_Click"
+        <Button x:Name="MeetingButton"
+                Click="OpenMeeting_Click"
                 Visibility="{Binding WorkItemPanelsVisibility}"
                 ToolTip="A timed, turn-based game to give points to user stories"
                 Style="{StaticResource AppButton}"
