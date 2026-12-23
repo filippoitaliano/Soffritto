@@ -26,21 +26,18 @@ public sealed partial class SetupViewModel : ObservableObject
 
     private readonly Func<string?> restart;
 
-    // The seed.path values of config.json when opened (and after every Save): they tell whether
-    // "Align seed" changed them while the setup was open.
+    // The seed.path values of config.json that the fields started from: the opening ones, those of every
+    // Save and those "Align seed" put in an untouched field. They tell whether the user changed a path.
     private readonly Dictionary<string, string> openedSeedPaths = new(StringComparer.OrdinalIgnoreCase);
     private AppConfiguration draft;
 
-    // config.json as it is on disk: “Discard changes” puts it back in the fields. It follows each Save
-    // that writes the file.
+    // config.json as it is on disk, in the shape the fields return it from Collect (a null list read from
+    // the file comes back empty): “Discard changes” puts it back in the fields. It follows each Save, and
+    // the actions that write config.json at once while the setup is open (see SavedOutsideDraft).
     private AppConfiguration saved;
 
-    // The same configuration as the fields return it from Collect, section by section. The comparison
-    // runs between two values that went through Collect, so the shapes it normalises (a null list read
-    // from the file comes back empty) do not count as changes the moment the setup opens.
-    // Empty until the constructor captures it: the first Revalidate runs while the fields are still
-    // being loaded, and with an empty baseline it only marks everything as changed for that instant.
-    private SetupSections baseline = new(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
+    // The sections of `saved`, which the fields are compared with to tell what is not saved yet.
+    private SetupSections baseline;
 
     // A Save that wrote the file without restarting (pool tunnels created, clones to retry) leaves the
     // restart for the next press: the button stays even with no field left to change.
@@ -66,6 +63,7 @@ public sealed partial class SetupViewModel : ObservableObject
         this.notice = notice ?? string.Empty;
         draft = Clone(current);
         saved = Clone(current);
+        baseline = SectionsOf(saved);
         RememberSeedPaths(ConfigurationFiles.TryLoad(out _));
 
         SaveCommand = new AsyncCommand(SaveAsync);
@@ -139,6 +137,9 @@ public sealed partial class SetupViewModel : ObservableObject
                     {
                         PoolTunnels.Add(new PoolTunnelEditor(new PoolTunnelConfiguration { Description = tunnel.Description, Label = tunnel.Label }, Revalidate));
                     }
+
+                    SavedOutsideDraft(file => file.TunnelPool.Tunnels = [.. ActiveConfiguration.Current.TunnelPool.Tunnels
+                        .Select(t => new PoolTunnelConfiguration { Description = t.Description, Label = t.Label })]);
                 };
                 value.SeedPathChanged = (repositoryId, path) =>
                 {
@@ -147,7 +148,16 @@ public sealed partial class SetupViewModel : ObservableObject
                         && string.Equals(editor.SeedPath, opened, StringComparison.OrdinalIgnoreCase))
                     {
                         editor.SeedPath = path;
+                        openedSeedPaths[repositoryId] = path;
                     }
+
+                    SavedOutsideDraft(file =>
+                    {
+                        if (file.Repository(repositoryId)?.Seed is { } seed)
+                        {
+                            seed.Path = path;
+                        }
+                    });
                 };
             }
         }
@@ -156,6 +166,15 @@ public sealed partial class SetupViewModel : ObservableObject
     /// <summary>The pool tunnels, matched by Description and created on Save if the account does not have them.</summary>
     public ObservableCollection<PoolTunnelEditor> PoolTunnels { get; } = [];
 
+
+    // An action wrote config.json without going through Save: what it wrote is already safe on disk, so
+    // it is not an unsaved change, and “Discard changes” must not take it back.
+    private void SavedOutsideDraft(Action<AppConfiguration> write)
+    {
+        write(saved);
+        baseline = SectionsOf(saved);
+        Revalidate();
+    }
 
     private void RememberSeedPaths(AppConfiguration? file)
     {
@@ -471,17 +490,51 @@ public sealed partial class SetupViewModel : ObservableObject
     // after “Discard changes”. An imported file is not a baseline: there everything is still to save.
     private void CaptureBaseline()
     {
-        baseline = SectionsOf(Collect());
+        saved = Clone(Collect());
+        baseline = SectionsOf(saved);
         Revalidate();
     }
 
     private static SetupSections SectionsOf(AppConfiguration configuration) => new(
         configuration.Root,
-        Json(configuration.Repositories),
+        Json(ComparableCatalog(configuration.Repositories)),
         Json(configuration.LocalEnvironments),
         Json(configuration.Docker),
         Json(configuration.TunnelPool),
         Json(configuration.AzureDevOps));
+
+    // A field typed and then put back leaves the draft written differently with the same meaning: the
+    // type's default spelled out instead of left empty, or an empty section instead of none. The copy
+    // that is compared holds the values in force, the ones the fields show.
+    private static List<RepositoryConfiguration> ComparableCatalog(List<RepositoryConfiguration> repositories)
+    {
+        var catalog = System.Text.Json.JsonSerializer.Deserialize<List<RepositoryConfiguration>>(Json(repositories), ConfigurationFiles.Json) ?? [];
+        foreach (var repository in catalog)
+        {
+            repository.Setup = new SetupConfiguration { Command = repository.SetupCommand, Marker = repository.SetupMarker };
+            repository.Docker = new DockerServiceConfiguration
+            {
+                Compose = repository.DockerCompose,
+                Dockerfile = repository.DockerDockerfile,
+                Service = repository.DockerService,
+                PublishedPorts = [.. repository.DockerPublishedPorts],
+                FilesFallback = repository.Docker?.FilesFallback ?? string.Empty,
+                LocalFiles = repository.Docker?.LocalFiles ?? [],
+            };
+
+            if (repository.DevTunnel is { Ports.Count: 0 } tunnel)
+            {
+                tunnel.Ports = null;
+            }
+
+            if (repository.SourceClone is { Length: 0 })
+            {
+                repository.SourceClone = null;
+            }
+        }
+
+        return catalog;
+    }
 
     private static string Json<T>(T value) => System.Text.Json.JsonSerializer.Serialize(value, ConfigurationFiles.Json);
 
@@ -495,6 +548,7 @@ public sealed partial class SetupViewModel : ObservableObject
     public void Revert()
     {
         Draft = Clone(saved);
+        RememberSeedPaths(saved);
         LoadDraft();
         CaptureBaseline();
         Notice = "Unsaved changes discarded: the fields show the saved configuration again.";
@@ -840,7 +894,6 @@ public sealed partial class SetupViewModel : ObservableObject
             // The setup stays open if the restart is postponed: it restarts from what was written,
             // including the file's Docker entries and seed.path values.
             RememberSeedPaths(written);
-            saved = Clone(written!);
             restartPending = true;
             Draft = Clone(written!);
             LoadDraft();
