@@ -10,19 +10,14 @@ public sealed class DotenvEnvAdapter : IEnvAdapter
 
     public EnvAdapterKind Kind => EnvAdapterKind.Dotenv;
 
-    public EnvSet Read(string path)
+    public EnvSet Parse(string text, string origin)
     {
         var set = new EnvSet();
-        if (!File.Exists(path))
+        foreach (var line in EnvLineFile.LinesOf(text))
         {
-            return set;
-        }
-
-        foreach (var text in File.ReadLines(path))
-        {
-            if (NameOf(text) is not null && Line.Match(text) is { Success: true } match)
+            if (NameOf(line) is not null && Line.Match(line) is { Success: true } match)
             {
-                set.Set(new EnvVariable(match.Groups[1].Value, Unquote(match.Groups[2].Value), EnvClass.Constant, path));
+                set.Set(new EnvVariable(match.Groups[1].Value, Unquote(match.Groups[2].Value), EnvClass.Constant, origin));
             }
         }
 

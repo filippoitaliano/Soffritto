@@ -24,10 +24,18 @@ public static class EnvWarnings
         if (environment.Kind == EnvironmentKind.Docker)
         {
             var slot = DockerSlot.Of(c, environment);
-            return slot.Repositories
-                .SelectMany(entry => EnvResolver.Resolve(c, entry, slot, poolUrls, targetIsNew: false).Warnings)
-                .Distinct(StringComparer.Ordinal)
-                .ToList();
+            var warnings = new List<string>();
+            if (await PrivateFiles.AdoptAsync(c, ct: ct).ConfigureAwait(false) is { } adoptError)
+            {
+                warnings.Add(adoptError);
+            }
+
+            foreach (var entry in slot.Repositories)
+            {
+                warnings.AddRange((await EnvResolver.ResolveAsync(c, entry, slot, poolUrls, targetIsNew: false, ct: ct).ConfigureAwait(false)).Warnings);
+            }
+
+            return warnings.Distinct(StringComparer.Ordinal).ToList();
         }
 
         var tunnelOn = TunnelPool.Read().Any(a => a.Environment == number);

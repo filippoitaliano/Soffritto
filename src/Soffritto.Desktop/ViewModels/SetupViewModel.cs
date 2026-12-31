@@ -52,6 +52,7 @@ public sealed partial class SetupViewModel : ObservableObject
     private string newPat = string.Empty;
     private string errorsText = string.Empty;
     private string warningsText = string.Empty;
+    private IReadOnlyList<string> missingPrivateFiles = [];
     private string azureStatus = string.Empty;
     private string notice;
     private bool isWorking;
@@ -98,18 +99,6 @@ public sealed partial class SetupViewModel : ObservableObject
     public bool IsDockerGlobalEditable => !HasDockerEnvironments;
 
     public string? DockerGlobalToolTip => HasDockerEnvironments ? DockerLockToolTip : null;
-
-    /// <summary>The template of Docker environments as text: empty = the first local environment.</summary>
-    public string TemplateEnvironmentText
-    {
-        get => draft.Docker.TemplateEnvironment?.ToString() ?? string.Empty;
-        set
-        {
-            var text = value?.Trim() ?? string.Empty;
-            draft.Docker.TemplateEnvironment = int.TryParse(text, out var number) ? number : text.Length == 0 ? null : 0;
-            Revalidate();
-        }
-    }
 
     public string WorktreeRootHint => $"Empty = {DockerDefaults.WorktreeRoot(root.Length > 0 ? root : "<clones folder>")}";
 
@@ -458,8 +447,66 @@ public sealed partial class SetupViewModel : ObservableObject
     {
         var configuration = Collect();
         ErrorsText = string.Join(Environment.NewLine, configuration.Validate().Select(e => $"• {e}"));
-        WarningsText = string.Join(Environment.NewLine, configuration.Warnings().Select(w => $"• {w}"));
+        WarningsText = string.Join(Environment.NewLine, configuration.Warnings().Concat(missingPrivateFiles).Select(w => $"• {w}"));
         TrackChanges(configuration);
+    }
+
+    // What the Docker environments need and neither git nor the folder of private files has. It reads git, so
+    // it runs when the setup opens, after a Save and on request, not at every key.
+    private async Task CheckPrivateFilesAsync()
+    {
+        var configuration = Clone(Collect());
+        var warnings = new List<string>();
+        foreach (var editor in Repositories.ToList())
+        {
+            if (configuration.Repository(editor.Id) is not { } repository)
+            {
+                continue;
+            }
+
+            var folder = Soffritto.Core.Env.PrivateFiles.FolderOf(configuration, repository);
+            string status;
+            try
+            {
+                var missing = await Task.Run(() => Soffritto.Core.Env.PrivateFiles.MissingAsync(configuration, repository));
+                var count = Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Count() : 0;
+                status = missing.Count > 0 ? $"Missing: {string.Join(", ", missing)}"
+                    : count > 0 ? $"{count} {(count == 1 ? "file" : "files")} in the folder"
+                    : "The folder is empty: fine if git has everything the repository needs";
+                if (Soffritto.Core.Env.PrivateFiles.Warning(configuration, repository, missing) is { } warning)
+                {
+                    warnings.Add($"Docker: {warning}");
+                }
+            }
+            catch (Exception ex)
+            {
+                status = $"Not checked: {ex.Message}";
+            }
+
+            editor.ShowPrivateFiles(folder, status);
+        }
+
+        missingPrivateFiles = warnings;
+        Revalidate();
+    }
+
+    private async Task OpenPrivateFilesAsync(RepositoryCardEditor editor)
+    {
+        var configuration = Clone(Collect());
+        if (configuration.Repository(editor.Id) is not { } repository || !Path.IsPathFullyQualified(configuration.Root))
+        {
+            Notice = "Fix the clones folder and the repository id first: the folder of private files depends on them.";
+            return;
+        }
+
+        if (await Task.Run(() => Soffritto.Core.Env.PrivateFiles.CreateFolderAsync(configuration, repository)) is { } error)
+        {
+            Notice = error;
+            return;
+        }
+
+        Browser.OpenFolder(Soffritto.Core.Env.PrivateFiles.FolderOf(configuration, repository));
+        await CheckPrivateFilesAsync();
     }
 
     // What the fields hold against what config.json holds, one comparison per section of the setup. The
@@ -591,13 +638,14 @@ public sealed partial class SetupViewModel : ObservableObject
         {
             nameof(Root), nameof(NewPat), nameof(PatHint), nameof(UsesPat), nameof(UsesWindows), nameof(PatVisibility),
             nameof(DockerWorktreeRoot), nameof(DockerDatabasePortBase), nameof(AzureEnabled), nameof(AzureCollectionUrl), nameof(AzureProject),
-            nameof(HasDockerEnvironments), nameof(IsDockerGlobalEditable), nameof(DockerGlobalToolTip), nameof(TemplateEnvironmentText), nameof(WorktreeRootHint),
+            nameof(HasDockerEnvironments), nameof(IsDockerGlobalEditable), nameof(DockerGlobalToolTip), nameof(WorktreeRootHint),
         })
         {
             OnPropertyChanged(name);
         }
 
         Refresh();
+        _ = CheckPrivateFilesAsync();
     }
 
     // A repository included in a Docker environment has its folder, source clone and compose
@@ -610,12 +658,14 @@ public sealed partial class SetupViewModel : ObservableObject
             draft.DockerEnvironments.Any(e => e.Repositories.Contains(repository.Id, StringComparer.OrdinalIgnoreCase)),
             () => draft.Root,
             VerifySeedAsync,
-            PreviewEnv);
+            PreviewEnvAsync,
+            OpenPrivateFilesAsync,
+            CheckPrivateFilesAsync);
 
     // The preview resolves the repository's env on a dummy Docker slot (the highest free number,
-    // without pool ports) with the draft's template environment. It shows names, classes and origins
-    // but not values, because the template's constants may contain connection strings with passwords.
-    private string PreviewEnv(RepositoryCardEditor editor)
+    // without pool ports), with the files of the source clone's development branch. It shows names, classes and
+    // origins but not values, because the constants may contain connection strings with passwords.
+    private async Task<string> PreviewEnvAsync(RepositoryCardEditor editor)
     {
         try
         {
@@ -630,6 +680,12 @@ public sealed partial class SetupViewModel : ObservableObject
                 return "No env: choose an adapter or press “Suggested values”.";
             }
 
+            var clone = configuration.CloneEntryOf(repository);
+            if (clone.SourceClone is not { Length: > 0 } bare || !Soffritto.Core.Docker.SourceCloneRepository.IsBare(bare))
+            {
+                return $"Preview not available yet: {clone.Id} has no source clone. Set it in the Docker group and press Save, which creates it.";
+            }
+
             var number = Enumerable.Range(1, AppConfiguration.MaxEnvironmentNumber).Reverse().First(n => configuration.Environment(n) is null);
             var ids = new[] { configuration.Primary(RepositoryType.Backend)?.Id, configuration.Primary(RepositoryType.Frontend)?.Id, repository.Id }
                 .OfType<string>()
@@ -639,9 +695,10 @@ public sealed partial class SetupViewModel : ObservableObject
             configuration.Environments.Add(environment);
             var slot = Soffritto.Core.Docker.DockerSlot.Of(configuration, environment);
             var entry = slot.Repositories.First(r => string.Equals(r.Id, repository.Id, StringComparison.OrdinalIgnoreCase));
-            var resolution = Soffritto.Core.Env.EnvResolver.Resolve(configuration, entry, slot, new Dictionary<string, string>(), targetIsNew: false);
+            var resolution = await Task.Run(() => Soffritto.Core.Env.EnvResolver.ResolveAsync(
+                configuration, entry, slot, new Dictionary<string, string>(), targetIsNew: false, (bare, GitConventions.RemoteReference(clone.DevBranch))));
 
-            var lines = new List<string> { $"Dummy slot {number}, template environment {configuration.TemplateNumber()?.ToString() ?? "none"}, without pool ports." };
+            var lines = new List<string> { $"Dummy slot {number}, on {clone.RemoteDevBranch}, without pool ports." };
             lines.Add($"Worktree ({resolution.Local.Count}):");
             lines.AddRange(resolution.Local.Select(Line));
             lines.Add($"Container ({resolution.Container.Count}):");
@@ -911,6 +968,8 @@ public sealed partial class SetupViewModel : ObservableObject
             Notice = string.Join(Environment.NewLine, log);
 
             var failed = false;
+            var newClones = new List<string>();
+            var newSourceClones = new List<string>();
             foreach (var row in Preview.SelectMany(r => r.Folders).Where(f => f.WillClone).DistinctBy(f => System.IO.Path.GetFullPath(f.Path), StringComparer.OrdinalIgnoreCase).ToList())
             {
                 log.Add($"git clone {row.CloneUrl} → {row.Path}…");
@@ -927,9 +986,20 @@ public sealed partial class SetupViewModel : ObservableObject
                     : $"✗ {row.FolderName}: {outcome.Tail(2)}";
                 Notice = string.Join(Environment.NewLine, log);
                 failed |= !outcome.Success;
+                if (outcome.Success)
+                {
+                    newClones.Add(row.FolderName);
+                }
             }
 
-            failed |= await CreateMissingSourceClonesAsync(configuration, log);
+            failed |= await CreateMissingSourceClonesAsync(configuration, log, newSourceClones);
+            var hasNewClones = newClones.Count + newSourceClones.Count > 0;
+            if (hasNewClones)
+            {
+                await CheckPrivateFilesAsync();
+                log.InsertRange(1, PrivateFilesNotes(configuration, newClones, newSourceClones));
+                Notice = string.Join(Environment.NewLine, log);
+            }
 
             if (failed)
             {
@@ -940,12 +1010,19 @@ public sealed partial class SetupViewModel : ObservableObject
             }
 
             var (createdPoolTunnels, tunnelsFailed) = await CreateMissingPoolTunnelsAsync(configuration, log);
-            if (createdPoolTunnels || tunnelsFailed)
+            if (createdPoolTunnels || tunnelsFailed || hasNewClones)
             {
+                // The restart would take the notes off the screen before anyone reads them.
                 Refresh();
-                log.Add(tunnelsFailed
-                    ? "Some tunnels were not created: the configuration is saved, fix the problem and press Save again (it creates only what is missing)."
-                    : "Configuration saved. Press Save again to restart.");
+                if (tunnelsFailed)
+                {
+                    log.Add("Some tunnels were not created: the configuration is saved, fix the problem and press Save again (it creates only what is missing).");
+                }
+                else
+                {
+                    log[0] = "Configuration saved. Press Save again to restart.";
+                }
+
                 Notice = string.Join(Environment.NewLine, log);
                 return;
             }
@@ -1034,8 +1111,9 @@ public sealed partial class SetupViewModel : ObservableObject
     }
 
     // A configured source clone that is missing is created bare with a fetch of origin: the Docker
-    // environments' worktrees start from it. One that exists is left alone.
-    private async Task<bool> CreateMissingSourceClonesAsync(AppConfiguration configuration, List<string> log)
+    // environments' worktrees start from it. One that exists is left alone. Its folder of private files comes
+    // with it, empty: only a person knows which files are missing, so a note asks for them.
+    private async Task<bool> CreateMissingSourceClonesAsync(AppConfiguration configuration, List<string> log, List<string> created)
     {
         var failed = false;
         foreach (var repository in configuration.Repositories.Where(r => r.SourceClone is { Length: > 0 } source && !Directory.Exists(source)))
@@ -1051,12 +1129,31 @@ public sealed partial class SetupViewModel : ObservableObject
             Notice = string.Join(Environment.NewLine, log);
 
             var error = await Task.Run(() => Soffritto.Core.Docker.SourceCloneRepository.InitAsync(repository.SourceClone!, repository.CloneUrl));
+            error ??= await Task.Run(() => Soffritto.Core.Env.PrivateFiles.CreateFolderAsync(configuration, repository));
             log[^1] = error is null ? $"✓ {repository.Id} source clone created" : $"✗ {repository.Id}: {error}";
             Notice = string.Join(Environment.NewLine, log);
             failed |= error is not null;
+            if (error is null)
+            {
+                created.Add(repository.Id);
+            }
         }
 
         return failed;
+    }
+
+    private static IEnumerable<string> PrivateFilesNotes(AppConfiguration configuration, List<string> clones, List<string> sourceClones)
+    {
+        yield return "New clones have only the files in git. If these repositories need secrets or local configuration, put them there by hand:";
+        if (sourceClones.Count > 0)
+        {
+            yield return $"• Docker environments of {string.Join(", ", sourceClones)}: in {Path.Combine(DockerDefaults.PrivateFilesFolder(configuration.Root), sourceClones.Count == 1 ? sourceClones[0] : "<id>")}, at the same path as in the repository";
+        }
+
+        if (clones.Count > 0)
+        {
+            yield return $"• Local environments: in the clone itself ({string.Join(", ", clones)})";
+        }
     }
 
     // The pool tunnels the account does not have are created here, "Owner only" and without ports: the
@@ -1120,6 +1217,8 @@ public sealed class RepositoryCardEditor : ObservableObject
     private string portsText;
     private string? developmentBranchText;
     private string appSettingsText = string.Empty;
+    private string privateFilesFolder = string.Empty;
+    private string privateFilesStatus = string.Empty;
 
     /// <param name="isDockerLocked">The repository is in a Docker environment: folder, source clone, compose, service and ports are read-only.</param>
     /// <param name="root">The draft's clones folder, used to suggest the source clone and the seeds folder.</param>
@@ -1130,7 +1229,9 @@ public sealed class RepositoryCardEditor : ObservableObject
         bool isDockerLocked = false,
         Func<string>? root = null,
         Func<RepositoryCardEditor, Task>? verifySeed = null,
-        Func<RepositoryCardEditor, string>? previewEnv = null)
+        Func<RepositoryCardEditor, Task<string>>? previewEnv = null,
+        Func<RepositoryCardEditor, Task>? openPrivateFiles = null,
+        Func<Task>? checkPrivateFiles = null)
     {
         this.changed = changed;
         this.isPrimary = isPrimary;
@@ -1172,7 +1273,9 @@ public sealed class RepositoryCardEditor : ObservableObject
             }
         });
         ProposeEnvCommand = new RelayCommand(_ => ProposeEnv());
-        PreviewEnvCommand = new RelayCommand(_ => EnvPreviewText = previewEnv?.Invoke(this) ?? string.Empty);
+        PreviewEnvCommand = new AsyncCommand(async () => EnvPreviewText = previewEnv is null ? string.Empty : await previewEnv(this));
+        OpenPrivateFilesCommand = new AsyncCommand(() => openPrivateFiles?.Invoke(this) ?? Task.CompletedTask);
+        CheckPrivateFilesCommand = new AsyncCommand(() => checkPrivateFiles?.Invoke() ?? Task.CompletedTask);
 
         VerifySeedCommand = new AsyncCommand(() => verifySeed is null || isVerifyingSeed ? Task.CompletedTask : verifySeed(this));
 
@@ -1437,7 +1540,23 @@ public sealed class RepositoryCardEditor : ObservableObject
         set => EditDocker(d => d.PublishedPorts = SplitList(value, [',', ';']));
     }
 
-    /// <summary>The files copied from the template environment to the worktree, one per line.</summary>
+    /// <summary>The folder with the files git does not have, for the Docker environments of this repository.</summary>
+    public string PrivateFilesFolder { get => privateFilesFolder; private set => SetProperty(ref privateFilesFolder, value); }
+
+    /// <summary>What the folder lacks or holds, as of the last check.</summary>
+    public string PrivateFilesStatus { get => privateFilesStatus; private set => SetProperty(ref privateFilesStatus, value); }
+
+    public ICommand OpenPrivateFilesCommand { get; }
+
+    public ICommand CheckPrivateFilesCommand { get; }
+
+    public void ShowPrivateFiles(string folder, string status)
+    {
+        PrivateFilesFolder = folder;
+        PrivateFilesStatus = status;
+    }
+
+    /// <summary>The files without which there is a warning, one per line.</summary>
     public string DockerLocalFilesText
     {
         get => string.Join(Environment.NewLine, Current.Docker?.LocalFiles ?? []);

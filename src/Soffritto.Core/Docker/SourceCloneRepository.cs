@@ -185,6 +185,27 @@ public static class SourceCloneRepository
         return tree.Success ? (Lines(tree.StandardOutput).ToList(), null) : ([], tree.GitError());
     }
 
+    /// <summary>Every file of a ref, relative to the repository root with '/', compared ignoring case as Windows does; null if git fails.</summary>
+    public static async Task<IReadOnlySet<string>?> TrackedFilesAsync(string repository, string reference, CancellationToken ct = default)
+    {
+        var tree = await GitAsync(repository, $"-c core.quotepath=false ls-tree -r --full-tree --name-only \"{reference}\"", 60, ct).ConfigureAwait(false);
+        return tree.Success ? Lines(tree.StandardOutput).ToHashSet(StringComparer.OrdinalIgnoreCase) : null;
+    }
+
+    /// <summary>A file's text at a ref, without checkout (path relative to the repository root); null if the ref does not have it.</summary>
+    public static async Task<string?> ReadFileAsync(string repository, string reference, string relativePath, CancellationToken ct = default)
+    {
+        var show = await GitAsync(repository, $"show \"{reference}:{relativePath.Replace('\\', '/')}\"", 30, ct).ConfigureAwait(false);
+        if (!show.Success
+            && await TrackedFilesAsync(repository, reference, ct).ConfigureAwait(false) is HashSet<string> tracked
+            && tracked.TryGetValue(relativePath.Replace('\\', '/'), out var name))
+        {
+            show = await GitAsync(repository, $"show \"{reference}:{name}\"", 30, ct).ConfigureAwait(false);
+        }
+
+        return show.Success ? show.StandardOutput : null;
+    }
+
     /// <summary>The full sha of a ref; null if it does not exist.</summary>
     public static async Task<string?> RevParseAsync(string repository, string reference, CancellationToken ct = default)
     {

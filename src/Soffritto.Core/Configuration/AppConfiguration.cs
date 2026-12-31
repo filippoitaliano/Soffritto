@@ -103,9 +103,11 @@ public sealed partial class AppConfiguration
     /// <summary>The database of a Docker environment: its backend's seed, or a default SQL Server one.</summary>
     public SlotDatabase SlotDatabase(EnvironmentDefinition environment) => (SeedBackendOf(environment)?.Seed ?? new SeedConfiguration()).Database;
 
-    /// <summary>The template environment: the chosen one, or the first local one; null without local environments.</summary>
+    /// <summary>The local environment Docker environments used to copy from: the chosen one, or the first; null without local environments.</summary>
     public int? TemplateNumber()
-        => Docker.TemplateEnvironment ?? LocalEnvironments.Select(e => (int?)e.Number).FirstOrDefault();
+        => Docker.TemplateEnvironment is { } number && Environment(number) is { Kind: EnvironmentKind.Local }
+            ? number
+            : LocalEnvironments.Select(e => (int?)e.Number).FirstOrDefault();
 
     /// <summary>
     /// The repositories of a Docker environment that run in a container: the primary backend and
@@ -395,7 +397,7 @@ public sealed partial class AppConfiguration
                 && included.FirstOrDefault(r => r.IsPrimary && r.Type == RepositoryType.Backend) is { } dockerBackend
                 && !(dockerBackend.Repository.Env?.ContainerExclude ?? []).Any(p => p.Length > 0 && "Kestrel:".StartsWith(p, StringComparison.OrdinalIgnoreCase)))
             {
-                warnings.Add($"Environment {environment.Number}: no containerExclude prefix of {dockerBackend.Id} covers Kestrel:, so the template environment's Kestrel endpoints reach the container and override the Dockerfile's port 8080.");
+                warnings.Add($"Environment {environment.Number}: no containerExclude prefix of {dockerBackend.Id} covers Kestrel:, so its env file's Kestrel endpoints reach the container and override the Dockerfile's port 8080.");
             }
 
             foreach (var primary in included.Where(r => r.IsPrimary))
@@ -685,11 +687,6 @@ public sealed partial class AppConfiguration
             errors.Add($"The database port base ({Docker.DatabasePortBase}) is out of range: between 1 and {65535 - MaxEnvironmentNumber}.");
         }
 
-        if (Docker.TemplateEnvironment is { } template && Environment(template) is not { Kind: EnvironmentKind.Local })
-        {
-            errors.Add($"Template environment {template} is not a local environment.");
-        }
-
         foreach (var repository in Repositories)
         {
             ValidateDockerService(repository, errors);
@@ -773,10 +770,6 @@ public sealed partial class AppConfiguration
             }
         }
 
-        if (TemplateNumber() is null)
-        {
-            errors.Add("Docker environments read constants and secrets from a local template environment: there is none.");
-        }
     }
 
     private static void ValidateDockerService(RepositoryConfiguration repository, List<string> errors)

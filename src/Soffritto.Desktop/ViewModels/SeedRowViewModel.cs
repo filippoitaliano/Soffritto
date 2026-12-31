@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows.Input;
 using Soffritto.Core.Configuration;
 using Soffritto.Desktop.Infrastructure;
@@ -7,9 +8,10 @@ namespace Soffritto.Desktop.ViewModels;
 /// <summary>The seed of one backend in the setup's “Docker” tab: whose it is, its file, what it lacks and its actions.</summary>
 public sealed class SeedRowViewModel : ObservableObject
 {
-    private string title = string.Empty;
+    private string databaseText = string.Empty;
     private string seedText = string.Empty;
-    private string missingText = "missing migrations: reading…";
+    private string seedToolTip = string.Empty;
+    private string missingText = "Reading the migrations…";
     private string missingBadge = string.Empty;
     private string verifyText = string.Empty;
 
@@ -23,10 +25,13 @@ public sealed class SeedRowViewModel : ObservableObject
 
     public string Id { get; }
 
-    /// <summary>Repository, engine and database, e.g. “shop · PostgreSQL · shopdb”.</summary>
-    public string Title { get => title; private set => SetProperty(ref title, value); }
+    /// <summary>Engine and database, e.g. “PostgreSQL · shopdb”.</summary>
+    public string DatabaseText { get => databaseText; private set => SetProperty(ref databaseText, value); }
 
+    /// <summary>The seed's file name; its folder is in <see cref="SeedToolTip"/>.</summary>
     public string SeedText { get => seedText; private set => SetProperty(ref seedText, value); }
+
+    public string SeedToolTip { get => seedToolTip; private set => SetProperty(ref seedToolTip, value); }
 
     public string MissingText { get => missingText; private set => SetProperty(ref missingText, value); }
 
@@ -58,14 +63,16 @@ public sealed class SeedRowViewModel : ObservableObject
     {
         ShowSeed(backend);
         Missing = missing;
-        MissingText = detail;
+        MissingText = detail.Length > 0 ? char.ToUpper(detail[0]) + detail[1..] : detail;
         MissingBadge = missing > 0 ? missing.Value.ToString() : string.Empty;
     }
 
     private void ShowSeed(BackendConfiguration backend)
     {
         var database = backend.Seed!.Database;
-        Title = string.Join(" · ", new[] { backend.Id, database.EngineName, database.DatabaseName }.Where(s => s.Length > 0));
-        SeedText = backend.Seed.Path.Length == 0 ? "No seed file: databases start empty and the migrations build them" : backend.Seed.Path;
+        DatabaseText = string.Join(" · ", new[] { database.EngineName, database.DatabaseName }.Where(s => s.Length > 0));
+        var path = backend.Seed.Path;
+        SeedText = path.Length == 0 ? "No seed file yet" : Path.GetFileName(path);
+        SeedToolTip = path.Length == 0 ? "Databases start empty and the migrations build them. “Align seed” creates the first seed." : path;
     }
 }

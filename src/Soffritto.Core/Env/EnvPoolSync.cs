@@ -175,7 +175,7 @@ public static class EnvPoolSync
             }
 
             var current = EnvAdapters.For(env.Adapter).Read(target);
-            var resolved = slot is null ? null : EnvResolver.Resolve(c, entry, slot, poolUrls, targetIsNew: false).Local;
+            var resolved = slot is null ? null : (await EnvResolver.ResolveAsync(c, entry, slot, poolUrls, targetIsNew: false, ct: ct).ConfigureAwait(false)).Local;
             foreach (var variable in chosen)
             {
                 var (value, missing) = resolved is not null

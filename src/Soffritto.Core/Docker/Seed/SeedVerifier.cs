@@ -111,7 +111,7 @@ public static class SeedVerifier
     }
 
     // The code to compare against: the development branch of the source clone (after a fetch), or the
-    // template environment's backend if there is no source clone.
+    // backend in the first local environment that has it if there is no source clone.
     private static async Task<(IReadOnlyDictionary<string, IReadOnlyList<string>>? Code, string Source, string? DevCommit, string? Error)> CodeMigrationsAsync(
         AppConfiguration c,
         BackendConfiguration backend,
@@ -131,9 +131,7 @@ public static class SeedVerifier
             return (dev, clone.RemoteDevBranch, commit, error);
         }
 
-        // The template environment may not include this backend: any other local environment with its clone will do.
-        var template = c.TemplateNumber() is { } number ? c.Environment(number) : null;
-        if ((template is not null && Includes(template) ? template : c.LocalEnvironments.FirstOrDefault(Includes) ?? template) is not { } environment)
+        if (c.LocalEnvironments.FirstOrDefault(e => e.Repositories.Contains(backend.Id, StringComparer.OrdinalIgnoreCase)) is not { } environment)
         {
             return (null, string.Empty, null, "no source clone and no local environment to read the migrations from");
         }
@@ -143,9 +141,7 @@ public static class SeedVerifier
             ctx => ctx.Name,
             ctx => (IReadOnlyList<string>)MigrationScanner.Scan(Path.Combine(root, ctx.Migrations)).Select(m => m.MigrationId).ToList(),
             StringComparer.Ordinal);
-        return (code, environment == template ? $"template environment {environment.Number}" : $"environment {environment.Number}", null, null);
-
-        bool Includes(EnvironmentDefinition e) => e.Repositories.Contains(backend.Id, StringComparer.OrdinalIgnoreCase);
+        return (code, $"environment {environment.Number}", null, null);
     }
 
     private static SeedVerification Failed(string error) => new(false, [], error);

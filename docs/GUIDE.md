@@ -827,13 +827,15 @@ first environment needs these steps, all in the setup except the first and the l
    and by hand, in “Per-environment values”, the per-slot variables your project needs on top,
    each with one value for the worktree and one for the container.
 4. App card, if the environment includes it: “Source clone”, “Suggested values” in “Env”, and by
-   hand in “Local files from the template environment” the git-ignored files the build needs,
-   for example the local configuration of an SDK: the worktree does not have them because git
-   does not version them.
+   hand in “Required private files” the git-ignored files the build needs, for example the local
+   configuration of an SDK: the worktree does not have them because git does not version them.
 5. Section “4 · Docker environments”: worktree folder (empty = `<clones folder>\SoffrittoData\worktrees`),
-   database port base (14000) and template environment (empty = the first local environment).
-6. Save: creates the missing source clones (`git init --bare`, `remote add origin`, `fetch`).
+   database port base (14000).
+6. Save: creates the missing source clones (`git init --bare`, `remote add origin`, `fetch`), each
+   with its empty folder of private files, and stops before the restart to remind you of it.
    Then “Verify seed” on the backend card checks the seed.
+7. Put the secrets and the other files git does not have in the folder of private files of each
+   repository that needs them (“Private files of Docker environments”).
 7. “Docker” panel, “New Docker environment”: number, repositories with the branch of each,
    “Tunnel” if colleagues need the URLs, “Create”.
 
@@ -1024,15 +1026,15 @@ extracted with `tar.exe` only once, into
 
 “Verify seed”, on the backend card and next to each seed in the setup's “Docker” tab, restores the seed into a temporary SQL Server (container
 `soffritto-seed` on `127.0.0.1:14000`) and compares it with the migrations of the backend's development branch in the
-source clone, after a fetch, or of the same backend in a local environment (the template one first)
+source clone, after a fetch, or of the same backend in the first local environment that has it
 if there is no source clone. The seed is compatible if it has no migrations the code does not know. The outcome is kept
 in `<data folder>\docker\seed-info\<SHA256 of the file>.json`, and from there the app computes the
 migrations of that branch missing from the seed: the number appears next to the seed in the setup's
 “Docker” tab and, summed over all the seeds, on the “Setup” button, and it is recomputed at startup and every 30 minutes without a fetch, and
 with a fetch when the tab opens.
 
-The setup's “Docker” tab has one card per seed, with repository, engine, database and file. Its
-“Align seed” takes effect immediately without Save and brings that seed to the backend's development
+The setup's “Docker” tab has one card per seed, two per row, with repository, engine, database and
+file name (its folder is in the tooltip). Its “Align seed” takes effect immediately without Save and brings that seed to the backend's development
 branch on origin: fetch of the source clone,
 seed worktree (the backend folder with `seed` in place of the number, detached on that branch,
 rejected if it has changes other than the files Soffritto wrote there), temporary container, restore, `dotnet restore` and migrations with
@@ -1147,7 +1149,7 @@ stop, logs, tunnel, “Destroy” — and leaves the rest to the compose file:
 A Go service with MongoDB (a replica set initialised by a one-shot service) and RabbitMQ, whose
 `compose.soffritto.yaml` lives in the fallback folder and builds the service from
 `ci/Dockerfile`; its configuration for the containers (hosts `mongo` and `rabbitmq`) is a
-git-ignored file copied from the template environment:
+git-ignored file, which goes into the repository's folder of private files:
 
 ```json
 { "type": "generic", "id": "chat", "cloneUrl": "https://github.com/<owner>/chat.git", "folder": "chat-{n}",
@@ -1163,18 +1165,48 @@ RabbitMQ console on `127.0.0.1:25612`. A MongoDB replica set announces the hosts
 with: a client on the PC that follows the set's discovery should connect with
 `directConnection=true`, or run in a container of the project.
 
+### Private files of Docker environments
+
+A Docker environment takes the code from the source clone and the files git does not have, like
+secrets and local configuration, from one folder per repository:
+`<clones folder>\SoffrittoData\private-files\<repository id>`, with each file at the same path as in
+the repository (a part of a monorepo has its own path inside its owner's folder). The source clone
+is bare, without a checkout, so the files cannot live in it. Nothing is read from the local clones:
+each of them keeps its own secrets, and a local environment is not required to have Docker ones.
+
+You put the files there by hand; “Open folder”, in the “Docker” group of the repository's card,
+opens the folder. At creation and with “Reset vars” every file in it is copied to the worktree,
+except the env file and the secrets file, which the “Env” group reads (see below). A copied file
+that git neither versions nor ignores goes into `info/exclude` of the source clone's common git
+folder, like the Docker files: a change made to the copy is lost with “Destroy”.
+
+Soffritto cannot guess which files a repository needs. When Save creates a source clone or a local
+clone it always reminds you of the secrets and stops before the restart; then it warns about the
+files the configuration names that neither git nor the folder has: the secrets file, the env file
+and those listed in `localFiles` (“Required private files” in the setup). The warning is in the
+setup, in the “New Docker environment” panel, in the creation log and on the environment's card.
+
+Before 2.0.286 these files were read from a local environment. The first run of a later version
+copies them once from there (`docker.templateEnvironment`, or the first local environment): the
+secrets file, the `localFiles` that git does not have or that were changed by hand, and the env
+file, whole if git does not have it, otherwise only the values changed by hand. It is done when
+the `private-files` folder exists: from then on nothing is copied from the local clones, and a
+secret changed there has to be changed in the folder too. The local clones are not touched. In a
+worktree created before, a `.bat` keeps calling the old secrets file until “Reset vars”.
+
 ### Env files of Docker environments
 
 Every repository has, in the “Env” group of its setup card, an adapter (“Env file format”), which
 reads and writes its env file
 (`.bat`, dotenv, `appsettings*.json` or manual, without a file), and three classes of variables:
 
-- constants, read from the same repository in the template environment (`constantsSource`, or the
-  target file) plus the manual variables from the setup; those starting with a `containerExclude`
-  prefix do not reach the container (for the backend `Kestrel:`, otherwise the template
-  environment's Kestrel endpoints would win over port 8080 of the Dockerfile);
-- secrets, read from the repository's secrets source: a file relative to the repository in the
-  template environment, or an absolute one;
+- constants, read from the env file (`constantsSource`, or the target file) as committed on the
+  worktree's branch, then from the same file in the folder of private files, whose values win, plus
+  the manual variables from the setup; those starting with a `containerExclude` prefix do not reach
+  the container (for the backend `Kestrel:`, otherwise the file's Kestrel endpoints would win over
+  port 8080 of the Dockerfile);
+- secrets, read from the repository's secrets source: a file relative to its folder of private
+  files, or an absolute one;
 - per-slot values, which win over the other two, with one value for the worktree and one for the
   container (empty = does not go to the container). The placeholders are `{n}`, `{hostPort}` and
   `{containerPort}` (the repository's container port), `{apiHostUrl}`
@@ -1185,14 +1217,14 @@ reads and writes its env file
 
 The worktree's env file is written only at creation and with “Reset vars”, never at a start:
 changes made by hand in the worktree stay until “Reset vars”. “Reset vars”, on the environment
-card, rewrites the worktrees' env files, the containers' env_files and the local files, then
-checks the backend worktree guard; a target file that no longer exists starts again from the
-template environment's constants. The container's env_file is
+card, rewrites the worktrees' env files, the containers' env_files and the copies of the private
+files, then checks the backend worktree guard; a target file that no longer exists starts again
+from the constants. The container's env_file is
 rewritten at every start, with `A:B` names becoming `A__B`. A per-slot value that cannot be
 computed, for example `{poolUrl:…}` without a pool port, removes the variable from the worktree
 and the container, including the constant with the same name: the worktree line stays as it is,
 even if written by hand. The exception is creation, when the target file does not exist yet and
-the line takes the template environment's constant. The column and the setup preview show the
+the line takes the constant. The column and the setup preview show the
 warning; for a `{poolUrl…}` variable the warning says which card to assign the pool port to.
 
 Soffritto writes no secrets into versioned files or logs, and the `.dockerignore` files keep them
@@ -1205,17 +1237,9 @@ receives it at the next start, the worktree with `@CALL` already reads it from t
 other worktrees with “Reset vars”. “Preview” in the setup shows the variables on a fictitious slot
 with names, classes and origins, never values.
 
-`localFiles` (in the setup “Local files from the template environment”) lists files relative to
-the repository root that, at creation and with “Reset vars”, are copied byte for byte from the
-same repository in the template environment to the worktree: they are for files git does not
-version, like the app files mentioned in “The first Docker environment”. A file the template does
-not have is a warning in the log. The path of a copy that git neither versions nor ignores goes
-into `info/exclude` of the source clone's common git folder, like the Docker files: a change made
-to the copy is lost with “Destroy”.
-
 For the app, a per-slot variable with `{poolUrl:<backend id>}` takes the URL of the backend's pool
 port: without a backend port the file's value stays, with the warning. The app's other variables,
-which are not per-slot, keep the value copied from the template environment. For the frontend, a
+which are not per-slot, keep the value of the constant. For the frontend, a
 variable with `{apiHostUrl}` in the worktree and `{apiContainerUrl}` in the container is
 `http://127.0.0.1:<api port>` in the worktree and `http://api:8080` in the container; the dev
 server port variable (`devServerPortVariable`) is the web's host port in the worktree, which the
@@ -1741,8 +1765,8 @@ Catalog entry fields related to tunnels and Docker:
   environments are created; without it, the repository does not go into a Docker environment;
 - `docker`: `compose` (backend only) and `dockerfile`, relative to the repository root;
   `service`, the service in the compose; `publishedPorts`, entries `base:container port`;
-  `filesFallback`, the folder of the fallback Docker files; `localFiles`, the files copied from the
-  template environment. Empty fields
+  `filesFallback`, the folder of the fallback Docker files; `localFiles`, the
+  private files the repository cannot do without (a warning if they are missing). Empty fields
   take the type's defaults: `compose.yaml`, `Dockerfile`, `api` and `15000:8080` for the backend,
   `Dockerfile`, `web` and `18000:8082` for the frontend;
 - `env`: `adapter` (`bat`, `dotenv`, `appSettings` or `manual`), `target`, `constantsSource`,
@@ -1757,8 +1781,8 @@ Catalog entry fields related to tunnels and Docker:
 
 The shared `docker` section has `worktreeRoot` (empty = `<root>\SoffrittoData\worktrees`),
 `databasePortBase` (14000) and
-`templateEnvironment`, the local environment from which constants, secrets and local files are
-read (empty = the first local environment). `tunnelPool.tunnels` lists the pool tunnels with
+`templateEnvironment`, no longer in the setup: the local environment the private files are copied
+from, once, after the update to 2.0.286 (empty = the first one). `tunnelPool.tunnels` lists the pool tunnels with
 `description` and `label`.
 
 ```json
@@ -1873,7 +1897,7 @@ elsewhere. The tabs:
 - **Local environments**: the local environments, one per row with the number, the check boxes of
   the included repositories and the optional folder, with “Add environment”; Docker environments
   are not in the list and are created from the “+” in the header;
-- **Docker**: worktree and source clone folder, database port base and template environment;
+- **Docker**: worktree and source clone folder, and database port base;
   then, with actions that take effect immediately without Save, one card per database seed with the
   missing migrations, “Align seed” and “Verify seed”, Docker disk space with “Clean up now”, “Compact disk” and the
   “Clean up when the app closes” preference, and the log of global Docker operations;

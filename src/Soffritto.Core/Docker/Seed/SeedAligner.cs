@@ -66,7 +66,12 @@ public static partial class SeedAligner
             // The seed worktree points to the temporary container: the same connection goes to
             // --connection and to ConnectionStrings__<name> of the dotnet ef process.
             var target = entry.Repository.Env is { Target.Length: > 0 } env ? Path.Combine(entry.Path, env.Target) : null;
-            var resolution = EnvResolver.Resolve(c, entry, slot, poolUrls: null, targetIsNew: target is null || !File.Exists(target));
+            if (await PrivateFiles.AdoptAsync(c, log, ct).ConfigureAwait(false) is { } adoptError)
+            {
+                return adoptError;
+            }
+
+            var resolution = await EnvResolver.ResolveAsync(c, entry, slot, poolUrls: null, targetIsNew: target is null || !File.Exists(target), ct: ct).ConfigureAwait(false);
             foreach (var line in await EnvResolver.WriteLocalAsync(c, entry, resolution, ct).ConfigureAwait(false))
             {
                 log(line);

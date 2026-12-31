@@ -16,19 +16,18 @@ public sealed class BatEnvAdapter : IEnvAdapter
     /// </summary>
     public static readonly Regex Line = new(@"^\s*(@?set\s+)?(?<quoted>"")?(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?<value>.*?)\s*$", RegexOptions.IgnoreCase);
 
+    private static readonly Regex Call = new(@"^\s*@CALL\s+""(?<path>[^""]+)""\s*$", RegexOptions.IgnoreCase);
+
     public EnvAdapterKind Kind => EnvAdapterKind.Bat;
 
     /// <summary>The file's name/value pairs, in order and including duplicates; empty if the file does not exist.</summary>
-    public static IEnumerable<(string Name, string Value)> ReadLines(string path)
-    {
-        if (!File.Exists(path))
-        {
-            yield break;
-        }
+    public static IEnumerable<(string Name, string Value)> ReadLines(string path) => File.Exists(path) ? ParseLines(File.ReadAllText(path)) : [];
 
-        foreach (var text in File.ReadLines(path))
+    private static IEnumerable<(string Name, string Value)> ParseLines(string text)
+    {
+        foreach (var line in EnvLineFile.LinesOf(text))
         {
-            if (Line.Match(text) is { Success: true } match)
+            if (Line.Match(line) is { Success: true } match)
             {
                 yield return (match.Groups["name"].Value, ValueOf(match));
             }
@@ -67,8 +66,8 @@ public sealed class BatEnvAdapter : IEnvAdapter
         return result.ToString();
     }
 
-    public EnvSet Read(string path)
-        => new(ReadLines(path).Select(p => new EnvVariable(p.Name, p.Value, EnvClass.Constant, path)));
+    public EnvSet Parse(string text, string origin)
+        => new(ParseLines(text).Select(p => new EnvVariable(p.Name, p.Value, EnvClass.Constant, origin)));
 
     public void Write(string path, EnvSet set, EnvWriteOptions options)
     {
@@ -79,8 +78,18 @@ public sealed class BatEnvAdapter : IEnvAdapter
             text => Line.Match(text) is { Success: true } match ? match.Groups["name"].Value : null,
             v => NeedsQuotedForm(v.Value) ? $"@set \"{v.Name}={v.Value}\"" : $"@set {v.Name}={v.Value}",
             call,
-            defaultNewLine: "\r\n");
+            defaultNewLine: "\r\n",
+            text => IsOldCall(text, options.SecretsCall));
     }
+
+    // The secrets file has moved since an earlier write: its old call would keep feeding the old values.
+    private static bool IsOldCall(string line, string? secrets)
+        => secrets is not null
+            && Call.Match(line) is { Success: true } match
+            && match.Groups["path"].Value is var path
+            && Path.IsPathFullyQualified(path)
+            && string.Equals(Path.GetFileName(path), Path.GetFileName(secrets), StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(path, secrets, StringComparison.OrdinalIgnoreCase);
 
     // A value starting with " goes back in the bare form, identical to the original: its quotes
     // already protect the metacharacters. The dev server port (digits only) stays bare because
@@ -92,11 +101,14 @@ public sealed class BatEnvAdapter : IEnvAdapter
 /// <summary>Rewrites a line-based env file: touches only the lines of the set's variables.</summary>
 internal static class EnvLineFile
 {
+    public static IEnumerable<string> LinesOf(string text) => text.TrimStart('\uFEFF').Split('\n').Select(l => l.TrimEnd('\r'));
+
     /// <summary>
     /// The first line of each variable in the set gets the new value, uncommented duplicates
-    /// are dropped (they would override the new value), missing variables are appended at the end.
+    /// are dropped (they would override the new value) with the lines <paramref name="isStale"/> picks,
+    /// missing variables are appended at the end.
     /// </summary>
-    public static void Write(string path, EnvSet set, Func<string, string?> nameOf, Func<EnvVariable, string> format, string? requiredLine, string defaultNewLine)
+    public static void Write(string path, EnvSet set, Func<string, string?> nameOf, Func<EnvVariable, string> format, string? requiredLine, string defaultNewLine, Func<string, bool>? isStale = null)
     {
         var text = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
         var newLine = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : text.Length > 0 ? "\n" : defaultNewLine;
@@ -108,7 +120,7 @@ internal static class EnvLineFile
 
         var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var result = new List<string>();
-        foreach (var line in lines)
+        foreach (var line in lines.Where(l => isStale?.Invoke(l) != true))
         {
             if (nameOf(line) is { } name && set[name] is { } variable)
             {

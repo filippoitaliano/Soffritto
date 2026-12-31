@@ -19,7 +19,7 @@ public enum EnvAdapterKind
 }
 
 /// <summary>
-/// A repository's variables in Docker environments: constants from the template environment, secrets
+/// A repository's variables in Docker environments: constants from the env file, secrets
 /// from their source, per-slot values. The worktree gets them through the adapter, the container through an env_file.
 /// </summary>
 public sealed partial class EnvConfiguration
@@ -29,7 +29,7 @@ public sealed partial class EnvConfiguration
     /// <summary>The env file in the repository, relative to the root.</summary>
     public string Target { get; set; } = string.Empty;
 
-    /// <summary>The constants file in the template environment, relative to the root; empty = the target.</summary>
+    /// <summary>The constants file, relative to the root; empty = the target.</summary>
     public string ConstantsSource { get; set; } = string.Empty;
 
     /// <summary>Name prefixes excluded from the container's constants.</summary>
@@ -106,7 +106,7 @@ public sealed class EnvSecretsConfiguration
 {
     public EnvAdapterKind Adapter { get; set; } = EnvAdapterKind.Bat;
 
-    /// <summary>The secrets file: relative to the repository root in the template environment, or absolute.</summary>
+    /// <summary>The secrets file: relative to the repository's folder of private files (<see cref="Env.PrivateFiles"/>), or absolute.</summary>
     public string Source { get; set; } = string.Empty;
 }
 

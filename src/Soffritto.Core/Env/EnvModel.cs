@@ -8,7 +8,7 @@ public enum EnvClass
     /// <summary>From the repository's secrets source: never in logs, never in a versioned file.</summary>
     SharedSecret,
 
-    /// <summary>From the template environment or from setup.</summary>
+    /// <summary>From the env file (committed, or a private one) or from setup.</summary>
     Constant,
 
     /// <summary>Computed for the slot (ports, connections, pool URLs).</summary>

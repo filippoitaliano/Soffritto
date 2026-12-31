@@ -780,10 +780,21 @@
                               <TextBox Text="{Binding DockerFilesFallback, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
                             </DockPanel>
                           </StackPanel>
+                          <StackPanel Style="{StaticResource FormField}">
+                            <local:FieldLabel Text="Private files"
+                                              Info="Secrets and local configuration that git does not have. Docker environments read them only from this folder: put them here by hand, at the same path as in the repository. They are copied into the worktree on creation and with “Reset vars”. The local clones keep their own copies." />
+                            <DockPanel>
+                              <Button DockPanel.Dock="Right" Command="{Binding CheckPrivateFilesCommand}" Style="{StaticResource IconButton}" Margin="6,0,0,0"
+                                      ToolTip="Check the folder again" local:AppButton.Icon="Refresh" />
+                              <Button DockPanel.Dock="Right" Content="Open folder" Command="{Binding OpenPrivateFilesCommand}" Style="{StaticResource TextButton}" Margin="8,0,0,0" />
+                              <TextBox Text="{Binding PrivateFilesFolder, Mode=OneWay}" Style="{StaticResource FormMono}" IsReadOnly="True" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding PrivateFilesStatus}" Style="{StaticResource PreferenceHint}" Margin="2,3,0,0" />
+                          </StackPanel>
                           <UniformGrid Columns="2">
                             <StackPanel Style="{StaticResource FormField}">
-                              <local:FieldLabel Text="Local files from the model environment" Hint="One per line, relative to the root"
-                                                Info="Files copied byte for byte from the same repository of the model environment into the worktree, when the environment is created and with “Reset vars”. Don't put the env file or the secrets file here: the Env group writes them." />
+                              <local:FieldLabel Text="Required private files" Hint="One per line, relative to the root"
+                                                Info="The files without which the repository does not work: Soffritto warns when they are not in the folder above. Every file in the folder is copied, listed here or not. Don't list the env file or the secrets file: the Env group already does." />
                               <TextBox Text="{Binding DockerLocalFilesText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" AcceptsReturn="True" MinHeight="48" />
                             </StackPanel>
                           </UniformGrid>
@@ -794,7 +805,7 @@
                       <Expander Style="{StaticResource Group}" Header="Env" Tag="Docker environments only · the repository's environment variables">
                         <StackPanel>
                           <local:FlashCard Kind="Info" Margin="0,0,14,14">
-                            <TextBlock TextWrapping="Wrap" Text="A Docker environment receives three kinds of variables: constants, copied from the model environment; secrets, read from their file; per-environment values, computed below. The worktree receives them in the env file (on creation and with “Reset vars”), the container at every start." />
+                            <TextBlock TextWrapping="Wrap" Text="A Docker environment receives three kinds of variables: constants, from the env file in the repository, with the values of the one in the private files on top; secrets, read from their file; per-environment values, computed below. The worktree receives them in the env file (on creation and with “Reset vars”), the container at every start." />
                           </local:FlashCard>
                           <StackPanel Orientation="Horizontal" Margin="0,0,14,14">
                             <Button Content="Suggested values" Command="{Binding ProposeEnvCommand}" Style="{StaticResource TextButton}" Margin="0"
@@ -814,7 +825,7 @@
                               <TextBox Text="{Binding EnvTarget, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsEnabled="{Binding EnvEnabled}" />
                             </StackPanel>
                             <StackPanel Style="{StaticResource FormField}">
-                              <local:FieldLabel Text="Constants source" Info="The model environment's file the constants are copied from, relative to the root. Empty = the same path as the env file." />
+                              <local:FieldLabel Text="Constants source" Info="The file the constants are read from, relative to the root: the version in the repository, then the one in the private files, whose values win. Empty = the same path as the env file." />
                               <TextBox Text="{Binding EnvConstantsSource, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsEnabled="{Binding EnvEnabled}" />
                             </StackPanel>
                             <StackPanel Style="{StaticResource FormField}">
@@ -823,11 +834,11 @@
                                         SelectedValue="{Binding SecretsAdapterKey}" IsEnabled="{Binding EnvEnabled}" />
                             </StackPanel>
                             <StackPanel Style="{StaticResource FormField}">
-                              <local:FieldLabel Text="Secrets file" Info="Relative to the repository root in the model environment, or a full path." />
+                              <local:FieldLabel Text="Secrets file" Info="Relative to the folder of private files (Docker group), or a full path." />
                               <TextBox Text="{Binding SecretsSource, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsEnabled="{Binding EnvEnabled}" />
                             </StackPanel>
                             <StackPanel Style="{StaticResource FormField}">
-                              <local:FieldLabel Text="Excluded from the container" Info="Name prefixes, comma-separated: constants starting with them don't go to the container. A backend needs Kestrel: otherwise the model environment's Kestrel endpoints win over the Dockerfile's port." />
+                              <local:FieldLabel Text="Excluded from the container" Info="Name prefixes, comma-separated: constants starting with them don't go to the container. A backend needs Kestrel: otherwise the env file's Kestrel endpoints win over the Dockerfile's port." />
                               <TextBox Text="{Binding EnvContainerExcludeText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsEnabled="{Binding EnvEnabled}" />
                             </StackPanel>
                           </UniformGrid>
@@ -954,7 +965,7 @@
                           </UniformGrid>
                           <DockPanel Margin="0,0,14,12">
                             <Button DockPanel.Dock="Left" Content="Verify seed" Command="{Binding VerifySeedCommand}" IsEnabled="{Binding CanVerifySeed}" Style="{StaticResource TextButton}" Margin="0" VerticalAlignment="Top"
-                                    ToolTip="Restore the seed in a temporary database container and compare it with the migrations of the development branch (or of the model environment's backend). Works on the fields shown, even unsaved." />
+                                    ToolTip="Restore the seed in a temporary database container and compare it with the migrations of the development branch (or of a local environment's backend). Works on the fields shown, even unsaved." />
                             <TextBlock Text="{Binding SeedVerifyText}" VerticalAlignment="Center" Margin="10,0,0,0" FontSize="13" TextWrapping="Wrap" />
                           </DockPanel>
                         </StackPanel>
@@ -1042,14 +1053,13 @@
               <Border Style="{StaticResource ChangedBadge}" Visibility="{Binding DockerChangedVisibility}"><TextBlock Style="{StaticResource ChangedBadgeText}" /></Border>
             </StackPanel>
             <local:FlashCard Kind="Info" Margin="0,0,0,14">
-              <TextBlock TextWrapping="Wrap" Text="A Docker environment is disposable: it is created from the “+” next to the environment numbers in the header. Each repository is a worktree created from its source clone; api, web and database run in containers; variables and local files come from the model environment. Shared settings are here: the rest lives in the Docker, Env and Seed groups of each card in the Repositories tab." />
+              <TextBlock TextWrapping="Wrap" Text="A Docker environment is disposable: it is created from the “+” next to the environment numbers in the header. Each repository is a worktree created from its source clone; api, web and database run in containers. Secrets and the other files git does not have are read only from the repository's folder of private files, not from the local clones. Shared settings are here: the rest lives in the Docker, Env and Seed groups of each card in the Repositories tab." />
             </local:FlashCard>
             <Border Style="{StaticResource FormCard}">
               <StackPanel>
                 <Grid>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="2*" />
-                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                   </Grid.ColumnDefinitions>
                   <StackPanel Style="{StaticResource FormField}" Margin="0,0,14,0">
@@ -1058,15 +1068,10 @@
                     <TextBox Text="{Binding DockerWorktreeRoot, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding HasDockerEnvironments}" />
                     <TextBlock Text="{Binding WorktreeRootHint}" Style="{StaticResource PreferenceHint}" Margin="2,3,0,0" />
                   </StackPanel>
-                  <StackPanel Grid.Column="1" Style="{StaticResource FormField}" Margin="0,0,14,0">
+                  <StackPanel Grid.Column="1" Style="{StaticResource FormField}" Margin="0">
                     <local:FieldLabel Text="Database port base" LockText="{Binding DockerGlobalToolTip}"
                                       Info="Environment N's database answers on the PC at port base + N; the seed's temporary container uses the base." />
                     <TextBox Text="{Binding DockerDatabasePortBase, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding HasDockerEnvironments}" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="2" Style="{StaticResource FormField}" Margin="0">
-                    <local:FieldLabel Text="Model environment"
-                                      Info="The number of the local environment from which Docker environments read constants, secrets and local files. Empty = the first local environment." />
-                    <TextBox Text="{Binding TemplateEnvironmentText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
                   </StackPanel>
                 </Grid>
               </StackPanel>
@@ -1092,16 +1097,34 @@
                       Content="Align all" />
               <TextBlock Text="Database seeds" Style="{StaticResource SectionTitle}" />
             </DockPanel>
-            <TextBlock Text="The backups the databases of Docker environments start from: one for each backend that has a seed, whatever environments include it. A seed is configured in the “Database seed” group of its backend card (Repositories tab). “Align seed” acts right away, without Save." Style="{StaticResource SectionHint}" />
+            <TextBlock Text="The backups Docker databases start from, one per backend. They are configured in the backend's card; “Align seed” acts right away, without Save." Style="{StaticResource SectionHint}" />
             <TextBlock Text="No backend has a seed yet." Visibility="{Binding NoSeedsVisibility}" FontSize="13" Opacity="0.75" />
-            <ItemsControl ItemsSource="{Binding Seeds}">
+            <ItemsControl ItemsSource="{Binding Seeds}" Margin="0,0,-10,0">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="2" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <Border Style="{StaticResource FormCard}" Margin="0,0,0,8">
+                  <Border Style="{StaticResource FormCard}" Padding="16,11,12,12" Margin="0,0,10,10">
                     <StackPanel>
-                      <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
-                        <Border Margin="10,1,0,0" ToolTip="Migrations of the development branch missing from this seed: “Align seed” adds them.">
+                      <DockPanel>
+                        <Button DockPanel.Dock="Right"
+                                Command="{Binding VerifyCommand}"
+                                IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                ToolTip="Restore this seed in a temporary database container and compare it with the migrations of the repository's development branch."
+                                Style="{StaticResource TextButton}"
+                                Margin="6,0,0,0"
+                                Content="Verify seed" />
+                        <Button DockPanel.Dock="Right"
+                                Command="{Binding AlignCommand}"
+                                IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                ToolTip="Restore this seed in a temporary database container, apply the migrations of the repository's development branch, compact it and save a new file next to the configured seed."
+                                Style="{StaticResource TextButton}"
+                                Margin="8,0,0,0"
+                                Content="Align seed" />
+                        <Border DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Migrations of the development branch missing from this seed: “Align seed” adds them.">
                           <Border.Style>
                             <Style TargetType="Border" BasedOn="{StaticResource CountBadge}">
                               <Setter Property="IsHitTestVisible" Value="True" />
@@ -1114,9 +1137,12 @@
                           </Border.Style>
                           <TextBlock Text="{Binding MissingBadge}" Style="{StaticResource CountBadgeText}" />
                         </Border>
-                      </StackPanel>
-                      <TextBlock Text="{Binding SeedText}" TextWrapping="Wrap" FontSize="13" Margin="0,6,0,0" />
-                      <TextBlock Text="{Binding MissingText}" TextWrapping="Wrap" FontSize="13" Margin="0,4,0,0">
+                        <TextBlock Text="{Binding Id}" ToolTip="{Binding Id}" FontWeight="Bold" FontSize="14" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      </DockPanel>
+                      <TextBlock FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis" Margin="0,5,0,0" ToolTip="{Binding SeedToolTip}">
+                        <Run Text="{Binding DatabaseText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding SeedText, Mode=OneWay}" />
+                      </TextBlock>
+                      <TextBlock Text="{Binding MissingText}" ToolTip="{Binding MissingText}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="34" FontSize="12" Margin="0,3,0,0">
                         <TextBlock.Style>
                           <Style TargetType="TextBlock">
                             <Setter Property="Foreground" Value="#1D63ED" />
@@ -1131,21 +1157,7 @@
                           </Style>
                         </TextBlock.Style>
                       </TextBlock>
-                      <TextBlock Text="{Binding VerifyText}" Visibility="{Binding VerifyVisibility}" TextWrapping="Wrap" FontSize="13" Margin="0,4,0,0" />
-                      <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                        <Button Command="{Binding AlignCommand}"
-                                IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                ToolTip="Restore this seed in a temporary database container, apply the migrations of the repository's development branch, compact it and save a new file next to the configured seed."
-                                Style="{StaticResource TextButton}"
-                                Margin="0"
-                                Content="Align seed" />
-                        <Button Command="{Binding VerifyCommand}"
-                                IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                ToolTip="Restore this seed in a temporary database container and compare it with the migrations of the repository's development branch."
-                                Style="{StaticResource TextButton}"
-                                Margin="8,0,0,0"
-                                Content="Verify seed" />
-                      </StackPanel>
+                      <TextBlock Text="{Binding VerifyText}" Visibility="{Binding VerifyVisibility}" TextWrapping="Wrap" FontSize="12" Margin="0,3,0,0" />
                     </StackPanel>
                   </Border>
                 </DataTemplate>

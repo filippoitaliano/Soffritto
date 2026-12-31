@@ -728,7 +728,7 @@ public static class DockerEnvironmentProvisioner
 
     /// <summary>
     /// "Reset vars": rewrites the worktrees' env files (a target that no longer exists starts again
-    /// from the template constants) and the containers' env_files, then checks that the backend
+    /// from the constants) and the containers' env_files, then checks that the backend
     /// worktree points to the slot database. Error or null.
     /// </summary>
     public static async Task<string?> RepairEnvAsync(AppConfiguration c, int number, Action<string> log, CancellationToken ct = default)
@@ -811,6 +811,11 @@ public static class DockerEnvironmentProvisioner
         Func<EnvironmentRepository, bool>? targetIsNew = null,
         EnvironmentRepository? only = null)
     {
+        if (await PrivateFiles.AdoptAsync(c, log, ct).ConfigureAwait(false) is { } adoptError)
+        {
+            return adoptError;
+        }
+
         var poolUrls = await PoolUrlsAsync(slot.Number, ct).ConfigureAwait(false);
         foreach (var entry in slot.Repositories)
         {
@@ -820,7 +825,7 @@ public static class DockerEnvironmentProvisioner
                 continue;
             }
 
-            var resolution = EnvResolver.Resolve(c, entry, slot, poolUrls, targetIsNew?.Invoke(entry) ?? true);
+            var resolution = await EnvResolver.ResolveAsync(c, entry, slot, poolUrls, targetIsNew?.Invoke(entry) ?? true, ct: ct).ConfigureAwait(false);
             foreach (var warning in resolution.Warnings)
             {
                 log($"warning: {warning}");

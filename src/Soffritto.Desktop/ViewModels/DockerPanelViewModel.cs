@@ -5,6 +5,7 @@ using Soffritto.Core;
 using Soffritto.Core.Configuration;
 using Soffritto.Core.Docker;
 using Soffritto.Core.Docker.Seed;
+using Soffritto.Core.Env;
 using Soffritto.Desktop.Infrastructure;
 using Soffritto.Presentation;
 
@@ -230,6 +231,11 @@ public sealed class DockerPanelViewModel : ObservableObject
     /// <summary>Why “Create” is disabled; empty when creation is possible.</summary>
     public string CreateBlockReason => BlockReason() ?? string.Empty;
 
+    /// <summary>The private files the ticked repositories lack: the environment is created all the same, but it may not work.</summary>
+    public string CreateWarning => string.Join(Environment.NewLine, CreateRows.Where(r => r.Include && r.MissingFilesText.Length > 0).Select(r => r.MissingFilesText));
+
+    public string CreateWarningVisibility => CreateWarning.Length == 0 ? "Collapsed" : "Visible";
+
     public bool CanCreate => BlockReason() is null && IsIdle;
 
     public ICommand CreateCommand { get; }
@@ -284,8 +290,24 @@ public sealed class DockerPanelViewModel : ObservableObject
     /// <summary>The badge at startup and every 30 minutes, without fetch: fetching happens when the setup's “Docker” tab opens.</summary>
     public void Start()
     {
+        _ = AdoptPrivateFilesAsync();
         _ = RefreshMissingPeriodicallyAsync();
         _ = RenewPoolAsync();
+    }
+
+    // Right after the update that introduced the folders, before anyone changes the local clones it copies from.
+    private async Task AdoptPrivateFilesAsync()
+    {
+        try
+        {
+            if (await Task.Run(() => PrivateFiles.AdoptAsync(ActiveConfiguration.Current, AppendLog, lifetime), lifetime).ConfigureAwait(false) is { } error)
+            {
+                AppendLog(error);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     /// <summary>When the creation panel opens: suggested number and source clone branches.</summary>
@@ -423,6 +445,8 @@ public sealed class DockerPanelViewModel : ObservableObject
 
     private void OnCreateChanged()
     {
+        OnPropertyChanged(nameof(CreateWarning));
+        OnPropertyChanged(nameof(CreateWarningVisibility));
         OnPropertyChanged(nameof(CreateBlockReason));
         OnPropertyChanged(nameof(CanCreate));
     }
@@ -475,7 +499,8 @@ public sealed class DockerPanelViewModel : ObservableObject
                         .ToList();
                 }
 
-                rows.Add(new CreateRepositoryRowViewModel(repository, sourceClone is not null, branches, remote: branches.Select(CreateRepositoryRowViewModel.NameOf).ToHashSet(StringComparer.Ordinal), OnCreateChanged));
+                var warning = PrivateFiles.Warning(configuration, repository, await PrivateFiles.MissingAsync(configuration, repository, lifetime).ConfigureAwait(false)) ?? string.Empty;
+                rows.Add(new CreateRepositoryRowViewModel(repository, sourceClone is not null, warning, branches, remote: branches.Select(CreateRepositoryRowViewModel.NameOf).ToHashSet(StringComparer.Ordinal), OnCreateChanged));
             }
 
             var used = configuration.Environments.Select(e => e.Number).ToHashSet();
@@ -792,6 +817,12 @@ public sealed class DockerPanelViewModel : ObservableObject
         {
             int? count = null;
             string detail;
+            if (configuration.CloneEntryOf(backend).SourceClone is { Length: > 0 } bare && !SourceCloneRepository.IsBare(bare))
+            {
+                UiThread.Run(() => SeedRow(backend.Id)?.Show(backend, null, "No source clone yet: Save creates it"));
+                continue;
+            }
+
             try
             {
                 var (missing, error) = await SeedMigrations.MissingOnDevAsync(configuration, backend, fetch, lifetime).ConfigureAwait(false);
@@ -799,8 +830,8 @@ public sealed class DockerPanelViewModel : ObservableObject
                 var branch = configuration.CloneEntryOf(backend).RemoteDevBranch;
                 detail = count switch
                 {
-                    null => error ?? "missing migrations not read",
-                    0 => $"0 migrations missing compared to {branch}",
+                    null => error ?? "Missing migrations not read",
+                    0 => $"Up to date with {branch}",
                     _ => $"{count} migrations missing compared to {branch}: {string.Join(", ", missing!.Where(m => m.Value.Count > 0).Select(m => $"{m.Key} {m.Value.Count}"))}",
                 };
             }
@@ -810,7 +841,7 @@ public sealed class DockerPanelViewModel : ObservableObject
             }
             catch (Exception ex)
             {
-                detail = $"missing migrations not read: {ex.Message}";
+                detail = $"Missing migrations not read: {ex.Message}";
             }
 
             UiThread.Run(() =>
@@ -1115,12 +1146,13 @@ public sealed class CreateRepositoryRowViewModel : ObservableObject
     private bool include;
     private string branch;
 
-    public CreateRepositoryRowViewModel(RepositoryConfiguration repository, bool hasSourceClone, IReadOnlyList<string> branches, IReadOnlySet<string> remote, Action changed)
+    public CreateRepositoryRowViewModel(RepositoryConfiguration repository, bool hasSourceClone, string missingFilesText, IReadOnlyList<string> branches, IReadOnlySet<string> remote, Action changed)
     {
         Id = repository.Id;
         Type = repository.Type;
         IsPart = repository.IsPart;
         IsEnabled = hasSourceClone;
+        MissingFilesText = missingFilesText;
         HasCompose = DockerPanelViewModel.HasComposeOf(repository);
         IsGenericService = AppConfiguration.IsPublishedGenericService(repository);
         Branches = branches;
@@ -1151,6 +1183,9 @@ public sealed class CreateRepositoryRowViewModel : ObservableObject
     public bool IsEnabled { get; }
 
     public bool HasCompose { get; }
+
+    /// <summary>The declared files that neither git nor the repository's folder of private files has; empty if none.</summary>
+    public string MissingFilesText { get; }
 
     public bool IsGenericService { get; }
 
