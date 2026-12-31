@@ -130,6 +130,18 @@
       <Setter Property="Foreground" Value="#2F8A68" />
     </Style>
 
+    <!-- The tag of the configuration sections whose fields no longer match config.json: it goes away
+         with Save, which writes them, or with “Discard changes”, which puts the file's values back. -->
+    <Style x:Key="ChangedBadge" TargetType="Border" BasedOn="{StaticResource ConfigBadge}">
+      <Setter Property="Background" Value="#1FC27C0E" />
+      <Setter Property="ToolTip" Value="Changed here and not saved yet: Save writes it and restarts the app, “Discard changes” puts the saved values back." />
+    </Style>
+
+    <Style x:Key="ChangedBadgeText" TargetType="TextBlock" BasedOn="{StaticResource ConfigBadgeText}">
+      <Setter Property="Text" Value="not saved" />
+      <Setter Property="Foreground" Value="#C27C0E" />
+    </Style>
+
     <!-- The tag of the DevOps providers shown but not supported yet (GitHub, GitLab). -->
     <Style x:Key="PreviewBadge" TargetType="Border" BasedOn="{StaticResource ConfigBadge}">
       <Setter Property="Background" Value="#1FC27C0E" />
@@ -157,6 +169,8 @@
     <!-- A group of fields of a catalog card: a row with the title (Header) and what it is for (Tag),
          which expands and collapses the fields. -->
     <Style x:Key="Group" TargetType="Expander">
+      <!-- Expander and ToggleButton default to the system's black, which hides every inherited text in the dark theme. -->
+      <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
       <Setter Property="Margin" Value="0,0,0,8" />
       <Setter Property="Template">
         <Setter.Value>
@@ -164,6 +178,7 @@
             <Border x:Name="Frame" Background="{DynamicResource Theme.SurfaceSoft}" BorderBrush="{DynamicResource Theme.SubtleBorder}" BorderThickness="1" CornerRadius="12">
               <StackPanel>
                 <ToggleButton Cursor="Hand" Focusable="False"
+                              Foreground="{TemplateBinding Foreground}"
                               IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                   <ToggleButton.Template>
                     <ControlTemplate TargetType="ToggleButton">
@@ -215,31 +230,22 @@
 
   </UserControl.Resources>
 
-  <Border CornerRadius="22" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="1,1,1,3" Background="{DynamicResource Theme.Panel}">
-    <Border.Effect>
-      <DropShadowEffect Direction="270" ShadowDepth="6" BlurRadius="28" Opacity="0.24" Color="#5C4A2A" />
-    </Border.Effect>
+  <local:PanelShell x:Name="Shell" Title="Setup" CloseToolTip="Close without saving (Esc)" BodyToEdge="True">
+    <local:PanelShell.Subtitle>
+      <StackPanel>
+        <TextBlock x:Name="DemoHint" Visibility="Collapsed"
+                   Text="In demo mode only preferences can be changed: configuration, Docker and tunnels stay locked. Press Ctrl+D or use the switch below to leave." />
+        <TextBlock x:Name="ConfigurationHint">
+          <Run Text="The configuration takes effect with Save: its sections have the “in configuration” tag. To distribute it, put a soffritto.json" />
+          <Hyperlink Command="{Binding OpenExeFolderCommand}" Foreground="{DynamicResource Theme.TagText}"><Run Text="next to the exe" /></Hyperlink><Run Text=": at startup, when it has changed, it replaces this one." />
+        </TextBlock>
+      </StackPanel>
+    </local:PanelShell.Subtitle>
+
     <DockPanel>
-      <!-- Header -->
-      <DockPanel DockPanel.Dock="Top" Margin="22,16,22,12">
-        <Button x:Name="CloseButton"
-                DockPanel.Dock="Right"
-                Click="Close_Click"
-                ToolTip="Close without saving (Esc)"
-                Style="{StaticResource CloseButton}" />
-        <StackPanel>
-          <TextBlock Text="Setup" FontWeight="ExtraBold" FontSize="21" Foreground="{DynamicResource Theme.TextStrong}" />
-          <TextBlock x:Name="DemoHint" FontSize="12.5" Opacity="0.7" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed"
-                     Text="In demo mode only preferences can be changed: configuration, Docker and tunnels stay locked. Press Ctrl+D or use the switch below to leave." />
-          <TextBlock x:Name="ConfigurationHint" FontSize="12.5" Opacity="0.7" TextWrapping="Wrap" Margin="0,2,0,0">
-            <Run Text="The configuration takes effect with Save: its sections have the “in configuration” tag. To distribute it, put a soffritto.json" />
-            <Hyperlink Command="{Binding OpenExeFolderCommand}"><Run Text="next to the exe" /></Hyperlink><Run Text=": at startup, when it has changed, it replaces this one." />
-          </TextBlock>
-        </StackPanel>
-      </DockPanel>
 
       <!-- Tabs: each one shows the sections with its Tag (SetupPanel.ShowTab). -->
-      <StackPanel x:Name="Tabs" DockPanel.Dock="Top" Orientation="Horizontal" Margin="22,0,22,12">
+      <StackPanel x:Name="Tabs" DockPanel.Dock="Top" Orientation="Horizontal" Margin="22,0,22,12" Style="{StaticResource HideWhenMini}">
         <RadioButton x:Name="FirstTab" Content="Repositories" Tag="Repository" Checked="Tab_Checked" Style="{StaticResource SetupTab}" />
         <RadioButton Content="Local environments" Tag="Ambienti" Checked="Tab_Checked" Style="{StaticResource SetupTab}" />
         <RadioButton Content="Docker" Tag="Docker" Checked="Tab_Checked" Style="{StaticResource SetupTab}"
@@ -250,8 +256,24 @@
         <RadioButton x:Name="PreferencesTab" Content="Preferences" Tag="Preferenze" Checked="Tab_Checked" Style="{StaticResource SetupTab}" />
       </StackPanel>
 
-      <!-- Fixed footer: errors, outcome, buttons -->
-      <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="0,1,0,0" Padding="22,10,22,14">
+      <!-- Fixed footer: errors, outcome, buttons. With none of them to show (the demo) it goes away. -->
+      <Border x:Name="Footer" DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Theme.CardBorder}" BorderThickness="0,1,0,0" Padding="22,10,22,14">
+        <Border.Style>
+          <Style TargetType="Border" BasedOn="{StaticResource HideWhenMini}">
+            <Style.Triggers>
+              <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                  <Condition Binding="{Binding Visibility, ElementName=ImportButton}" Value="Collapsed" />
+                  <Condition Binding="{Binding PendingVisibility}" Value="Collapsed" />
+                  <Condition Binding="{Binding ErrorsVisibility}" Value="Collapsed" />
+                  <Condition Binding="{Binding WarningsVisibility}" Value="Collapsed" />
+                  <Condition Binding="{Binding NoticeVisibility}" Value="Collapsed" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Visibility" Value="Collapsed" />
+              </MultiDataTrigger>
+            </Style.Triggers>
+          </Style>
+        </Border.Style>
         <StackPanel>
           <local:FlashCard Kind="Error" Visibility="{Binding ErrorsVisibility}" Margin="0,0,0,8" MaxHeight="120">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -263,23 +285,35 @@
               <TextBlock Text="{Binding WarningsText}" TextWrapping="Wrap" />
             </ScrollViewer>
           </local:FlashCard>
-          <Border Visibility="{Binding NoticeVisibility}" Background="{DynamicResource Theme.InfoBackground}" CornerRadius="10" Padding="10,6" Margin="0,0,0,8" MaxHeight="120">
+          <local:FlashCard Kind="Info" Visibility="{Binding NoticeVisibility}" Margin="0,0,0,8" MaxHeight="120">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-              <TextBlock Text="{Binding Notice}" Foreground="{DynamicResource Theme.InfoText}" FontSize="13" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
             </ScrollViewer>
-          </Border>
+          </local:FlashCard>
           <DockPanel LastChildFill="False">
             <Button x:Name="ImportButton" DockPanel.Dock="Left" Content="Import json…" Click="Import_Click" Style="{StaticResource TextButton}" Margin="0" IsEnabled="{Binding IsIdle}"
                     ToolTip="Load the fields from a json file, for example a saved configuration. It only takes effect with Save." />
             <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="{Binding SaveText}" Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" IsEnabled="{Binding IsIdle}"
+                    Visibility="{Binding PendingVisibility}"
                     ToolTip="Save the configuration, clone the missing folders and reopen the app with the new environments." />
-            <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Cancel" Click="Close_Click" Style="{StaticResource TextButton}" IsEnabled="{Binding IsIdle}" />
+            <Button x:Name="RevertButton" DockPanel.Dock="Left" Content="Discard changes" Click="Revert_Click" Style="{StaticResource TextButton}" IsEnabled="{Binding IsIdle}"
+                    Visibility="{Binding PendingVisibility}"
+                    ToolTip="Put the saved configuration back in the fields, losing what was typed here. The preferences are not touched: they are already saved." />
           </DockPanel>
         </StackPanel>
       </Border>
 
-      <ScrollViewer x:Name="SectionsScroll" VerticalScrollBarVisibility="Auto" Padding="22,0,22,4">
-        <StackPanel x:Name="Sections">
+      <ScrollViewer x:Name="SectionsScroll" Margin="0" Padding="22,0,22,0">
+        <ScrollViewer.Style>
+          <Style TargetType="ScrollViewer" BasedOn="{StaticResource PanelScroll}">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding Visibility, ElementName=Footer}" Value="Visible">
+                <Setter Property="local:ScrollEdgeFade.EndsAtFooter" Value="True" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </ScrollViewer.Style>
+        <StackPanel x:Name="Sections" Margin="0,0,0,20">
 
           <!-- Preferences: the DataContext is AppSettings.Current, which saves on every change and the
                window applies (MainWindow.ApplySettings). -->
@@ -316,6 +350,13 @@
                     <StackPanel Margin="0,0,16,0">
                       <TextBlock Text="Background" Style="{StaticResource PreferenceTitle}" />
                       <TextBlock Text="Pixel-art landscape behind the cards · Ctrl+T" Style="{StaticResource PreferenceHint}" />
+                    </StackPanel>
+                  </DockPanel>
+                  <DockPanel Style="{StaticResource PreferenceRow}">
+                    <CheckBox DockPanel.Dock="Right" IsChecked="{Binding ShowTomato}" Style="{StaticResource Switch}" />
+                    <StackPanel Margin="0,0,16,0">
+                      <TextBlock Text="Pomodoro" Style="{StaticResource PreferenceTitle}" />
+                      <TextBlock Text="The tomato timer's button in the top bar" Style="{StaticResource PreferenceHint}" />
                     </StackPanel>
                   </DockPanel>
                   <DockPanel Style="{StaticResource PreferenceRow}">
@@ -393,6 +434,7 @@
             <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
               <TextBlock Text="Where the clones live" Style="{StaticResource SectionTitle}" />
               <Border Style="{StaticResource ConfigBadge}"><TextBlock Style="{StaticResource ConfigBadgeText}" /></Border>
+              <Border Style="{StaticResource ChangedBadge}" Visibility="{Binding RootChangedVisibility}"><TextBlock Style="{StaticResource ChangedBadgeText}" /></Border>
             </StackPanel>
             <Border Style="{StaticResource FormCard}">
               <StackPanel>
@@ -413,6 +455,7 @@
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="Repository catalog" Style="{StaticResource SectionTitle}" />
               <Border Style="{StaticResource ConfigBadge}"><TextBlock Style="{StaticResource ConfigBadgeText}" /></Border>
+              <Border Style="{StaticResource ChangedBadge}" Visibility="{Binding CatalogChangedVisibility}"><TextBlock Style="{StaticResource ChangedBadgeText}" /></Border>
             </StackPanel>
             <TextBlock Text="One card per repository, in the order they appear in the environment columns. With Save the missing folders are cloned; existing ones are left untouched." Style="{StaticResource SectionHint}" />
             <!-- The development branch convention: the value comes from GitConventions. -->
@@ -446,11 +489,11 @@
                           <TextBox Text="{Binding Id, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
                         </StackPanel>
                         <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Top">
-                          <Button Content="&#xE70E;" ToolTip="Move up in the catalog" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="0"
+                          <Button local:AppButton.Icon="ChevronUp" ToolTip="Move up in the catalog" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="0"
                                   Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-                          <Button Content="&#xE70D;" ToolTip="Move down in the catalog" CommandParameter="{Binding}" Style="{StaticResource IconButton}"
+                          <Button local:AppButton.Icon="ChevronDown" ToolTip="Move down in the catalog" CommandParameter="{Binding}" Style="{StaticResource IconButton}"
                                   Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-                          <Button Content="&#xE74D;" ToolTip="Remove from the catalog (the folder on disk stays)" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="10,0,0,0"
+                          <Button local:AppButton.Icon="Trash" ToolTip="Remove from the catalog (the folder on disk stays)" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="10,0,0,0"
                                   Command="{Binding DataContext.RemoveRepositoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                         </StackPanel>
                       </Grid>
@@ -538,7 +581,7 @@
                             <ItemsControl.ItemTemplate>
                               <DataTemplate>
                                 <DockPanel Margin="0,0,0,6">
-                                  <Button DockPanel.Dock="Right" Content="&#xE74D;" ToolTip="Remove the context"
+                                  <Button DockPanel.Dock="Right" local:AppButton.Icon="Trash" ToolTip="Remove the context"
                                           Command="{Binding DataContext.RemoveContextCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                           CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0" />
                                   <Grid>
@@ -774,7 +817,7 @@
                             <ItemsControl.ItemTemplate>
                               <DataTemplate>
                                 <DockPanel Margin="0,0,0,6" ToolTip="{Binding LockToolTip}" ToolTipService.ShowOnDisabled="True">
-                                  <Button DockPanel.Dock="Right" Content="&#xE74D;" ToolTip="Remove the value" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0"
+                                  <Button DockPanel.Dock="Right" local:AppButton.Icon="Trash" ToolTip="Remove the value" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0"
                                           IsEnabled="{Binding IsEditable}"
                                           Command="{Binding DataContext.RemoveSlotCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
                                   <Grid>
@@ -809,7 +852,7 @@
                             <ItemsControl.ItemTemplate>
                               <DataTemplate>
                                 <DockPanel Margin="0,0,0,6">
-                                  <Button DockPanel.Dock="Right" Content="&#xE74D;" ToolTip="Remove the variable" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0"
+                                  <Button DockPanel.Dock="Right" local:AppButton.Icon="Trash" ToolTip="Remove the variable" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0"
                                           Command="{Binding DataContext.RemoveManualCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
                                   <Grid>
                                     <Grid.ColumnDefinitions>
@@ -896,6 +939,7 @@
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="Local environments" Style="{StaticResource SectionTitle}" />
               <Border Style="{StaticResource ConfigBadge}"><TextBlock Style="{StaticResource ConfigBadgeText}" /></Border>
+              <Border Style="{StaticResource ChangedBadge}" Visibility="{Binding EnvironmentsChangedVisibility}"><TextBlock Style="{StaticResource ChangedBadgeText}" /></Border>
             </StackPanel>
             <TextBlock Text="Each environment is a column of the app, with the repositories ticked here." Style="{StaticResource SectionHint}" />
             <local:FlashCard Kind="Info" Margin="0,0,0,14">
@@ -943,7 +987,7 @@
                         <TextBox Grid.Column="2" Text="{Binding Root, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
                         <CheckBox Grid.Column="3" IsChecked="{Binding ProtectedDatabase}" Style="{StaticResource Switch}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                   ToolTip="Protected database: migrations are read but not applied and the schema is not altered" />
-                        <Button Grid.Column="4" Content="&#xE74D;" ToolTip="Remove the environment (the folders on disk stay)" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0"
+                        <Button Grid.Column="4" local:AppButton.Icon="Trash" ToolTip="Remove the environment (the folders on disk stay)" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0"
                                 Command="{Binding DataContext.RemoveEnvironmentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                       </Grid>
                     </DataTemplate>
@@ -961,6 +1005,7 @@
             <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
               <TextBlock Text="Docker environments" Style="{StaticResource SectionTitle}" />
               <Border Style="{StaticResource ConfigBadge}"><TextBlock Style="{StaticResource ConfigBadgeText}" /></Border>
+              <Border Style="{StaticResource ChangedBadge}" Visibility="{Binding DockerChangedVisibility}"><TextBlock Style="{StaticResource ChangedBadgeText}" /></Border>
             </StackPanel>
             <local:FlashCard Kind="Info" Margin="0,0,0,14">
               <TextBlock TextWrapping="Wrap" Text="A Docker environment is disposable: it is created from the “+” next to the environment numbers in the header. Each repository is a worktree created from its source clone; api, web and database run in containers; variables and local files come from the model environment. Shared settings are here: the rest lives in the Docker, Env and Seed groups of each card in the Repositories tab." />
@@ -976,13 +1021,13 @@
                   <StackPanel Style="{StaticResource FormField}" Margin="0,0,14,0">
                     <local:FieldLabel Text="Worktree folder" LockText="{Binding DockerGlobalToolTip}"
                                       Info="Contains the Docker environments' worktrees. Full path." />
-                    <TextBox Text="{Binding Draft.Docker.WorktreeRoot, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding HasDockerEnvironments}" />
+                    <TextBox Text="{Binding DockerWorktreeRoot, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding HasDockerEnvironments}" />
                     <TextBlock Text="{Binding WorktreeRootHint}" Style="{StaticResource PreferenceHint}" Margin="2,3,0,0" />
                   </StackPanel>
                   <StackPanel Grid.Column="1" Style="{StaticResource FormField}" Margin="0,0,14,0">
                     <local:FieldLabel Text="Database port base" LockText="{Binding DockerGlobalToolTip}"
                                       Info="Environment N's database answers on the PC at port base + N; the seed's temporary container uses the base." />
-                    <TextBox Text="{Binding Draft.Docker.DatabasePortBase, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding HasDockerEnvironments}" />
+                    <TextBox Text="{Binding DockerDatabasePortBase, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding HasDockerEnvironments}" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" Style="{StaticResource FormField}" Margin="0">
                     <local:FieldLabel Text="Model environment"
@@ -1002,7 +1047,7 @@
                       Command="{Binding RefreshCommand}"
                       ToolTip="Reload the seed (with git fetch of the source clone) and the Docker disk space"
                       Style="{StaticResource IconButton}"
-                      Content="&#xE72C;" />
+                      local:AppButton.Icon="Refresh" />
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="Database seed" Style="{StaticResource SectionTitle}" />
                 <Border Margin="10,1,0,0" ToolTip="Migrations of the development branch missing from the seed: “Align seed” adds them.">
@@ -1102,6 +1147,7 @@
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="Tunnel pool" Style="{StaticResource SectionTitle}" />
               <Border Style="{StaticResource ConfigBadge}"><TextBlock Style="{StaticResource ConfigBadgeText}" /></Border>
+              <Border Style="{StaticResource ChangedBadge}" Visibility="{Binding DataContext.TunnelsChangedVisibility, RelativeSource={RelativeSource AncestorType=UserControl}}"><TextBlock Style="{StaticResource ChangedBadgeText}" /></Border>
             </StackPanel>
             <TextBlock Text="The dev tunnels used to share environments outside the PC." Style="{StaticResource SectionHint}" />
             <local:FlashCard Kind="Info" Margin="0,0,0,14">
@@ -1168,7 +1214,7 @@
                       Command="{Binding RefreshCommand}"
                       ToolTip="Check again what is installed"
                       Style="{StaticResource IconButton}"
-                      Content="&#xE72C;" />
+                      local:AppButton.Icon="Refresh" />
               <TextBlock Text="External programs" Style="{StaticResource SectionTitle}" />
             </DockPanel>
             <TextBlock Text="The app uses them but does not install them by itself. “Install” opens a console with winget, where you choose and confirm; once installed, press “Check again” above." Style="{StaticResource SectionHint}" />
@@ -1216,7 +1262,7 @@
                           Command="{Binding CopyMcpPathCommand}"
                           ToolTip="Copy the path of the server exe"
                           Style="{StaticResource IconButton}"
-                          Content="&#xE8C8;" />
+                          local:AppButton.Icon="Copy" />
                   <TextBlock Text="{Binding McpPath}" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis" ToolTip="{Binding McpPath}" VerticalAlignment="Center" />
                 </DockPanel>
                 <Button HorizontalAlignment="Left"
@@ -1253,6 +1299,7 @@
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="DevOps" Style="{StaticResource SectionTitle}" />
               <Border Style="{StaticResource ConfigBadge}"><TextBlock Style="{StaticResource ConfigBadgeText}" /></Border>
+              <Border Style="{StaticResource ChangedBadge}" Visibility="{Binding DevOpsChangedVisibility}"><TextBlock Style="{StaticResource ChangedBadgeText}" /></Border>
             </StackPanel>
             <TextBlock Text="The service that hosts repositories, pull requests and work items: it feeds the pull requests panel. Leave the URL empty to not use it." Style="{StaticResource SectionHint}" />
             <local:FieldLabel Text="Provider" Info="For now only Azure DevOps can be connected. GitHub and GitLab are in preview: their cards show what will be needed, but they cannot be chosen yet." />
@@ -1269,7 +1316,11 @@
             </StackPanel>
             <Border Style="{StaticResource FormCard}">
               <StackPanel>
-                <TextBlock Text="Azure DevOps" Style="{StaticResource ProviderTitle}" Margin="0,0,0,10" />
+                <DockPanel Margin="0,0,0,10">
+                  <CheckBox DockPanel.Dock="Right" IsChecked="{Binding AzureEnabled}" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                            ToolTip="Turned off, nothing is read from Azure DevOps and the app hides the notifications, pull request and story points buttons. URL, project and PAT stay as they are." />
+                  <TextBlock Text="Azure DevOps" Style="{StaticResource ProviderTitle}" Margin="0" />
+                </DockPanel>
                 <Grid>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="2*" />
@@ -1277,11 +1328,11 @@
                   </Grid.ColumnDefinitions>
                   <StackPanel Style="{StaticResource FormField}">
                     <local:FieldLabel Text="Collection URL" Info="The URL of the collection or organization, e.g. https://server/tfs/Collection or https://dev.azure.com/org." />
-                    <TextBox Text="{Binding Draft.AzureDevOps.CollectionUrl, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
+                    <TextBox Text="{Binding AzureCollectionUrl, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
                   </StackPanel>
                   <StackPanel Grid.Column="1" Style="{StaticResource FormField}" Margin="0,0,0,14">
                     <local:FieldLabel Text="Project" Info="The Azure DevOps project name. Always required when the URL is filled in." />
-                    <TextBox Text="{Binding Draft.AzureDevOps.Project, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBox Text="{Binding AzureProject, UpdateSourceTrigger=PropertyChanged}" />
                   </StackPanel>
                 </Grid>
                 <local:FieldLabel Text="Authentication" Info="Windows user: the user running the app is used, with no secrets to keep. PAT: a personal access token, which Save encrypts with your Windows user; only you can read it, on this PC." />
@@ -1351,5 +1402,5 @@
         </StackPanel>
       </ScrollViewer>
     </DockPanel>
-  </Border>
+  </local:PanelShell>
 </UserControl>

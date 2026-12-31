@@ -26,10 +26,28 @@ public sealed partial class SetupViewModel : ObservableObject
 
     private readonly Func<string?> restart;
 
-    // The seed.path values of config.json when opened (and after every Save): they tell whether
-    // "Align seed" changed them while the setup was open.
+    // The seed.path values of config.json that the fields started from: the opening ones, those of every
+    // Save and those "Align seed" put in an untouched field. They tell whether the user changed a path.
     private readonly Dictionary<string, string> openedSeedPaths = new(StringComparer.OrdinalIgnoreCase);
     private AppConfiguration draft;
+
+    // config.json as it is on disk, in the shape the fields return it from Collect (a null list read from
+    // the file comes back empty): “Discard changes” puts it back in the fields. It follows each Save, and
+    // the actions that write config.json at once while the setup is open (see SavedOutsideDraft).
+    private AppConfiguration saved;
+
+    // The sections of `saved`, which the fields are compared with to tell what is not saved yet.
+    private SetupSections baseline;
+
+    // A Save that wrote the file without restarting (pool tunnels created, clones to retry) leaves the
+    // restart for the next press: the button stays even with no field left to change.
+    private bool restartPending;
+    private bool rootChanged;
+    private bool catalogChanged;
+    private bool environmentsChanged;
+    private bool dockerChanged;
+    private bool tunnelsChanged;
+    private bool devOpsChanged;
     private string root = string.Empty;
     private string newPat = string.Empty;
     private string errorsText = string.Empty;
@@ -44,6 +62,8 @@ public sealed partial class SetupViewModel : ObservableObject
         this.restart = restart;
         this.notice = notice ?? string.Empty;
         draft = Clone(current);
+        saved = Clone(current);
+        baseline = SectionsOf(saved);
         RememberSeedPaths(ConfigurationFiles.TryLoad(out _));
 
         SaveCommand = new AsyncCommand(SaveAsync);
@@ -69,6 +89,7 @@ public sealed partial class SetupViewModel : ObservableObject
         OpenExeFolderCommand = new RelayCommand(_ => Browser.OpenFolder(AppContext.BaseDirectory));
 
         LoadDraft();
+        CaptureBaseline();
     }
 
     /// <summary>Docker environments exist: the global fields that would move them (worktrees, database ports) are read-only.</summary>
@@ -116,6 +137,9 @@ public sealed partial class SetupViewModel : ObservableObject
                     {
                         PoolTunnels.Add(new PoolTunnelEditor(new PoolTunnelConfiguration { Description = tunnel.Description, Label = tunnel.Label }, Revalidate));
                     }
+
+                    SavedOutsideDraft(file => file.TunnelPool.Tunnels = [.. ActiveConfiguration.Current.TunnelPool.Tunnels
+                        .Select(t => new PoolTunnelConfiguration { Description = t.Description, Label = t.Label })]);
                 };
                 value.SeedPathChanged = (repositoryId, path) =>
                 {
@@ -124,7 +148,16 @@ public sealed partial class SetupViewModel : ObservableObject
                         && string.Equals(editor.SeedPath, opened, StringComparison.OrdinalIgnoreCase))
                     {
                         editor.SeedPath = path;
+                        openedSeedPaths[repositoryId] = path;
                     }
+
+                    SavedOutsideDraft(file =>
+                    {
+                        if (file.Repository(repositoryId)?.Seed is { } seed)
+                        {
+                            seed.Path = path;
+                        }
+                    });
                 };
             }
         }
@@ -133,6 +166,15 @@ public sealed partial class SetupViewModel : ObservableObject
     /// <summary>The pool tunnels, matched by Description and created on Save if the account does not have them.</summary>
     public ObservableCollection<PoolTunnelEditor> PoolTunnels { get; } = [];
 
+
+    // An action wrote config.json without going through Save: what it wrote is already safe on disk, so
+    // it is not an unsaved change, and “Discard changes” must not take it back.
+    private void SavedOutsideDraft(Action<AppConfiguration> write)
+    {
+        write(saved);
+        baseline = SectionsOf(saved);
+        Revalidate();
+    }
 
     private void RememberSeedPaths(AppConfiguration? file)
     {
@@ -167,6 +209,56 @@ public sealed partial class SetupViewModel : ObservableObject
         }
     }
 
+    // The fields below used to bind straight to Draft: the configuration changed without the ViewModel
+    // knowing, and the “not saved” tag of their section depended on the panel catching the right UI
+    // event. They go through here like every other field, so each change is seen where it happens.
+
+    /// <summary>The folder that holds the worktrees of Docker environments; empty means the default one.</summary>
+    public string DockerWorktreeRoot
+    {
+        get => draft.Docker.WorktreeRoot;
+        set => SetOnDraft(value ?? string.Empty, draft.Docker.WorktreeRoot, v => draft.Docker.WorktreeRoot = v);
+    }
+
+    /// <summary>Environment N's database answers on the PC at this port plus N.</summary>
+    public int DockerDatabasePortBase
+    {
+        get => draft.Docker.DatabasePortBase;
+        set => SetOnDraft(value, draft.Docker.DatabasePortBase, v => draft.Docker.DatabasePortBase = v);
+    }
+
+    /// <summary>The Azure DevOps integration is used: off, the fields below are kept but nothing is read.</summary>
+    public bool AzureEnabled
+    {
+        get => draft.AzureDevOps.Enabled;
+        set => SetOnDraft(value, draft.AzureDevOps.Enabled, v => draft.AzureDevOps.Enabled = v);
+    }
+
+    public string AzureCollectionUrl
+    {
+        get => draft.AzureDevOps.CollectionUrl;
+        set => SetOnDraft(value ?? string.Empty, draft.AzureDevOps.CollectionUrl, v => draft.AzureDevOps.CollectionUrl = v);
+    }
+
+    public string AzureProject
+    {
+        get => draft.AzureDevOps.Project;
+        set => SetOnDraft(value ?? string.Empty, draft.AzureDevOps.Project, v => draft.AzureDevOps.Project = v);
+    }
+
+    // Writes the draft and revalidates, which is also what refreshes the section's “not saved” tag.
+    private void SetOnDraft<T>(T value, T current, Action<T> write, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(value, current))
+        {
+            return;
+        }
+
+        write(value);
+        OnPropertyChanged(name);
+        Revalidate();
+    }
+
     /// <summary>The catalog, one card per repository: the order is that of the cards in the columns.</summary>
     public ObservableCollection<RepositoryCardEditor> Repositories { get; } = [];
 
@@ -183,6 +275,7 @@ public sealed partial class SetupViewModel : ObservableObject
             OnPropertyChanged();
             OnPropertyChanged(nameof(UsesWindows));
             OnPropertyChanged(nameof(PatVisibility));
+            Revalidate();
         }
     }
 
@@ -203,6 +296,7 @@ public sealed partial class SetupViewModel : ObservableObject
             if (SetProperty(ref newPat, value ?? string.Empty))
             {
                 OnPropertyChanged(nameof(PatHint));
+                Revalidate();
             }
         }
     }
@@ -275,6 +369,55 @@ public sealed partial class SetupViewModel : ObservableObject
 
     public string SaveText => Preview.Any(r => r.WillClone) ? "Save, clone and restart" : "Save and restart";
 
+    /// <summary>The tag beside the title of the “Where the clones live” section while its field differs from config.json.</summary>
+    public string RootChangedVisibility => Shown(rootChanged);
+
+    /// <summary>The tag of the “Repository catalog” section.</summary>
+    public string CatalogChangedVisibility => Shown(catalogChanged);
+
+    /// <summary>The tag of the “Local environments” section.</summary>
+    public string EnvironmentsChangedVisibility => Shown(environmentsChanged);
+
+    /// <summary>The tag of the “Docker environments” section.</summary>
+    public string DockerChangedVisibility => Shown(dockerChanged);
+
+    /// <summary>The tag of the “Tunnel pool” section.</summary>
+    public string TunnelsChangedVisibility => Shown(tunnelsChanged);
+
+    /// <summary>The tag of the “DevOps” section: a PAT typed and not yet saved counts as a change.</summary>
+    public string DevOpsChangedVisibility => Shown(devOpsChanged);
+
+    /// <summary>
+    /// “Save and restart” and “Discard changes”: they only show when pressing them would do something,
+    /// that is with fields still unsaved, folders to clone, or a restart left over from an earlier Save.
+    /// The preferences are not here: they write themselves and need no restart. In demo mode the setup
+    /// only changes preferences, so neither button has anything to do.
+    /// </summary>
+    public string PendingVisibility => Shown(
+        !AppSettings.Current.IsDemo && (HasUnsavedChanges || restartPending || Preview.Any(r => r.WillClone)));
+
+    /// <summary>The panel calls this when the demo is turned on or off while the setup is open.</summary>
+    public void DemoChanged() => OnPropertyChanged(nameof(PendingVisibility));
+
+    /// <summary>Some field no longer matches config.json: closing the setup now would lose it.</summary>
+    public bool HasUnsavedChanges => rootChanged || catalogChanged || environmentsChanged || dockerChanged || tunnelsChanged || devOpsChanged;
+
+    /// <summary>The names of the changed sections, as the closing confirmation lists them.</summary>
+    public IReadOnlyList<string> ChangedSections =>
+    [
+        .. new (bool Changed, string Name)[]
+        {
+            (rootChanged, "Where the clones live"),
+            (catalogChanged, "Repository catalog"),
+            (environmentsChanged, "Local environments"),
+            (dockerChanged, "Docker environments"),
+            (tunnelsChanged, "Tunnel pool"),
+            (devOpsChanged, "DevOps"),
+        }.Where(s => s.Changed).Select(s => s.Name),
+    ];
+
+    private static string Shown(bool on) => on ? "Visible" : "Collapsed";
+
     public ICommand SaveCommand { get; }
 
     public ICommand TestAzureCommand { get; }
@@ -316,6 +459,106 @@ public sealed partial class SetupViewModel : ObservableObject
         var configuration = Collect();
         ErrorsText = string.Join(Environment.NewLine, configuration.Validate().Select(e => $"• {e}"));
         WarningsText = string.Join(Environment.NewLine, configuration.Warnings().Select(w => $"• {w}"));
+        TrackChanges(configuration);
+    }
+
+    // What the fields hold against what config.json holds, one comparison per section of the setup. The
+    // Docker environments are left out: the setup does not show them, and Collect carries them over
+    // from the draft untouched.
+    private void TrackChanges(AppConfiguration configuration)
+    {
+        var now = SectionsOf(configuration);
+        rootChanged = !string.Equals(now.Root, baseline.Root, StringComparison.Ordinal);
+        catalogChanged = now.Catalog != baseline.Catalog;
+        environmentsChanged = now.Environments != baseline.Environments;
+        dockerChanged = now.Docker != baseline.Docker;
+        tunnelsChanged = now.Tunnels != baseline.Tunnels;
+        devOpsChanged = newPat.Length > 0 || now.DevOps != baseline.DevOps;
+
+        foreach (var name in new[]
+        {
+            nameof(RootChangedVisibility), nameof(CatalogChangedVisibility), nameof(EnvironmentsChangedVisibility),
+            nameof(DockerChangedVisibility), nameof(TunnelsChangedVisibility), nameof(DevOpsChangedVisibility),
+            nameof(PendingVisibility),
+        })
+        {
+            OnPropertyChanged(name);
+        }
+    }
+
+    // Called when the fields already hold the saved configuration: at the opening, after a Save and
+    // after “Discard changes”. An imported file is not a baseline: there everything is still to save.
+    private void CaptureBaseline()
+    {
+        saved = Clone(Collect());
+        baseline = SectionsOf(saved);
+        Revalidate();
+    }
+
+    private static SetupSections SectionsOf(AppConfiguration configuration) => new(
+        configuration.Root,
+        Json(ComparableCatalog(configuration.Repositories)),
+        Json(configuration.LocalEnvironments),
+        Json(configuration.Docker),
+        Json(configuration.TunnelPool),
+        Json(configuration.AzureDevOps));
+
+    // A field typed and then put back leaves the draft written differently with the same meaning: the
+    // type's default spelled out instead of left empty, or an empty section instead of none. The copy
+    // that is compared holds the values in force, the ones the fields show.
+    private static List<RepositoryConfiguration> ComparableCatalog(List<RepositoryConfiguration> repositories)
+    {
+        var catalog = System.Text.Json.JsonSerializer.Deserialize<List<RepositoryConfiguration>>(Json(repositories), ConfigurationFiles.Json) ?? [];
+        foreach (var repository in catalog)
+        {
+            repository.Setup = new SetupConfiguration { Command = repository.SetupCommand, Marker = repository.SetupMarker };
+            repository.Docker = new DockerServiceConfiguration
+            {
+                Compose = repository.DockerCompose,
+                Dockerfile = repository.DockerDockerfile,
+                Service = repository.DockerService,
+                PublishedPorts = [.. repository.DockerPublishedPorts],
+                FilesFallback = repository.Docker?.FilesFallback ?? string.Empty,
+                LocalFiles = repository.Docker?.LocalFiles ?? [],
+                Migrator = repository.Docker?.Migrator,
+            };
+
+            // The other engine's section stays in the draft after a change of type and back: the fields do not show it.
+            if (repository.Seed is { Kind: SeedKind.SqlServer } seed)
+            {
+                seed.PostgreSql = null;
+            }
+
+            if (repository.DevTunnel is { Ports.Count: 0 } tunnel)
+            {
+                tunnel.Ports = null;
+            }
+
+            if (repository.SourceClone is { Length: 0 })
+            {
+                repository.SourceClone = null;
+            }
+        }
+
+        return catalog;
+    }
+
+    private static string Json<T>(T value) => System.Text.Json.JsonSerializer.Serialize(value, ConfigurationFiles.Json);
+
+    /// <summary>The sections of the setup that end up in config.json, as text to compare.</summary>
+    private sealed record SetupSections(string Root, string Catalog, string Environments, string Docker, string Tunnels, string DevOps);
+
+    /// <summary>
+    /// Throws away what was typed and not saved: the fields go back to config.json as it is now. The
+    /// PAT box is cleared by the panel, which owns it.
+    /// </summary>
+    public void Revert()
+    {
+        Draft = Clone(saved);
+        RememberSeedPaths(saved);
+        LoadDraft();
+        CaptureBaseline();
+        Notice = "Unsaved changes discarded: the fields show the saved configuration again.";
     }
 
     private void LoadDraft()
@@ -344,6 +587,7 @@ public sealed partial class SetupViewModel : ObservableObject
         foreach (var name in new[]
         {
             nameof(Root), nameof(NewPat), nameof(PatHint), nameof(UsesPat), nameof(UsesWindows), nameof(PatVisibility),
+            nameof(DockerWorktreeRoot), nameof(DockerDatabasePortBase), nameof(AzureEnabled), nameof(AzureCollectionUrl), nameof(AzureProject),
             nameof(HasDockerEnvironments), nameof(IsDockerGlobalEditable), nameof(DockerGlobalToolTip), nameof(TemplateEnvironmentText), nameof(WorktreeRootHint),
         })
         {
@@ -657,8 +901,10 @@ public sealed partial class SetupViewModel : ObservableObject
             // The setup stays open if the restart is postponed: it restarts from what was written,
             // including the file's Docker entries and seed.path values.
             RememberSeedPaths(written);
+            restartPending = true;
             Draft = Clone(written!);
             LoadDraft();
+            CaptureBaseline();
             configuration = draft;
             NewPat = string.Empty;
             OnPropertyChanged(nameof(PatHint));

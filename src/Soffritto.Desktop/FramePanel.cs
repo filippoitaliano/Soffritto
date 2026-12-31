@@ -5,15 +5,17 @@ using System.Windows.Media;
 namespace Soffritto.Desktop;
 
 /// <summary>
-/// The two surfaces that lie on the window's frame, the top bar and the columns' container: a rounded
+/// The surfaces that lie on the window's frame, the top bar, the columns' container and the panels (PanelPage): a rounded
 /// face lighter than the frame with a thin line around it. Every colour comes from
 /// <see cref="Frame"/>, the title bar's colour, so it follows the theme and the Ctrl+T scenery by itself. The line has to stand out from both the frame and the face: darker than
 /// both by day, lighter than both at night.
 /// </summary>
-public sealed class FramePanel : Decorator
+public class FramePanel : Decorator
 {
-    // How far the face goes from the frame's colour towards white.
-    private const double LightLift = 0.8;
+    // How far the face goes from the frame's colour towards its light: the cards' ivory by day, so the
+    // bar does not look cold next to them, white at night.
+    private static readonly Color Ivory = Color.FromRgb(0xFF, 0xFD, 0xF7);
+    private const double LightLift = 0.92;
     private const double DarkLift = 0.11;
 
     public static readonly DependencyProperty PaddingProperty = DependencyProperty.Register(
@@ -89,7 +91,7 @@ public sealed class FramePanel : Decorator
     {
         var color = frame!.Color;
         var dark = ThemeManager.IsDark;
-        surface.Color = Mix(color, Colors.White, dark ? DarkLift : LightLift);
+        surface.Color = dark ? Mix(color, Colors.White, DarkLift) : Mix(color, Ivory, LightLift);
         line.Color = dark ? Mix(surface.Color, Colors.White, 0.14) : Mix(color, Colors.Black, 0.13);
     }
 

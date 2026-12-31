@@ -36,7 +36,8 @@ public static class DockerEnvironmentProvisioner
     /// <paramref name="onRegistered"/>), worktrees, Docker files, pool ports, env, guards,
     /// database from the seed with the branch's migrations, containers. It does not open the Compose
     /// Watch console: the caller does. After registration an error leaves the entry, which is removed by
-    /// destroying the environment. Error or null.
+    /// destroying the environment. Error or null. Every step goes to <see cref="EnvironmentLifecycle"/>:
+    /// after registration an error stays there, before it the record is removed (nothing to see).
     /// </summary>
     public static async Task<string?> CreateAsync(
         AppConfiguration c,
@@ -44,6 +45,49 @@ public static class DockerEnvironmentProvisioner
         Action<EnvironmentDefinition> onRegistered,
         Action<string> log,
         CancellationToken ct = default)
+    {
+        var tracker = EnvironmentLifecycle.Track(request.Number, LifecyclePhase.Creating);
+        var registered = false;
+        void Registered(EnvironmentDefinition definition)
+        {
+            registered = true;
+            onRegistered(definition);
+        }
+
+        string? error;
+        try
+        {
+            error = await CreateStepsAsync(c, request, Registered, log, tracker, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            EndTracker(tracker, registered, ex is OperationCanceledException ? "cancelled" : ex.Message);
+            throw;
+        }
+
+        EndTracker(tracker, registered, error);
+        return error;
+    }
+
+    private static void EndTracker(EnvironmentLifecycle.Tracker tracker, bool keepError, string? error)
+    {
+        if (error is not null && keepError)
+        {
+            tracker.Fail(error);
+        }
+        else if (tracker.Started)
+        {
+            tracker.Clear();
+        }
+    }
+
+    private static async Task<string?> CreateStepsAsync(
+        AppConfiguration c,
+        DockerCreateRequest request,
+        Action<EnvironmentDefinition> onRegistered,
+        Action<string> log,
+        EnvironmentLifecycle.Tracker tracker,
+        CancellationToken ct)
     {
         var number = request.Number;
 
@@ -111,6 +155,13 @@ public static class DockerEnvironmentProvisioner
             }
         }
 
+        // Steps: one per worktree (a part has none), the pool, and without the backend no database
+        // or migrations but the compose file's own migrator.
+        var withPool = request.PoolRepositories is { Count: > 0 };
+        var ownMigrator = backend is null ? slot.ComposeOwner!.Repository.Docker?.Migrator : null;
+        var steps = (backend is null ? 6 : 9) + entries.Count(e => !e.IsPart) + (withPool ? 1 : 0) + (ownMigrator is null ? 0 : 1);
+        tracker.Begin(steps, seed is { Path.Length: > 0 } ? "preparing the seed" : "checking the ports");
+
         // Without a seed file the slot database starts empty and the migrations build it.
         string? bak = null;
         if (seed is { Path.Length: > 0 })
@@ -135,6 +186,7 @@ public static class DockerEnvironmentProvisioner
         }
 
         // 3. Registration: before the worktrees, so a half-finished creation stays visible and destroyable.
+        tracker.Next("registering the environment in config.json");
         var registered = ConfigurationFiles.Update(
             file =>
             {
@@ -159,6 +211,7 @@ public static class DockerEnvironmentProvisioner
         // 4. Worktrees: one per clone, the parts live in their owner's.
         foreach (var entry in entries.Where(e => !e.IsPart))
         {
+            tracker.Next($"adding worktree {Path.GetFileName(entry.Path)}", entry.Path);
             var add = await SourceCloneRepository.AddWorktreeAsync(entry.Repository.SourceClone!, entry.Path, BranchOf(request, entry), log: log, ct: ct).ConfigureAwait(false);
             if (!add.Success)
             {
@@ -167,12 +220,18 @@ public static class DockerEnvironmentProvisioner
         }
 
         // 4b. Docker files the branch lacks, copied from the fallback and excluded from git.
+        tracker.Next("writing the Docker files");
         if (await ComposeRunner.EnsureSlotFilesAsync(working, slot, log, ct).ConfigureAwait(false) is { } filesError)
         {
             return filesError + leftover;
         }
 
         // 5. Pool ports.
+        if (withPool)
+        {
+            tracker.Next("assigning the pool ports");
+        }
+
         foreach (var id in request.PoolRepositories ?? [])
         {
             if (entries.FirstOrDefault(e => SameId(e.Id, id)) is not { } entry)
@@ -199,12 +258,14 @@ public static class DockerEnvironmentProvisioner
         }
 
         // 6. Env: the worktree file (only at creation and with Reset vars) and the containers' env_file.
+        tracker.Next("writing the env files");
         if (await WriteEnvAsync(working, slot, local: true, log, ct).ConfigureAwait(false) is { } envError)
         {
             return envError + leftover;
         }
 
         // 7. The backend worktree points to the slot database.
+        tracker.Next("preparing compose");
         if (backend is not null)
         {
             var probe = AppConfiguration.ToProbeOptions(backend);
@@ -225,12 +286,16 @@ public static class DockerEnvironmentProvisioner
         if (backend is null)
         {
             // The compose file's own services, its migrator first if it names one.
-            if (slot.ComposeOwner!.Repository.Docker?.Migrator is { } ownMigrator
-                && await RunMigratorAsync(slot, null, ownMigrator, log, ct).ConfigureAwait(false) is { } ownMigratorError)
+            if (ownMigrator is not null)
             {
-                return ownMigratorError + leftover;
+                tracker.Next("applying the branch migrations");
+                if (await RunMigratorAsync(slot, null, ownMigrator, log, ct).ConfigureAwait(false) is { } ownMigratorError)
+                {
+                    return ownMigratorError + leftover;
+                }
             }
 
+            tracker.Next("building and starting the containers");
             var services = await ComposeRunner.RunAsync(slot, "up -d --build", slot.HasContainerizedFrontend, log, ct: ct).ConfigureAwait(false);
             if (!services.Success)
             {
@@ -242,6 +307,7 @@ public static class DockerEnvironmentProvisioner
         }
 
         // 9. Database from the seed, then the branch migrations the seed lacks.
+        tracker.Next("starting the database");
         var db = await ComposeRunner.RunAsync(slot, $"up -d {slot.DatabaseService}", log: log, timeoutSeconds: 900, ct: ct).ConfigureAwait(false);
         if (!db.Success)
         {
@@ -259,6 +325,7 @@ public static class DockerEnvironmentProvisioner
             return $"container of service {slot.DatabaseService} not found{leftover}";
         }
 
+        tracker.Next(bak is null ? "creating the empty database" : "restoring the database from the seed");
         if (bak is null)
         {
             if (await provider.CreateEmptyAsync(dbContainer, slot.HostConnectionString, slot.DatabaseName, log, ct).ConfigureAwait(false) is { } createError)
@@ -271,6 +338,7 @@ public static class DockerEnvironmentProvisioner
             return restoreError + leftover;
         }
 
+        tracker.Next("applying the branch migrations");
         var migrations = backend.Docker?.Migrator is { } migrator
             ? await RunMigratorAsync(slot, backend, migrator, log, ct).ConfigureAwait(false)
             : await ApplyMigrationsAsync(slot, backend, log, ct).ConfigureAwait(false);
@@ -280,6 +348,7 @@ public static class DockerEnvironmentProvisioner
         }
 
         // 10. Api (and web) containers, with the build.
+        tracker.Next("building and starting the containers");
         var up = await ComposeRunner.RunAsync(slot, "up -d --build", slot.HasContainerizedFrontend, log, ct: ct).ConfigureAwait(false);
         if (!up.Success)
         {
@@ -355,16 +424,25 @@ public static class DockerEnvironmentProvisioner
     /// its own project only, its compose images removed, worktrees removed without --force, slot
     /// folder deleted, pool ports released, entry removed last (then
     /// <paramref name="onUnregistered"/>). The branches stay; the app deletes the note. Error or null.
+    /// With <paramref name="force"/>, after the person has seen the problems and accepted them, the
+    /// check is skipped and the worktrees are removed with --force: their uncommitted files are lost.
     /// </summary>
-    public static async Task<string?> DestroyAsync(AppConfiguration c, int number, Action<int> onUnregistered, Action<string> log, CancellationToken ct = default)
+    public static async Task<string?> DestroyAsync(AppConfiguration c, int number, Action<int> onUnregistered, Action<string> log, CancellationToken ct = default, bool force = false)
     {
-        var (ok, problems) = await CheckDestroyableAsync(c, number, ct).ConfigureAwait(false);
-        if (!ok)
+        if (c.Environment(number) is not { Kind: EnvironmentKind.Docker } environment)
         {
-            return $"environment {number} not destroyed: {string.Join("; ", problems)}";
+            return $"environment {number} is not a Docker environment";
         }
 
-        var environment = c.Environment(number)!;
+        if (!force)
+        {
+            var (ok, problems) = await CheckDestroyableAsync(c, number, ct).ConfigureAwait(false);
+            if (!ok)
+            {
+                return $"environment {number} not destroyed: {string.Join("; ", problems)}";
+            }
+        }
+
         var slot = DockerSlot.Of(c, environment);
         if (await ComposeRunner.CheckLabelAsync(slot, ct).ConfigureAwait(false) is { } labelError)
         {
@@ -377,7 +455,40 @@ public static class DockerEnvironmentProvisioner
             return resources;
         }
 
-        if (resources is null)
+        // From here on something gets removed: every step goes to EnvironmentLifecycle, and an error stays there.
+        var tracker = EnvironmentLifecycle.Track(number, LifecyclePhase.Destroying);
+        tracker.Begin(5 + slot.Repositories.Count(r => !r.IsPart), "stopping the containers");
+        string? error;
+        try
+        {
+            error = await DestroyStepsAsync(c, number, slot, resources is null, onUnregistered, log, tracker, ct, force).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            tracker.Fail(ex is OperationCanceledException ? "cancelled" : ex.Message);
+            throw;
+        }
+
+        if (error is not null)
+        {
+            tracker.Fail(error);
+        }
+
+        return error;
+    }
+
+    private static async Task<string?> DestroyStepsAsync(
+        AppConfiguration c,
+        int number,
+        DockerSlot slot,
+        bool nothingToStop,
+        Action<int> onUnregistered,
+        Action<string> log,
+        EnvironmentLifecycle.Tracker tracker,
+        CancellationToken ct,
+        bool force)
+    {
+        if (nothingToStop)
         {
             log($"project {slot.Project} has no containers or volumes: no down needed");
         }
@@ -397,11 +508,18 @@ public static class DockerEnvironmentProvisioner
 
         // The api and web images serve only this environment: a new environment with the
         // same number rebuilds them. Otherwise they would keep taking up Docker's disk.
+        tracker.Next("removing the images");
         var (images, imagesError) = await DockerMaintenance.ImagesOfProjectAsync(slot.Project, ct).ConfigureAwait(false);
         log(imagesError is null ? await DockerMaintenance.RemoveImagesAsync(images, ct).ConfigureAwait(false) : $"images not read, they stay: {imagesError}");
 
-        foreach (var entry in slot.Repositories.Where(r => !r.IsPart && Directory.Exists(r.Path)))
+        foreach (var entry in slot.Repositories.Where(r => !r.IsPart))
         {
+            tracker.Next($"removing worktree {Path.GetFileName(entry.Path)}", entry.Path);
+            if (!Directory.Exists(entry.Path))
+            {
+                continue;
+            }
+
             // Leftover of an interrupted Destroy: git already removed files and registration, not the folder.
             if (!GitDirectory.Exists(entry.Path) && IsEmptyFolder(entry.Path))
             {
@@ -419,12 +537,12 @@ public static class DockerEnvironmentProvisioner
                 continue;
             }
 
-            if (await WorktreeWrites.RestoreAsync(entry.Path, log, ct).ConfigureAwait(false) is { } restoreError)
+            if (!force && await WorktreeWrites.RestoreAsync(entry.Path, log, ct).ConfigureAwait(false) is { } restoreError)
             {
                 return $"worktree {entry.Path} not removed: {restoreError}; the entry of environment {number} stays";
             }
 
-            var remove = await SourceCloneRepository.RemoveWorktreeAsync(entry.Repository.SourceClone!, entry.Path, log, ct).ConfigureAwait(false);
+            var remove = await SourceCloneRepository.RemoveWorktreeAsync(entry.Repository.SourceClone!, entry.Path, log, ct, force).ConfigureAwait(false);
             if (!remove.Success)
             {
                 return $"worktree {entry.Path} not removed: {remove.GitError()}; the entry of environment {number} stays";
@@ -433,6 +551,7 @@ public static class DockerEnvironmentProvisioner
             log($"worktree {entry.Path} removed");
         }
 
+        tracker.Next("deleting the slot folder", slot.ComposeFolder);
         try
         {
             if (Directory.Exists(slot.ComposeFolder))
@@ -446,11 +565,13 @@ public static class DockerEnvironmentProvisioner
             return $"slot folder {slot.ComposeFolder} not deleted: {ex.Message}; the entry of environment {number} stays";
         }
 
+        tracker.Next("releasing the pool ports");
         if (await TunnelPool.ReleaseAsync(c, number, log, ct).ConfigureAwait(false) is { } poolError)
         {
             log($"not all pool ports were released, they stay in the panel: {poolError}");
         }
 
+        tracker.Next("removing the environment from config.json");
         var unregistered = ConfigurationFiles.Update(
             file => file.Environments.RemoveAll(e => e.Number == number && e.Kind == EnvironmentKind.Docker) > 0 ? null : $"environment {number} is no longer in config.json",
             ConfigurationFileFallback.Refuse);
@@ -459,6 +580,7 @@ public static class DockerEnvironmentProvisioner
             return $"entry of environment {number} not removed: {unregistered}";
         }
 
+        tracker.Clear();
         onUnregistered(number);
         log($"environment {number} destroyed; the branches stay in the source clones");
         return null;

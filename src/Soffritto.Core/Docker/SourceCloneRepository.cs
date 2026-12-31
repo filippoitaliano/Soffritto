@@ -154,10 +154,10 @@ public static class SourceCloneRepository
         => await LockedAsync(worktree, () => GitAsync(worktree, $"checkout --detach \"{commitish}\"", 300, ct, log), ct).ConfigureAwait(false);
 
     /// <summary>Removes a worktree without --force (git refuses if it is dirty), then prunes.</summary>
-    public static async Task<ProcessOutcome> RemoveWorktreeAsync(string bare, string path, Action<string>? log = null, CancellationToken ct = default)
+    public static async Task<ProcessOutcome> RemoveWorktreeAsync(string bare, string path, Action<string>? log = null, CancellationToken ct = default, bool force = false)
         => await LockedAsync(bare, async () =>
         {
-            var remove = await GitAsync(bare, $"worktree remove \"{path}\"", 300, ct, log).ConfigureAwait(false);
+            var remove = await GitAsync(bare, $"worktree remove {(force ? "--force " : string.Empty)}\"{path}\"", 300, ct, log).ConfigureAwait(false);
             if (remove.Success)
             {
                 await GitAsync(bare, "worktree prune", 60, ct).ConfigureAwait(false);

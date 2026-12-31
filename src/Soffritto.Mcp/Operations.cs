@@ -101,6 +101,7 @@ internal sealed class OperationView
             durationSeconds = (int)((finished ?? DateTimeOffset.Now) - Request.Started).TotalSeconds,
             error,
             result = outcome?.Result,
+            progress = Request.Kind == OperationCatalog.DockerCreate ? EnvironmentTools.LifecycleSection(Environment) : null,
             log = Tail(lines),
             nextStep = running ? $"call operation_status with operation = \"{Id}\" to follow it" : null,
         };

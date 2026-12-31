@@ -425,7 +425,7 @@ public sealed class PullRequestsViewModel : ObservableObject
 {
     private const string Approved = StatusBadge.OkColor;
     private const string Changes = StatusBadge.WarningColor;
-    private const string Neutral = StatusBadge.OffColor;
+    private const string Neutral = StatusBadge.NeutralColor;
 
     private bool isLoading;
     private string statusLine = string.Empty;
@@ -538,9 +538,10 @@ public sealed class PullRequestsViewModel : ObservableObject
     /// <summary>Dot next to the title when idle: green if the last read succeeded, red if it failed.</summary>
     public string StatusColor => errorLine.Length > 0 ? StatusBadge.ErrorColor : StatusBadge.OkColor;
 
-    public string CreatedEmptyVisibility => !isLoading && Created.Count == 0 ? "Visible" : "Collapsed";
+    // After a failed read the lists are empty but the data is not missing: the error on top says it.
+    public string CreatedEmptyVisibility => !isLoading && errorLine.Length == 0 && Created.Count == 0 ? "Visible" : "Collapsed";
 
-    public string ToReviewEmptyVisibility => !isLoading && ToReview.Count == 0 ? "Visible" : "Collapsed";
+    public string ToReviewEmptyVisibility => !isLoading && errorLine.Length == 0 && ToReview.Count == 0 ? "Visible" : "Collapsed";
 
     public async Task RefreshAsync()
     {

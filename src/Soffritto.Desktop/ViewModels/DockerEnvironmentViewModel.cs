@@ -42,7 +42,7 @@ public sealed class DockerEnvironmentViewModel : ObservableObject
 
     public string UnreachableVisibility => unreachableText.Length > 0 ? "Visible" : "Collapsed";
 
-    /// <summary>Container phase in words: “ready”, “off: ▷ to start”, “starting: db ready · api starting · web starting”.</summary>
+    /// <summary>Container phase in words: “ready”, “off”, “starting: db ready · api starting · web starting”.</summary>
     public string PhaseText { get => phaseText; private set => SetProperty(ref phaseText, value); }
 
     /// <summary>Containers starting: the environment dot pulses and the environment card shows moving stripes.</summary>

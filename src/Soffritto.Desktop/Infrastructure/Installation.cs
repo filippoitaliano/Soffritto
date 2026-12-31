@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.IO;
 using System.Reflection;
 using System.Text;
 using Soffritto.Presentation;
@@ -23,6 +25,35 @@ public static class Installation
     /// (ChildProcessJob) would close it right while it waits for that exit to install.
     /// </summary>
     public static IVelopackLocator Locator { get; } = new WindowsVelopackLocator(new DetachedProcess(), null);
+
+    /// <summary>
+    /// Another Soffritto.exe from the same folder is open. A launch that only brings it to the front must not
+    /// apply a downloaded update on startup: Update.exe would kill the copy in use, and closing one that has
+    /// been open for hours froze the whole machine.
+    /// </summary>
+    public static bool AnotherCopyRunning()
+    {
+        var self = Environment.ProcessPath;
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(self)))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (process.Id != Environment.ProcessId && string.Equals(process.MainModule?.FileName, self, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+                catch
+                {
+                    // A copy that is closing, or that runs elevated, does not expose its path.
+                }
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>First launch after the Setup.exe: the setup opens on the Components tab.</summary>
     public static bool IsFirstRun { get; set; }

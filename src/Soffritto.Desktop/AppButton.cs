@@ -4,11 +4,28 @@ using System.Windows.Media;
 namespace Soffritto.Desktop;
 
 /// <summary>
-/// The label of the buttons in the header's app row (AppButton style): the button's Content is
-/// the glyph, and the pill colour lives in the Tag.
+/// What a button adds to the standard one: its icon, for every button style (IconButton, TextButton, AppButton
+/// and LaneActionButton), and the label of the header's app row (AppButton style), whose pill colour
+/// lives in the Tag.
 /// </summary>
 public static class AppButton
 {
+    /// <summary>The icon, by name: the button's template draws it (<see cref="Desktop.Icon"/>), before the text if there is one.</summary>
+    public static readonly DependencyProperty IconProperty = DependencyProperty.RegisterAttached(
+        "Icon", typeof(IconName), typeof(AppButton), new PropertyMetadata(IconName.None));
+
+    public static IconName GetIcon(DependencyObject element) => (IconName)element.GetValue(IconProperty);
+
+    public static void SetIcon(DependencyObject element, IconName value) => element.SetValue(IconProperty, value);
+
+    /// <summary>The size of the icon in the AppButton style, whose TV variant has its own.</summary>
+    public static readonly DependencyProperty IconSizeProperty = DependencyProperty.RegisterAttached(
+        "IconSize", typeof(double), typeof(AppButton), new PropertyMetadata(16.0));
+
+    public static double GetIconSize(DependencyObject element) => (double)element.GetValue(IconSizeProperty);
+
+    public static void SetIconSize(DependencyObject element, double value) => element.SetValue(IconSizeProperty, value);
+
     public static readonly DependencyProperty LabelProperty = DependencyProperty.RegisterAttached(
         "Label", typeof(string), typeof(AppButton), new PropertyMetadata(string.Empty));
 

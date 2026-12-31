@@ -170,7 +170,7 @@ internal sealed class DockerReadiness(DockerSlot slot)
         var up = services.Where(s => s.State != ServiceState.Off).ToList();
         if (up.Count == 0)
         {
-            return new Snapshot(Phase.Off, services, "off: ▷ to start", databaseName is null ? null : new("Database off", DatabaseOfflineKind.Stopped));
+            return new Snapshot(Phase.Off, services, "off", databaseName is null ? null : new("Database off", DatabaseOfflineKind.Stopped));
         }
 
         // Without a database of Soffritto's there are no migrations to read: no offline state.

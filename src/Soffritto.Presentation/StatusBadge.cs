@@ -3,7 +3,9 @@ namespace Soffritto.Presentation;
 // Status dot colors, the same for every dot in the VSIX and the app: soft tints, like
 // the header icons (Animal Crossing style), readable on both light and dark themes.
 // Green all good (running, up to date, approved), orange needs attention, red error, blue in
-// progress (it pulses in the app: StatusDot), grey off or waiting. Dots only: text on the
+// progress (it pulses in the app: StatusDot), grey off or waiting (in the app
+// almost invisible, with just “Idle” in the tooltip: StatusDot); the neutral grey goes with a message
+// to read. Dots only: text on the
 // theme background needs more contrast (see MigrationColors).
 public static class StatusBadge
 {
@@ -12,6 +14,7 @@ public static class StatusBadge
     public const string ErrorColor = "#E76F6F";
     public const string InfoColor = "#5AA9E6";
     public const string OffColor = "#B8B8B8";
+    public const string NeutralColor = "#A8A8A8";
 }
 
 /// <summary>Status labels of a migration, as they appear next to its name.</summary>

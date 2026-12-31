@@ -22,4 +22,22 @@ public sealed class DialogPrompt : IUserPrompt
             return false;
         }
     }
+
+    /// <summary>Shows <paramref name="notice"/> with only the close button and waits for it to be closed.</summary>
+    public async Task InformAsync(Confirmation notice, CancellationToken cancellationToken)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
+        try
+        {
+            await dispatcher.InvokeAsync(() => ConfirmDialog.Inform(Application.Current?.MainWindow, notice));
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
 }

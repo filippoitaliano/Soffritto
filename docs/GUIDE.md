@@ -318,9 +318,22 @@ the note, “Reset vars” and “Destroy” (see “Docker environments”). Th
 together with the repository cards, so it always stays aligned with its column. A hidden column
 disappears completely from the grid, and the state survives a restart. In the window header, next
 to the app buttons, there is a chip per environment (number and dot, the activity in the
-tooltip): it stays visible even when scrolling horizontally. Clicking a chip shows or hides the
+tooltip): it stays visible wherever the columns are moved. Clicking a chip shows or hides the
 column, and showing it brings it into view; a hidden column has the crossed-out eye on its chip.
 After the chips, the “+” opens the “New Docker environment” panel.
+
+The panels (pull requests, notifications, Pomodoro, “New Docker environment”, Updates and the
+Setup) open in the centre of the window, which dims a little behind them, title bar included. Dragging the header or an empty
+spot moves a panel, and dragging an edge or a corner resizes it (Updates, a few lines, has a fixed
+size). Place and size last until the panel closes: at the next opening it is back in the centre at
+its initial size.
+
+Each of them also shrinks to a small square, with the button next to its X: see-through, without header or
+scroll bars, in the bottom right corner, side by side with the other squares. It shows the top of the panel's content
+(the Pomodoro, its whole page zoomed out). With the mouse over it, it grows and becomes opaque; a click, or
+the button that opens the panel, brings it back where it was with what was typed in it. While it is small the
+other panels open and close as usual, and Esc or a click elsewhere leave it there.
+
 Every port is a pill with the number in a grey badge and the public host without `https://`: a
 click anywhere on the pill copies the URL. Whether it responds is told by the host dot: the pill
 writes “no response” in red only when that port's HTTP probe got no response.
@@ -336,10 +349,18 @@ the right acts as the signal: a click on a port copies the URL, a click on a mig
 `dotnet ef database update` up to it, with confirmation. With more actions each one has its own
 round button on the right.
 
-Every open column is 550 px wide, always: with few columns the leftover space stays empty on the
-right, and when the open columns do not fit in the window a horizontal scroll bar appears, which
-moves the columns with their environment cards. Holding the left button on the background between
-the cards and dragging scrolls the columns in both directions. Hidden columns take no space.
+Every open column is 550 px wide, always, and hidden columns take no space. The columns lie on a canvas without
+borders (`ZoomCanvas`), which opens at 100% with the first column in the top left corner:
+
+- **move**: drag the background between the cards with the left button, or anything with the middle one. The
+  wheel moves up and down, Shift + wheel sideways. A piece of the columns always stays in view;
+- **zoom**: Ctrl + wheel (or a touchpad's pinch) around the mouse, Ctrl++ and Ctrl+-, from 25% to 200%. The page's
+  dots follow;
+- **buttons at the bottom left**: zoom out, zoom in, show all the environments, back to the initial view (Ctrl+0);
+- **double click** on the background between the cards: shows all the environments, the next one goes back to
+  the initial view, and so on in turn.
+
+Zoom and position are not remembered: every launch starts from the initial view.
 
 Ctrl+G brings up a pixel-art kitten that strolls along the bottom edge of the columns' container or
 stops to wag its tail, doze and send hearts; pressing Ctrl+G again makes it disappear. It does not
@@ -380,7 +401,7 @@ preferences: Save, Import and the tabs with actions on configuration, Docker and
 locked for as long as the demo lasts. The demo works on a machine without clones, without a
 network and without the DevOps service. The kitten, if
 visible, comments on the fake alerts; Windows notifications stay quiet and on the way back report
-the news from the real environments. Pressing Ctrl+D again goes back to the real environments,
+the news from the real environments. Pressing Ctrl+D again, or clicking the “Demo” chip in the header, goes back to the real environments,
 which in the meantime have kept reading themselves; the frontend previews start over.
 
 At the bottom of every column is the preview of the environment's frontend, in a 16:9 frame usable
@@ -464,7 +485,8 @@ Next to the name of every repository, in its card:
 - **Stop** closes the console and its whole process tree, or the recognised processes if they
   were started some other way (for example Kestrel started from Visual Studio).
 - The **dot** shows the state: green running, orange console open but process not (yet) active
-  (build, install, or ended with an error readable in the console), grey stopped. The tunnel
+  (build, install, or ended with an error readable in the console), a barely visible grey when
+  stopped (“Idle” in the tooltip). The tunnel
   host dot sits in the card's tunnel section and is described in “Dev tunnel pool”.
 
 The setup command and its marker are set per repository in `setup` (`command`, `marker`), from
@@ -540,15 +562,23 @@ steps of one action read as a single one.
 
 Grey text is for the normal state of the work; errors go in the card's red FlashCard. Migrations
 not read stay collapsed, with no text: the dot is grey and pulses while the database starts, grey
-while it is off, red when it is down or unreachable, and its tooltip says why. A database down, a
+while it is off, red when it is down or unreachable, and when red its tooltip says why. A database down, a
 connection error, a git error and a dev tunnel that cannot be read also go in the FlashCard.
 
 The only grey line of a card is the one under the repository, with the git state (“working tree
 clean”, untracked files, the upstream warning): it is read all the time. The other sections have
 no hint text: the migrations' notes (protected database, file names, out-of-order) are in their dot's
-tooltip, why a dev tunnel is not read or not shared is in its dot's tooltip, and a log's line count
-is in its title's tooltip. A section opened with nothing inside shows a small, thin Greek key in
-the middle, in the colour of the card border.
+tooltip, and a log's line count is in its title's tooltip. A grey dot means nothing is going on: it is almost
+invisible and its tooltip is always just “Idle”.
+
+When there is nothing to show, the choice between a text and the ornament follows one rule:
+
+- **a text** where it tells something: it explains, reassures or suggests what to do. So do the empty
+  logs and the Playwright preview without a browser;
+- **the Greek key** (`GreekKey`), small and thin in the middle, in the colour of the card border,
+  where the data is simply not there, with no problem and no sensible hint to give: a section opened
+  with nothing inside, the notifications panel with nothing to read and the empty lists of the PR panel
+  (the line next to their title already says so).
 
 **Work on the environment.** A PR panel card shows in a blue tag (“Env 1”, “Env 1, 3”) the environments that sit exactly on
 its PRs' branches, the other repositories on `dev`: the state “Open in” leaves. The environment
@@ -958,17 +988,18 @@ re-reads them when the database comes back.
 
 ### Destruction
 
-“Destroy” first checks, without changing anything, that no worktree has code to lose:
-modified or untracked files, a git operation half done, commits that are on no remote. A file
-that is still exactly as Soffritto wrote it, like an env file the branch versions, does not
-count: “Destroy” puts it back as git has it before removing the worktree. The same file with
-changes made by hand, before or after Soffritto wrote it, does count. Then it
-asks for confirmation with the summary and, in order, closes the watch, runs
+“Destroy” first checks, without changing anything, that no worktree has code to lose: modified
+or untracked files, a git operation half done, commits that are on no remote. A file that is
+still exactly as Soffritto wrote it, like an env file the branch versions, does not count:
+“Destroy” puts it back as git has it before removing the worktree. The same file with changes
+made by hand, before or after Soffritto wrote it, does count. Then it asks for confirmation with
+the summary; if there is work to lose, the confirmation lists it and the button becomes “Destroy
+anyway”, which removes the worktrees with `--force`. Then, in order, it closes the watch, runs
 `docker compose down -v --remove-orphans` for the environment's project only, removes the images
-built by its compose (`<project>-<service>`, that is api and web), removes the worktrees without
-`--force`, deletes the slot folder with the env_files, releases the pool ports and removes the
-entry from `config.json`, which closes the column, and finally deletes the environment note. The
-branches in the source clones remain.
+built by its compose (`<project>-<service>`, that is api and web), removes the worktrees
+(without `--force`, unless you chose “Destroy anyway”), deletes the slot folder with the
+env_files, releases the pool ports and removes the entry from `config.json`, which closes the
+column, and finally deletes the environment note. The branches in the source clones remain.
 
 ### Database seed
 

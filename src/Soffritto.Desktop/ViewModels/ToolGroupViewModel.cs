@@ -11,14 +11,11 @@ public sealed class ToolGroupViewModel : ObservableObject
     private string stateToolTip = string.Empty;
     private bool canStop;
     private bool toggleEnabled;
-    private string toggleGlyph = PlayGlyph;
+    private IconName toggleIcon = IconName.Play;
     private string toggleToolTip = string.Empty;
     private bool sideEnabled;
     private string sideToolTip = string.Empty;
-
-    // Segoe Fluent Icons glyphs for start (Play) and stop (Stop).
-    private const string PlayGlyph = "";
-    private const string StopGlyph = "";
+    private bool available = true;
 
     public ToolGroupViewModel(string openText, string openToolTip)
     {
@@ -31,6 +28,27 @@ public sealed class ToolGroupViewModel : ObservableObject
             (canStop ? StopCommand : StartCommand)?.Execute(null);
             return Task.CompletedTask;
         });
+    }
+
+    /// <summary>
+    /// False when the repository's folder is not there (<see cref="ViewBuilder.FolderMissing"/>): every tool of
+    /// the group runs inside that folder, so no button of the group is shown.
+    /// </summary>
+    public bool Available
+    {
+        get => available;
+        set
+        {
+            if (SetProperty(ref available, value))
+            {
+                OnPropertyChanged(nameof(OpenVisibility));
+                OnPropertyChanged(nameof(ToggleVisibility));
+                OnPropertyChanged(nameof(SetupVisibility));
+                OnPropertyChanged(nameof(ExtraVisibility));
+                OnPropertyChanged(nameof(SideIconVisibility));
+                OnPropertyChanged(nameof(SideTextVisibility));
+            }
+        }
     }
 
     public string OpenText { get; }
@@ -46,14 +64,14 @@ public sealed class ToolGroupViewModel : ObservableObject
     /// <summary>False for repositories that start nothing (generic ones): there is no start/stop button.</summary>
     public bool HasToggle { get; set; } = true;
 
-    public string ToggleVisibility => HasToggle ? "Visible" : "Collapsed";
+    public string ToggleVisibility => Available && HasToggle ? "Visible" : "Collapsed";
 
     /// <summary>The repository's setup command (e.g. installing its dependencies): the button is there only when it is set.</summary>
     public ICommand? SetupCommand { get; set; }
 
     public string SetupToolTip { get; set; } = string.Empty;
 
-    public string SetupVisibility => SetupCommand is null ? "Collapsed" : "Visible";
+    public string SetupVisibility => Available && SetupCommand is not null ? "Visible" : "Collapsed";
 
     /// <summary>An extra command of the repository (genapi in the frontend): the button is there only when it is set.</summary>
     public ICommand? ExtraCommand { get; set; }
@@ -62,21 +80,23 @@ public sealed class ToolGroupViewModel : ObservableObject
 
     public string ExtraToolTip { get; set; } = string.Empty;
 
-    public string ExtraVisibility => ExtraCommand is null ? "Collapsed" : "Visible";
+    public string ExtraVisibility => Available && ExtraCommand is not null ? "Visible" : "Collapsed";
 
     /// <summary>
     /// An extra action (localhost in the frontend, the Metro bundler in the app): the button is there only
-    /// when it is set, as an icon with <see cref="SideGlyph"/> or as text with <see cref="SideText"/>.
+    /// when it is set, as an icon with <see cref="SideIcon"/> or as text with <see cref="SideText"/>.
     /// </summary>
     public ICommand? SideCommand { get; set; }
 
-    public string SideGlyph { get; set; } = string.Empty;
+    public IconName SideIcon { get; set; }
 
     public string SideText { get; set; } = string.Empty;
 
-    public string SideIconVisibility => SideCommand is not null && SideText.Length == 0 ? "Visible" : "Collapsed";
+    public string OpenVisibility => Available ? "Visible" : "Collapsed";
 
-    public string SideTextVisibility => SideCommand is not null && SideText.Length > 0 ? "Visible" : "Collapsed";
+    public string SideIconVisibility => Available && SideCommand is not null && SideText.Length == 0 ? "Visible" : "Collapsed";
+
+    public string SideTextVisibility => Available && SideCommand is not null && SideText.Length > 0 ? "Visible" : "Collapsed";
 
     public bool SideEnabled { get => sideEnabled; private set => SetProperty(ref sideEnabled, value); }
 
@@ -96,7 +116,7 @@ public sealed class ToolGroupViewModel : ObservableObject
 
     public bool ToggleEnabled { get => toggleEnabled; private set => SetProperty(ref toggleEnabled, value); }
 
-    public string ToggleGlyph { get => toggleGlyph; private set => SetProperty(ref toggleGlyph, value); }
+    public IconName ToggleIcon { get => toggleIcon; private set => SetProperty(ref toggleIcon, value); }
 
     public string ToggleToolTip { get => toggleToolTip; private set => SetProperty(ref toggleToolTip, value); }
 
@@ -108,7 +128,7 @@ public sealed class ToolGroupViewModel : ObservableObject
     {
         IsStop = canStop;
         ToggleEnabled = canStop || canStart;
-        ToggleGlyph = canStop ? StopGlyph : PlayGlyph;
+        ToggleIcon = canStop ? IconName.Stop : IconName.Play;
         ToggleToolTip = canStop ? stopToolTip ?? "Stop (closes the console and all child processes)" : startToolTip;
     }
 

@@ -18,11 +18,11 @@ public static class LaneTags
         => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 }
 
-/// <summary>An action of a <see cref="Lane"/>: Segoe Fluent Icons glyph, command, tooltip and enabled state.</summary>
+/// <summary>An action of a <see cref="Lane"/>: icon, command, tooltip and enabled state.</summary>
 public sealed class LaneAction : Freezable
 {
-    public static readonly DependencyProperty GlyphProperty = DependencyProperty.Register(
-        nameof(Glyph), typeof(string), typeof(LaneAction), new PropertyMetadata(string.Empty));
+    public static readonly DependencyProperty IconProperty = DependencyProperty.Register(
+        nameof(Icon), typeof(IconName), typeof(LaneAction), new PropertyMetadata(IconName.None));
 
     public static readonly DependencyProperty CommandProperty = DependencyProperty.Register(
         nameof(Command), typeof(ICommand), typeof(LaneAction));
@@ -33,7 +33,7 @@ public sealed class LaneAction : Freezable
     public static readonly DependencyProperty IsEnabledProperty = DependencyProperty.Register(
         nameof(IsEnabled), typeof(bool), typeof(LaneAction), new PropertyMetadata(true));
 
-    public string Glyph { get => (string)GetValue(GlyphProperty); set => SetValue(GlyphProperty, value); }
+    public IconName Icon { get => (IconName)GetValue(IconProperty); set => SetValue(IconProperty, value); }
 
     public ICommand? Command { get => (ICommand?)GetValue(CommandProperty); set => SetValue(CommandProperty, value); }
 

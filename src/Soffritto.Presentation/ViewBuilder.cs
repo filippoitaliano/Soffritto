@@ -13,6 +13,36 @@ public static class ViewBuilder
         root,
         fetch ? StatusText.Fetching : StatusText.Reading);
 
+    /// <summary>
+    /// The card of a repository whose folder is not there: every action of the card runs inside that folder,
+    /// so none of them is offered.
+    /// </summary>
+    public static RepoProblemView FolderMissing(string path) => new(
+        StatusText.FolderMissing,
+        $"{StatusText.FolderMissing} · {path}",
+        path,
+        GitActionsVisible: false,
+        ToolActionsVisible: false);
+
+    /// <summary>
+    /// The card of a folder git cannot read (<paramref name="error"/>, the message git itself returned): fetch,
+    /// pull, prune and the branch drop-down have no repository to work on, while the tools of the checkout
+    /// (editor, setup, start and stop, extra command) do not go through git and stay.
+    /// </summary>
+    public static RepoProblemView GitUnreadable(string error, string path)
+    {
+        var cause = error.StartsWith("No git repository", StringComparison.Ordinal)
+            ? StatusText.NotAGitRepository
+            : StatusText.GitUnreadable;
+
+        return new RepoProblemView(
+            cause,
+            $"{cause} · {path}",
+            $"{error} {path}",
+            GitActionsVisible: false,
+            ToolActionsVisible: true);
+    }
+
     public static GitView Git(GitStatus git, string root, DateTimeOffset now)
     {
         var folder = StatusText.WorkingFolder(root);
@@ -41,7 +71,8 @@ public static class ViewBuilder
             PullToolTip: StatusText.PullToolTip(git),
             CurrentBranch: git.Error is null ? git.Branch : null,
             Branches: git.AllBranches,
-            Problems: string.Join(Environment.NewLine, problems));
+            Problems: string.Join(Environment.NewLine, problems),
+            GitError: git.Error);
     }
 
     /// <param name="schemaLock">The reason the schema must not be touched (protected database): no update buttons, and the note says so.</param>

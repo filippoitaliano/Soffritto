@@ -45,6 +45,7 @@ public sealed class WpfRepoSink(
         card.GitActionsVisibility = Visibility(view.GitActionsVisible);
         card.PullToolTip = view.PullToolTip;
         card.BranchPicker.SetBranches(view.CurrentBranch, view.Branches);
+        card.SetGitProblem(view.GitError);
         environment.RefreshBranches();
     });
 
@@ -84,7 +85,7 @@ public sealed class WpfRepoSink(
                 recentRows.Add(new RecentMigrationRowViewModel(migration.Position, migration.Name, migration.State)
                 {
                     RunToolTip = migration.RunToolTip,
-                    RunGlyph = migration.RunGlyph,
+                    RunIcon = Icon.FromGlyph(migration.RunGlyph),
                     CanRun = migration.CanRun,
                     RunCommand = UpdateToCommand(context.Name, migration.MigrationId),
                 });

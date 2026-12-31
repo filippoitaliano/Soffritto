@@ -11,13 +11,16 @@ public partial class StoryPointsMeetingPanel : UserControl
     public StoryPointsMeetingPanel()
     {
         InitializeComponent();
+        Shell.CloseRequested += () => CloseRequested?.Invoke();
         DataContextChanged += OnDataContextChanged;
     }
 
     /// <summary>The panel's X: the host decides how to hide it.</summary>
     public event Action? CloseRequested;
 
-    private void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
+    /// <summary>The panel's paper, which the window gives its frame to.</summary>
+    public PanelPage Page => Shell.Page;
+
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
