@@ -440,9 +440,10 @@ its own.
 
 From the `environments` list in the configuration (see “Configuration”): one column for every
 environment, local or Docker, in list order. A local environment (`kind: local`) looks for the
-repositories it includes in `<clones folder>\<name with {n}>`, or in its own clones folder if it
+repositories it includes in `<clones folder>\<folder>`, or in its own clones folder if it
 has one. A Docker environment (`kind: docker`) has its worktrees in `<Docker worktree
-folder>\<name with {n}>` (see “Docker environments”). The column of a Docker environment appears
+folder>\<folder>` (see “Docker environments”). In `folder`, `{n}` stands for the environment number;
+the worktree of a folder without `{n}` gets the number at the end (see “Configuration”). The column of a Docker environment appears
 when the “+” in the header creates it and disappears when “Destroy” removes it,
 without restarting the app.
 The columns are always there: a missing folder shows “folder not found” and starts no reads, and
@@ -1026,7 +1027,7 @@ with a fetch when the tab opens.
 
 “Align seed”, in the setup's “Docker” tab, takes effect immediately without Save and brings the
 seed to the backend's development branch on origin: fetch of the source clone,
-seed worktree (the backend folder with `seed` in place of `{n}`, detached on that branch,
+seed worktree (the backend folder with `seed` in place of the number, detached on that branch,
 rejected if it has changes), temporary container, restore, `dotnet restore` and migrations with
 `--connection` pointing to the container. Then it compacts the database files (recovery model
 `SIMPLE`, `CHECKPOINT`, `DBCC SHRINKFILE` per file) even when there are 0 missing migrations, and
@@ -1666,6 +1667,12 @@ migrations but offer no update, rollback or command copy, the column shows the �
 and the MCP server declares it in `list_environments` and `environment_status`
 (`protectedDatabase`, `protectedDatabaseReason`). Everything else in the environment works as
 usual. A Docker environment always has its own database and does not accept the field.
+
+`folder` is the name of the clone's folder. With several local environments that include the same
+repository it must contain `{n}`, the environment number, so that each has its own clone:
+`shop-{n}` becomes `shop-1`, `shop-2`… With a single local environment the plain name of an existing
+clone is enough. The worktrees of Docker environments are always numbered, and never touch the local
+clone: both `shop-{n}` and `shop` give `shop-2` in the worktree folder for environment 2.
 
 Catalog entry fields shared by every type, besides `id`, `cloneUrl` and `folder`:
 

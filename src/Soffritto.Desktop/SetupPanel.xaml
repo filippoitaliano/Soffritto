@@ -530,7 +530,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="1" Style="{StaticResource FormField}" Margin="0,0,0,14">
                           <local:FieldLabel Text="Folder" LockText="{Binding DockerLockToolTip}"
-                                            Info="The name of the clone's folder inside the clones folder. Write {n} where the environment number goes: backend-{n} becomes backend-1, backend-2… Always needed when the repository is in more than one environment." />
+                                            Info="The name of the clone's folder inside the clones folder. Write {n} where the environment number goes: backend-{n} becomes backend-1, backend-2… Needed only when the repository is in more than one local environment: the worktrees of Docker environments are numbered anyway (backend becomes backend-2)." />
                           <TextBox Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding IsDockerLocked}" />
                         </StackPanel>
                       </Grid>

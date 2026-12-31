@@ -179,7 +179,7 @@ public sealed class DockerSlot
         var port = c.Docker.DatabasePortBase;
         var backend = c.PrimarySeed() ?? c.Backend;
         var environment = new EnvironmentDefinition { Number = 0, Kind = EnvironmentKind.Docker, Repositories = [backend.Id], Root = c.DockerWorktreeRoot };
-        var worktree = new EnvironmentRepository(backend, environment, Path.Combine(c.DockerWorktreeRoot, AppConfiguration.Resolve(backend.Folder, "seed")), IsPrimary: true);
+        var worktree = new EnvironmentRepository(backend, environment, Path.Combine(c.DockerWorktreeRoot, AppConfiguration.WorktreeFolder(backend.Folder, "seed")), IsPrimary: true);
         return new DockerSlot
         {
             Number = 0,

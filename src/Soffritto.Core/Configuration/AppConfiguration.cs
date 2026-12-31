@@ -210,9 +210,21 @@ public sealed partial class AppConfiguration
 
     /// <summary>The folder of the clone the entry lives in: its own, or its owner's for a part.</summary>
     public string ClonePathOf(RepositoryConfiguration repository, EnvironmentDefinition environment)
-        => Path.Combine(
-            environment.Root ?? (environment.Kind == EnvironmentKind.Docker ? DockerWorktreeRoot : Root),
-            Resolve((OwnerOf(repository) ?? repository).Folder, environment.Number));
+    {
+        var folder = (OwnerOf(repository) ?? repository).Folder;
+        return environment.Kind == EnvironmentKind.Docker
+            ? Path.Combine(environment.Root ?? DockerWorktreeRoot, WorktreeFolder(folder, environment.Number.ToString()))
+            : Path.Combine(environment.Root ?? Root, Resolve(folder, environment.Number));
+    }
+
+    /// <summary>
+    /// The worktree's folder name: <paramref name="folder"/> with {n} replaced, or followed by the number when it has
+    /// no {n}. A single local clone keeps its plain name, while the worktrees sit side by side and each needs its own.
+    /// </summary>
+    public static string WorktreeFolder(string folder, string value)
+        => folder.Contains(NumberPlaceholder, StringComparison.OrdinalIgnoreCase)
+            ? Resolve(folder, value)
+            : $"{Path.TrimEndingDirectorySeparator(folder)}-{value}";
 
     /// <summary>The entry that owns a part's clone; null for an entry that is not a part (or whose owner is missing or is itself a part).</summary>
     public RepositoryConfiguration? OwnerOf(RepositoryConfiguration repository)
@@ -471,9 +483,9 @@ public sealed partial class AppConfiguration
             {
                 errors.Add($"The folder of repository {name} contains invalid characters.");
             }
-            else if (EnvironmentsIncluding(repository) > 1 && !folder.Contains(NumberPlaceholder, StringComparison.OrdinalIgnoreCase))
+            else if (LocalEnvironmentsIncluding(repository) > 1 && !folder.Contains(NumberPlaceholder, StringComparison.OrdinalIgnoreCase))
             {
-                errors.Add($"The folder of repository {name} must contain {NumberPlaceholder}: it is in more than one environment, and the folders would be the same.");
+                errors.Add($"The folder of repository {name} must contain {NumberPlaceholder}: it is in more than one local environment, and the folders would be the same.");
             }
 
             if (repository is BackendConfiguration backend)
@@ -701,11 +713,6 @@ public sealed partial class AppConfiguration
         // A part lives in its owner's worktree: folder and source clone are the owner's.
         foreach (var repository in included.Where(r => !r.IsPart))
         {
-            if (!repository.Repository.Folder.Contains(NumberPlaceholder, StringComparison.OrdinalIgnoreCase))
-            {
-                errors.Add($"Docker environment {number}: the folder of {repository.Id} must contain {NumberPlaceholder}.");
-            }
-
             if (string.IsNullOrWhiteSpace(repository.Repository.SourceClone))
             {
                 errors.Add($"Docker environment {number}: {repository.Id} has no source clone.");
@@ -943,8 +950,8 @@ public sealed partial class AppConfiguration
         return string.Equals(Normalize(a), Normalize(b), StringComparison.OrdinalIgnoreCase);
     }
 
-    private int EnvironmentsIncluding(RepositoryConfiguration repository)
-        => Environments.Count(e => e.Repositories.Contains(repository.Id, StringComparer.OrdinalIgnoreCase));
+    private int LocalEnvironmentsIncluding(RepositoryConfiguration repository)
+        => LocalEnvironments.Count(e => e.Repositories.Contains(repository.Id, StringComparer.OrdinalIgnoreCase));
 
     [System.Text.RegularExpressions.GeneratedRegex(@"^(?=.{1,24}$)[a-z][a-z0-9]*(-[a-z0-9]+)*$")]
     private static partial System.Text.RegularExpressions.Regex IdPattern();
@@ -968,7 +975,7 @@ public abstract class RepositoryConfiguration
     [JsonPropertyOrder(-8)]
     public string CloneUrl { get; set; } = string.Empty;
 
-    /// <summary>Name of the folder under the root, with {n} in place of the number.</summary>
+    /// <summary>Name of the folder under the root, with {n} in place of the number; {n} is needed only with several local environments.</summary>
     [JsonPropertyOrder(-7)]
     public string Folder { get; set; } = string.Empty;
 
