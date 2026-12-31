@@ -16,6 +16,8 @@ internal sealed record DockerMigrationsArgs(int Number, string? Context);
 
 internal sealed record RepositoryArgs(int Number, string Repository);
 
+internal sealed record ExtraArgs(int Number, string Repository, string Command);
+
 internal sealed record SwitchArgs(int Number, string Repository, string Branch);
 
 internal sealed record PruneArgs(int Number, string Repository, string Confirm);
@@ -70,7 +72,7 @@ internal static class OperationCatalog
             DockerRepair => await RepairAsync(c, Args<EnvironmentArgs>().Number, log, ct).ConfigureAwait(false),
             TunnelEnable => await EnableTunnelAsync(c, Args<EnvironmentArgs>().Number, log, ct).ConfigureAwait(false),
             TunnelDisable => await DisableTunnelAsync(c, Args<EnvironmentArgs>().Number, log, ct).ConfigureAwait(false),
-            Extra => await ExtraCommandTools.RunAsync(c, Args<RepositoryArgs>(), log, ct).ConfigureAwait(false),
+            Extra => await ExtraCommandTools.RunAsync(c, Args<ExtraArgs>(), log, ct).ConfigureAwait(false),
             LocalPull => await LocalWork.PullAsync(c, Args<RepositoryArgs>(), log, ct).ConfigureAwait(false),
             LocalSwitch => await LocalWork.SwitchAsync(c, Args<SwitchArgs>(), log, ct).ConfigureAwait(false),
             LocalPrune => await LocalWork.PruneAsync(c, Args<PruneArgs>(), log, ct).ConfigureAwait(false),

@@ -662,22 +662,51 @@
                         </UniformGrid>
                       </Expander>
 
-                      <!-- Setup and extra command, for every type -->
-                      <Expander Style="{StaticResource Group}" Header="Commands" Tag="prepare a checkout and the card's accessory button">
-                        <UniformGrid Columns="3">
-                          <StackPanel Style="{StaticResource FormField}">
-                            <local:FieldLabel Text="Setup command" Info="Optional. Adds a button to the card, next to the editor one, that runs this command in a console in the checkout folder. In a Docker worktree it also runs on its own before start, bundler and extra command when the marker is missing. Empty = no setup." />
-                            <TextBox Text="{Binding SetupCommand, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
-                          </StackPanel>
-                          <StackPanel Style="{StaticResource FormField}">
-                            <local:FieldLabel Text="Setup marker" Info="A path relative to the checkout that exists once it is prepared (e.g. node_modules). Empty = the setup runs only from the card's button." />
-                            <TextBox Text="{Binding SetupMarker, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
-                          </StackPanel>
-                          <StackPanel Style="{StaticResource FormField}">
-                            <local:FieldLabel Text="Extra command" Info="Optional. Adds a button to the card that runs this command in a console, named after its last word (e.g. to regenerate the APIs, run the tests, build the firmware)." />
-                            <TextBox Text="{Binding ExtraCommand, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
-                          </StackPanel>
-                        </UniformGrid>
+                      <!-- Setup and extra commands, for every type -->
+                      <Expander Style="{StaticResource Group}" Header="Commands" Tag="prepare a checkout and the card's accessory commands">
+                        <StackPanel>
+                          <UniformGrid Columns="2">
+                            <StackPanel Style="{StaticResource FormField}">
+                              <local:FieldLabel Text="Setup command" Info="Optional. Adds a button to the card, next to the editor one, that runs this command in a console in the checkout folder. In a Docker worktree it also runs on its own before start, bundler and extra commands when the marker is missing. Empty = no setup." />
+                              <TextBox Text="{Binding SetupCommand, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource FormField}">
+                              <local:FieldLabel Text="Setup marker" Info="A path relative to the checkout that exists once it is prepared (e.g. node_modules). Empty = the setup runs only from the card's button." />
+                              <TextBox Text="{Binding SetupMarker, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
+                            </StackPanel>
+                          </UniformGrid>
+                          <DockPanel Margin="0,0,14,4">
+                            <Button DockPanel.Dock="Right" Content="Add command" Command="{Binding AddExtraCommandCommand}" Style="{StaticResource TextButton}" />
+                            <local:FieldLabel Text="Extra commands" VerticalAlignment="Center" Margin="0"
+                                              Info="Optional. Commands the card runs in a console in the checkout folder, e.g. to regenerate the APIs, run the tests, build the firmware. One command has a button of its own on the card; several share a button that opens their menu." />
+                          </DockPanel>
+                          <Grid Margin="0,2,46,0" Visibility="{Binding ExtraCommandHeaderVisibility}">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="3*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Name (optional)" Style="{StaticResource ColumnHeader}" />
+                            <TextBlock Grid.Column="1" Text="Command" Style="{StaticResource ColumnHeader}" />
+                          </Grid>
+                          <ItemsControl ItemsSource="{Binding ExtraCommandRows}" Margin="0,0,14,8">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <DockPanel Margin="0,0,0,6">
+                                  <Button DockPanel.Dock="Right" local:AppButton.Icon="Trash" ToolTip="Remove the command" CommandParameter="{Binding}" Style="{StaticResource IconButton}" Margin="6,0,0,0"
+                                          Command="{Binding DataContext.RemoveExtraCommandCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                  <Grid>
+                                    <Grid.ColumnDefinitions>
+                                      <ColumnDefinition Width="*" />
+                                      <ColumnDefinition Width="3*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding NameToolTip}" Style="{StaticResource FormMono}" Margin="0,0,6,0" />
+                                    <TextBox Grid.Column="1" Text="{Binding Command, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
+                                  </Grid>
+                                </DockPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
                       </Expander>
 
                       <!-- Dev tunnel -->

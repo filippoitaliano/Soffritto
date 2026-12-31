@@ -40,7 +40,7 @@ builder.Services
         + "response; the web receives saved code through Compose Watch, the api is rebuilt with "
         + "start_docker_service; after a new migration, apply_docker_migrations; docker_environment_status "
         + "and docker_service_logs to verify. Commit and push with git in the worktrees. "
-        + "For every environment: run_extra_command runs a repository's extra command (extraCommand in list_environments), "
+        + "For every environment: run_extra_command runs one of a repository's extra commands (extraCommands in list_environments), "
         + "enable_tunnel / disable_tunnel turn the environment's tunnel on and off, set_environment_note writes its note. "
         + "environments_work, and the 'work' section of environment_status and docker_environment_status, say which work items "
         + "(from the user's active PRs on Azure DevOps) an environment sits on: like the environment tag of the app's PR panel. "

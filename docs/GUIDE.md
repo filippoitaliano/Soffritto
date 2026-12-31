@@ -470,11 +470,11 @@ Next to the name of every repository, in its card:
 - **VS** (backend) opens the solution configured in `solution` (for example `Project.sln`) in the
   most recent Visual Studio installation found by `vswhere`, prereleases included; **Code**
   (frontend and app) opens the folder in VS Code, preferring Insiders.
-- The **accessory command** (any type, only if `extraCommand` is not empty) opens a console with
-  that command in the clone folder; the button takes its name from the last word of the command
-  (for example `npm run codegen` becomes “Codegen”, `go test ./...` becomes “./...”: name it with a
-  script if the last word says little, `npm test` becomes “Test”). The console stays open when the command
-  ends, so the outcome can be read.
+- The **accessory commands** (any type, only if the repository has some) open a console with the
+  command in the clone folder. A single command has a button with its name; several share a button
+  that opens their menu. A command without a name takes the last word of its line (`npm run codegen`
+  becomes “Codegen”, `npm test` becomes “Test”): give it one if that word says little, as in
+  `go test ./...`. The console stays open when the command ends, so the outcome can be read.
 - The **setup** button (only if the repository has a setup command, see below) opens a console
   with that command in the checkout folder, for example to install the dependencies. It sits
   between the editor and Start, in local and Docker environments alike.
@@ -491,16 +491,16 @@ Next to the name of every repository, in its card:
   host dot sits in the card's tunnel section and is described in “Dev tunnel pool”.
 
 The setup command and its marker are set per repository in `setup` (`command`, `marker`), from
-the “Commands” group of the repository's setup, which also holds the accessory command. A missing field takes the type's default: `npm ci`
+the “Commands” group of the repository's setup, which also holds the accessory commands. A missing field takes the type's default: `npm ci`
 with `node_modules` for frontend and app, nothing for the others; an empty field turns it off. In a
-Docker worktree without the marker, Start, the bundler and the accessory command run the setup
+Docker worktree without the marker, Start, the bundler and the accessory commands run the setup
 command first; local clones are left as they are.
 
 In the cards of a Docker environment the default backend and frontend run in a container, and
 Start, Stop, the dot and the “Logs” button act on the container (see “Docker environments”).
 
 A generic repository without `startCommand` starts nothing: it only has **Code** and, if
-configured, its dev tunnel section and accessory command. With `startCommand` (the “Service” group
+configured, its dev tunnel section and accessory commands. With `startCommand` (the “Service” group
 of its setup) it has Start, Stop and the dot like the other types: it is how a service of any
 stack goes into a column (a Go or Node server, a Python script, a desktop app). The environment
 start/stop on the environment card starts Kestrel, the dev servers and the generic services of all
@@ -779,7 +779,7 @@ it to. In the file only the lines of those variables change, and a file that doe
 not created. The dev server and the app bundle read the env only at startup, so after a rewrite
 the activity row says, for each frontend with written variables, “restart the dev server of <id>
 so it reads <names>”, adding “(and <accessory command> reads the new values)” if the frontend has
-an accessory command (`extraCommand`); for the app it says to restart Metro. A value changed by
+accessory commands; for the app it says to restart Metro. A value changed by
 hand after the app started stays until the app's next restart, which brings it back to the
 computed value if it is a managed value.
 
@@ -1280,7 +1280,7 @@ disabled because of the risk of data corruption (`wsl --manage <distro> --set-sp
 - Git checks out a branch in only one worktree: a branch already checked out by another worktree
   of the same source clone cannot be chosen.
 - Every start rebuilds the images (`up --build`).
-- A worktree is created without dependencies: Start, the bundler and the accessory command
+- A worktree is created without dependencies: Start, the bundler and the accessory commands
   install them on first use through the repository's setup command (see “Repository tools”).
 - An environment's note is tied to its number and goes away with the environment: an environment
   recreated with the number of a destroyed one starts without a note.
@@ -1398,7 +1398,8 @@ Tools for every environment, local or Docker:
   app: claim a pool tunnel and give a pool port to every repository that exposes one, or release
   them all; the env variables that depend on the pool are rewritten. The services read them when
   they start again.
-- `run_extra_command` — the repository's extra command, like the accessory button on its card.
+- `run_extra_command` — one of the repository's extra commands, by name, like the accessory
+  commands on its card.
 - `set_environment_note` — writes the note of an environment; the app shows it right away.
 - `operation_status` — progress, log and outcome of an operation.
 
@@ -1678,9 +1679,12 @@ Catalog entry fields shared by every type, besides `id`, `cloneUrl` and `folder`
 
 - `developmentBranch`: the branch the work starts from and comes back to, for example `main`;
   absent = `dev`. See “Development branch”;
-- `extraCommand`: the command of the card's accessory button (and of the MCP tool
-  `run_extra_command`), for example `npm run codegen`, `npm test`, `dotnet test`, `make`;
-  absent = no button;
+- `extraCommands`: the card's accessory commands (and those of the MCP tool `run_extra_command`),
+  each with its `command` and an optional `name`, for example
+  `[{ "name": "Tests", "command": "npm test" }, { "command": "npm run codegen" }]`. Names are unique
+  within the repository; without one, a command is named after its last word;
+- `extraCommand`: the short form for a single command without a name, for example `dotnet test`;
+  with both, it comes before those of `extraCommands`;
 - `setup`: `command` and `marker`, see “Repository tools”.
 
 The fields of each type:
@@ -1779,7 +1783,7 @@ update them together.
 | React Native or Expo app | `app` | `startCommand` e.g. `npx expo start`; Expo needs no `bundlerCommand` |
 | Server of another stack (Go, Node, Python, Java) | `generic` with `startCommand` | `process` when the server is a built exe (e.g. `go build -o bin\server.exe . && bin\server.exe` with `server.exe`); Docker environments with `docker.service`, its own compose file and its databases as plain services (see “Stacks without a .NET backend”) |
 | Desktop app (WPF, WinForms, Electron) | `generic` with `startCommand` and `process` | the Debug exe in the clone is recognised, an installed copy elsewhere is not |
-| Static site, library, docs, firmware, CAD, configuration | `generic` | git, VS Code, `extraCommand` for the build or the tests |
+| Static site, library, docs, firmware, CAD, configuration | `generic` | git, VS Code, `extraCommands` for the build and the tests |
 | Several of the above in one repository | one entry for the clone, one with `partOf` and `path` for each part | see “One clone, several entries” |
 
 **Developing Soffritto with Soffritto.** Soffritto is itself a generic repository with a service:

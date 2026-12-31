@@ -394,9 +394,10 @@ public sealed class DemoViewModel : ObservableObject
             card.Tool.StopCommand = Say(env, "demo · simulated stop, no process stopped");
         }
 
-        Fe(env).Tool!.ExtraText = "Storybook";
-        Fe(env).Tool!.ExtraToolTip = "npm run storybook in a console (does not run in the demo)";
-        Fe(env).Tool!.ExtraCommand = Say(env, "demo · storybook not started");
+        Fe(env).Tool!.ExtraCommands =
+        [
+            new("Storybook", "npm run storybook in a console (does not run in the demo)", Say(env, "demo · storybook not started")),
+        ];
         Be(env).Tunnel!.Host.StartCommand = Say(env, "demo · tunnel host not started");
         Be(env).Tunnel!.Host.StopCommand = Say(env, "demo · tunnel host not stopped");
         Fe(env).Tunnel!.Host.StartCommand = Say(env, "demo · tunnel host not started");

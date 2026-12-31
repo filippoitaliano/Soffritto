@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -923,6 +924,25 @@ public partial class MainWindow : Window
         {
             Overlay.Open(preview);
         }
+    }
+
+    // Built on click, like the panel's “Open in” menu: a ContextMenu is not in the visual tree and
+    // would not inherit the card's DataContext.
+    private void OpenExtraCommands_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: RepoCardViewModel { Tool: { } tool } } button)
+        {
+            return;
+        }
+
+        var itemStyle = (Style)FindResource("CardMenuItem");
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom, Style = (Style)FindResource("CardMenu") };
+        foreach (var extra in tool.ExtraCommands)
+        {
+            menu.Items.Add(new MenuItem { Header = extra.Text, Command = extra.Command, ToolTip = extra.ToolTip, Style = itemStyle });
+        }
+
+        menu.IsOpen = true;
     }
 
     // Preview: the branch drop-down is a text box and the shortcut must work

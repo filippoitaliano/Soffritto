@@ -513,6 +513,8 @@ public sealed partial class SetupViewModel : ObservableObject
         {
             repository.DevelopmentBranch = repository.IsPart ? repository.DevelopmentBranch : repository.DevBranch;
             repository.Setup = new SetupConfiguration { Command = repository.SetupCommand, Marker = repository.SetupMarker };
+            repository.ExtraCommands = [.. ExtraCommand.Entries(repository)];
+            repository.ExtraCommand = null;
             repository.Docker = new DockerServiceConfiguration
             {
                 Compose = repository.DockerCompose,
@@ -1144,7 +1146,20 @@ public sealed class RepositoryCardEditor : ObservableObject
         portsText = FormatPorts(repository.DevTunnel?.Ports);
         LoadBackendViews();
         LoadEnvViews();
+        LoadExtraCommands();
 
+        AddExtraCommandCommand = new RelayCommand(_ =>
+        {
+            ExtraCommandRows.Add(new ExtraCommandRowEditor(null, string.Empty, StoreExtraCommands));
+            StoreExtraCommands();
+        });
+        RemoveExtraCommandCommand = new RelayCommand(item =>
+        {
+            if (item is ExtraCommandRowEditor row && ExtraCommandRows.Remove(row))
+            {
+                StoreExtraCommands();
+            }
+        });
         AddManualCommand = new RelayCommand(_ => EditEnv(_ => EnvManualRows.Add(new EnvManualVariable())));
         RemoveManualCommand = new RelayCommand(item =>
         {
@@ -1213,6 +1228,7 @@ public sealed class RepositoryCardEditor : ObservableObject
             next.SourceClone = previous.SourceClone;
             next.Docker = previous.Docker;
             next.ExtraCommand = previous.ExtraCommand;
+            next.ExtraCommands = previous.ExtraCommands;
             next.PartOf = previous.PartOf;
             next.PartPath = previous.PartPath;
             cache[value] = next;
@@ -1627,15 +1643,34 @@ public sealed class RepositoryCardEditor : ObservableObject
 
     public string GenericVisibility => Generic is null ? "Collapsed" : "Visible";
 
-    /// <summary>The accessory button's command, for every type; empty = no button.</summary>
-    public string ExtraCommand
+    /// <summary>The card's accessory commands, for every type; none = no button.</summary>
+    public ObservableCollection<ExtraCommandRowEditor> ExtraCommandRows { get; } = [];
+
+    public ICommand AddExtraCommandCommand { get; }
+
+    public ICommand RemoveExtraCommandCommand { get; }
+
+    public string ExtraCommandHeaderVisibility => ExtraCommandRows.Count > 0 ? "Visible" : "Collapsed";
+
+    private void LoadExtraCommands()
     {
-        get => Current.ExtraCommand ?? string.Empty;
-        set
+        ExtraCommandRows.Clear();
+        foreach (var entry in ExtraCommand.Entries(Current))
         {
-            Current.ExtraCommand = value;
-            changed();
+            ExtraCommandRows.Add(new ExtraCommandRowEditor(entry.Name, entry.Command, StoreExtraCommands));
         }
+    }
+
+    // A single command without a name keeps the short form, which earlier versions read too. A row
+    // still empty is not written: it is one just added.
+    private void StoreExtraCommands()
+    {
+        var entries = ExtraCommandRows.Where(r => !r.IsEmpty).Select(r => r.ToConfiguration()).ToList();
+        var isShort = entries is [{ Name: null }];
+        Current.ExtraCommand = isShort ? entries[0].Command : null;
+        Current.ExtraCommands = isShort || entries.Count == 0 ? null : entries;
+        OnPropertyChanged(nameof(ExtraCommandHeaderVisibility));
+        changed();
     }
 
     /// <summary>The appsettings files to read the connection string from, one per line.</summary>
@@ -2015,6 +2050,42 @@ public sealed class EnvSlotRowEditor(EnvSlotVariable variable, bool isLocked, Ac
             changed();
         }
     }
+}
+
+/// <summary>An accessory command in the setup; the name is optional.</summary>
+public sealed class ExtraCommandRowEditor(string? name, string command, Action changed) : ObservableObject
+{
+    private string name = name ?? string.Empty;
+    private string command = command;
+
+    public string Name
+    {
+        get => name;
+        set
+        {
+            name = value ?? string.Empty;
+            changed();
+        }
+    }
+
+    public string Command
+    {
+        get => command;
+        set
+        {
+            command = value ?? string.Empty;
+            OnPropertyChanged(nameof(NameToolTip));
+            changed();
+        }
+    }
+
+    public bool IsEmpty => string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(command);
+
+    public string NameToolTip => ExtraCommand.NameOf(command) is { Length: > 0 } word
+        ? $"What the button says. Empty = the last word of the command: {word}"
+        : "What the button says. Empty = the last word of the command";
+
+    public ExtraCommandConfiguration ToConfiguration() => new() { Name = name, Command = command.Trim() };
 }
 
 /// <summary>An entry of the seed type dropdown.</summary>

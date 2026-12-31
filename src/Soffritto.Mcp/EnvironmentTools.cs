@@ -90,7 +90,9 @@ public static class EnvironmentTools
                         partOf = r.Repository.PartOf,
                         developmentBranch = r.IsPart ? null : r.Repository.DevBranch,
                         startCommand = r.Repository is GenericRepoConfiguration generic ? generic.StartCommand : null,
-                        extraCommand = ExtraCommand.Of(r.Repository),
+                        extraCommands = ExtraCommand.Of(r.Repository) is { Count: > 0 } extras
+                            ? extras.Select(e => new { name = e.Name, command = e.Line })
+                            : null,
                     }),
                 };
             }),

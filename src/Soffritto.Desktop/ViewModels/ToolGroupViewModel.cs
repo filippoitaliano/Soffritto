@@ -4,6 +4,9 @@ using Soffritto.Presentation;
 
 namespace Soffritto.Desktop.ViewModels;
 
+/// <summary>An extra command on the card: its name, what it runs, and the action.</summary>
+public sealed record ExtraCommandItem(string Text, string ToolTip, ICommand Command);
+
 /// <summary>A service's tools, next to its name on its card: open, status, start, stop.</summary>
 public sealed class ToolGroupViewModel : ObservableObject
 {
@@ -44,7 +47,8 @@ public sealed class ToolGroupViewModel : ObservableObject
                 OnPropertyChanged(nameof(OpenVisibility));
                 OnPropertyChanged(nameof(ToggleVisibility));
                 OnPropertyChanged(nameof(SetupVisibility));
-                OnPropertyChanged(nameof(ExtraVisibility));
+                OnPropertyChanged(nameof(ExtraButtonVisibility));
+                OnPropertyChanged(nameof(ExtraMenuVisibility));
                 OnPropertyChanged(nameof(SideIconVisibility));
                 OnPropertyChanged(nameof(SideTextVisibility));
             }
@@ -73,14 +77,19 @@ public sealed class ToolGroupViewModel : ObservableObject
 
     public string SetupVisibility => Available && SetupCommand is not null ? "Visible" : "Collapsed";
 
-    /// <summary>An extra command of the repository (genapi in the frontend): the button is there only when it is set.</summary>
-    public ICommand? ExtraCommand { get; set; }
+    /// <summary>
+    /// The repository's extra commands (e.g. tests, a code generator): one has a button with its name;
+    /// several share a button that opens their menu, because the card's header has no room for a row of names.
+    /// </summary>
+    public IReadOnlyList<ExtraCommandItem> ExtraCommands { get; set; } = [];
 
-    public string ExtraText { get; set; } = string.Empty;
+    public ExtraCommandItem? SingleExtraCommand => ExtraCommands is [var only] ? only : null;
 
-    public string ExtraToolTip { get; set; } = string.Empty;
+    public string ExtraMenuToolTip => $"Commands: {string.Join(", ", ExtraCommands.Select(e => e.Text))}";
 
-    public string ExtraVisibility => Available && ExtraCommand is not null ? "Visible" : "Collapsed";
+    public string ExtraButtonVisibility => Available && ExtraCommands.Count == 1 ? "Visible" : "Collapsed";
+
+    public string ExtraMenuVisibility => Available && ExtraCommands.Count > 1 ? "Visible" : "Collapsed";
 
     /// <summary>
     /// An extra action (localhost in the frontend, the Metro bundler in the app): the button is there only

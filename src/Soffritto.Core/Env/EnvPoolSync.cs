@@ -97,13 +97,14 @@ public static class EnvPoolSync
         }
 
         // The dev server reads the env only at startup: every rewritten variable calls for a restart, and
-        // the frontend's extra command, if any, reads the same file.
+        // the frontend's extra commands, if any, read the same file.
         foreach (var frontend in items.Where(i => i.Type == RepositoryType.Frontend && i.Change.Outcome == Written).GroupBy(i => i.Change.Repository, StringComparer.OrdinalIgnoreCase))
         {
             var names = string.Join(", ", frontend.Select(i => i.Change.Name).Distinct(StringComparer.OrdinalIgnoreCase));
-            var extra = c.Repository(frontend.Key) is FrontendConfiguration { ExtraCommand.Length: > 0 } configured
-                ? $" (and {configured.ExtraCommand} reads the new values)"
-                : string.Empty;
+            var commands = c.Repository(frontend.Key) is FrontendConfiguration configured ? ExtraCommand.Of(configured) : [];
+            var extra = commands.Count == 0
+                ? string.Empty
+                : $" (and {string.Join(", ", commands.Select(e => e.Line))} {(commands.Count == 1 ? "reads" : "read")} the new values)";
             log($"restart the {frontend.Key} dev server so it reads {names}{extra}");
         }
 

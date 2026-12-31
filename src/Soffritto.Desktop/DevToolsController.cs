@@ -129,6 +129,8 @@ public sealed class DevToolsController
                 StartConsole(location.Path, ConsoleServices.Marker("setup", key), setup, $"{setup} (setup) started")));
         }
 
+        tool.ExtraCommands = ExtraCommands(location);
+
         // Container cards go through compose before the switch on type: they have no
         // local services, and the backend branch would start Kestrel on the machine.
         if (vm.Docker?.Slot is { } slot && ServiceOf(slot, location) is { } service)
@@ -139,16 +141,6 @@ public sealed class DevToolsController
 
         var local = LocalServices.Of(location.Entry);
         tools.Local = local;
-
-        // Every type can have an accessory command; in a Docker worktree the setup runs first if the checkout lacks it.
-        if (ExtraCommand.Of(location.Settings) is { } extra)
-        {
-            var word = ExtraCommand.Name(extra);
-            tool.ExtraText = LaneTags.Capitalize(word);
-            tool.ExtraToolTip = $"{extra} in a console";
-            tool.ExtraCommand = new AsyncCommand(() => Run(() =>
-                StartConsole(location.Path, ConsoleServices.Marker(word, key), RepositorySetup.CommandLine(location.Settings, extra, location.Entry.Environment.Kind), $"{extra} started")));
-        }
 
         switch (location.Settings)
         {
@@ -252,22 +244,6 @@ public sealed class DevToolsController
                     .ContinueWith(_ => Interlocked.Exchange(ref following[0], 0), TaskScheduler.Default);
             }
         };
-
-        // Dependencies installed in the worktree on first use also serve VS Code (imports, ESLint).
-        if (ExtraCommand.Of(location.Settings) is { } extra)
-        {
-            var settings = location.Settings;
-            var word = ExtraCommand.Name(extra);
-            tool.ExtraText = LaneTags.Capitalize(word);
-            tool.ExtraToolTip = RepositorySetup.Of(settings) is { } setup && settings.SetupMarker.Length > 0
-                ? $"{extra} in a console; without {settings.SetupMarker} in the worktree, {setup} first"
-                : $"{extra} in a console";
-            tool.ExtraCommand = new AsyncCommand(() => Run(() => StartConsole(
-                location.Path,
-                ConsoleServices.Marker(word, location.Key),
-                RepositorySetup.CommandLine(settings, extra, EnvironmentKind.Docker),
-                $"{extra} started")));
-        }
 
         if (card.Preview is { } preview)
         {
@@ -719,6 +695,27 @@ public sealed class DevToolsController
     {
         Launch($"rundll32.exe url.dll,FileProtocolHandler {url.AbsoluteUri}", System.IO.Path.GetTempPath());
         Report($"{url.AbsoluteUri} opened in the browser");
+    }
+
+    // Every type can have them, container cards included: they run in the checkout. In a Docker worktree the
+    // setup runs first if the checkout lacks it, and what it installs also serves VS Code (imports, ESLint).
+    private List<ExtraCommandItem> ExtraCommands(RepoLocation location)
+    {
+        var settings = location.Settings;
+        var kind = location.Entry.Environment.Kind;
+        var preparation = kind == EnvironmentKind.Docker && RepositorySetup.Of(settings) is { } setup && settings.SetupMarker.Length > 0
+            ? $"; without {settings.SetupMarker} in the worktree, {setup} first"
+            : string.Empty;
+        return ExtraCommand.Of(settings)
+            .Select(extra => new ExtraCommandItem(
+                LaneTags.Capitalize(extra.Name),
+                $"{extra.Line} in a console{preparation}",
+                new AsyncCommand(() => Run(() => StartConsole(
+                    location.Path,
+                    ConsoleServices.Marker(extra.Name, location.Key),
+                    RepositorySetup.CommandLine(settings, extra.Line, kind),
+                    $"{extra.Line} started")))))
+            .ToList();
     }
 
     private void StartConsole(string workingDirectory, string marker, string command, string notice)

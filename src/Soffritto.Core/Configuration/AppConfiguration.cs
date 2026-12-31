@@ -470,6 +470,8 @@ public sealed partial class AppConfiguration
                 errors.Add($"The development branch of {name} is not a valid branch name ({branch}): write it without origin/, e.g. main.");
             }
 
+            ValidateExtraCommands(repository, name, errors);
+
             var folder = repository.Folder;
             if (repository.IsPart)
             {
@@ -504,6 +506,28 @@ public sealed partial class AppConfiguration
         foreach (var duplicate in Repositories.Where(r => r.Id.Length > 0).GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
         {
             errors.Add($"The id \"{duplicate.Key}\" appears more than once in the catalog.");
+        }
+    }
+
+    private static void ValidateExtraCommands(RepositoryConfiguration repository, string name, List<string> errors)
+    {
+        foreach (var entry in ExtraCommand.Entries(repository))
+        {
+            if (string.IsNullOrWhiteSpace(entry.Command))
+            {
+                errors.Add(entry.Name is { } unnamed ? $"The extra command \"{unnamed}\" of {name} has no command." : $"An extra command of {name} is empty.");
+            }
+
+            // The name ends up in the console's title, on a cmd command line.
+            if (entry.Name is { } written && written.IndexOfAny(['"', '&', '|', '<', '>', '^', '%']) >= 0)
+            {
+                errors.Add($"The name of the extra command \"{written}\" of {name} cannot contain \" & | < > ^ %.");
+            }
+        }
+
+        foreach (var duplicate in ExtraCommand.Of(repository).GroupBy(e => e.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+        {
+            errors.Add($"Repository {name} has more than one extra command named \"{duplicate.Key}\": give each its own name (without one, a command is named after its last word).");
         }
     }
 
@@ -1020,9 +1044,14 @@ public abstract class RepositoryConfiguration
     /// <summary>
     /// Command of the card's accessory button, named after its last word (e.g. regenerating the
     /// APIs, running the tests, building the firmware); empty = no button. Every type can have one.
+    /// The short form of <see cref="ExtraCommands"/> for a single command without a name of its own.
     /// </summary>
     [JsonPropertyOrder(48)]
     public string? ExtraCommand { get; set => field = NullIfBlank(value); }
+
+    /// <summary>The accessory commands when they are several or have names; read them with <see cref="Soffritto.Core.ExtraCommand.Of"/>.</summary>
+    [JsonPropertyOrder(48)]
+    public List<ExtraCommandConfiguration>? ExtraCommands { get; set; }
 
     /// <summary>The command that prepares a checkout (e.g. installs its dependencies); null = the type's defaults.</summary>
     [JsonPropertyOrder(49)]
@@ -1148,6 +1177,15 @@ public sealed class AppRepoConfiguration : RepositoryConfiguration
 
     /// <summary>Bundler command (e.g. Metro); empty = no button.</summary>
     public string BundlerCommand { get; set; } = string.Empty;
+}
+
+/// <summary>An accessory command of a repository, with the name its button shows.</summary>
+public sealed class ExtraCommandConfiguration
+{
+    /// <summary>Null = the last word of the command.</summary>
+    public string? Name { get; set => field = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); }
+
+    public string Command { get; set; } = string.Empty;
 }
 
 /// <summary>
