@@ -206,6 +206,36 @@ public static class SourceCloneRepository
         return check.StartError is null && !check.TimedOut && check.ExitCode is 0 or 1 ? check.ExitCode == 0 : null;
     }
 
+    /// <summary>The status of a file git neither versions nor ignores.</summary>
+    public const string Untracked = "??";
+
+    /// <summary>The two letters of git status --porcelain for one file (path relative to the worktree root); empty if git has nothing to report, null if git fails.</summary>
+    public static async Task<string?> FileStatusAsync(string worktree, string relativePath, CancellationToken ct = default)
+    {
+        var status = await GitAsync(worktree, $"status --porcelain --untracked-files=all -- \":(top,literal){relativePath.Replace('\\', '/')}\"", 30, ct).ConfigureAwait(false);
+        return status.Success ? status.StandardOutput.Length >= 2 ? status.StandardOutput[..2] : string.Empty : null;
+    }
+
+    /// <summary>Puts one file back as HEAD has it, or deletes it if it is untracked; its content is lost. Error or null.</summary>
+    public static async Task<string?> RestoreFileAsync(string worktree, string relativePath, CancellationToken ct = default)
+    {
+        if (await FileStatusAsync(worktree, relativePath, ct).ConfigureAwait(false) == Untracked)
+        {
+            try
+            {
+                File.Delete(Path.Combine(worktree, relativePath));
+                return null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return ex.Message;
+            }
+        }
+
+        var checkout = await LockedAsync(worktree, () => GitAsync(worktree, $"checkout HEAD -- \":(top,literal){relativePath.Replace('\\', '/')}\"", 60, ct), ct).ConfigureAwait(false);
+        return checkout.Success ? null : checkout.GitError();
+    }
+
     /// <summary>
     /// Adds the lines to info\exclude in the clone's common folder (they apply to all its
     /// worktrees), without duplicating them. Error or null.

@@ -71,13 +71,15 @@ public static class EnvPoolSync
         IReadOnlyDictionary<string, string>? poolUrls = null)
     {
         var items = await PlanItemsAsync(c, number, scope, repository, ct, poolUrls).ConfigureAwait(false);
+        var clones = c.Environment(number) is { } environment ? c.RepositoriesOf(environment) : [];
         foreach (var file in items.GroupBy(i => i.Change.File, StringComparer.OrdinalIgnoreCase))
         {
             var written = file.Where(i => i.Change.Outcome == Written).ToList();
             if (written.Count > 0)
             {
                 var set = new EnvSet(written.Select(i => new EnvVariable(i.Change.Name, i.Change.NewValue!, EnvClass.Slot, "pool")));
-                EnvAdapters.For(written[0].Adapter).Write(file.Key, set, new EnvWriteOptions());
+                var clone = clones.First(e => string.Equals(e.Id, written[0].Change.Repository, StringComparison.OrdinalIgnoreCase)).ClonePath;
+                await WorktreeWrites.RunAsync(clone, file.Key, () => EnvAdapters.For(written[0].Adapter).Write(file.Key, set, new EnvWriteOptions()), ct).ConfigureAwait(false);
             }
         }
 

@@ -959,7 +959,10 @@ re-reads them when the database comes back.
 ### Destruction
 
 “Destroy” first checks, without changing anything, that no worktree has code to lose:
-modified or untracked files, a git operation half done, commits that are on no remote. Then it
+modified or untracked files, a git operation half done, commits that are on no remote. A file
+that is still exactly as Soffritto wrote it, like an env file the branch versions, does not
+count: “Destroy” puts it back as git has it before removing the worktree. The same file with
+changes made by hand, before or after Soffritto wrote it, does count. Then it
 asks for confirmation with the summary and, in order, closes the watch, runs
 `docker compose down -v --remove-orphans` for the environment's project only, removes the images
 built by its compose (`<project>-<service>`, that is api and web), removes the worktrees without
@@ -1161,7 +1164,9 @@ with names, classes and origins, never values.
 the repository root that, at creation and with “Reset vars”, are copied byte for byte from the
 same repository in the template environment to the worktree: they are for files git does not
 version, like the app files mentioned in “The first Docker environment”. A file the template does
-not have is a warning in the log.
+not have is a warning in the log. The path of a copy that git neither versions nor ignores goes
+into `info/exclude` of the source clone's common git folder, like the Docker files: a change made
+to the copy is lost with “Destroy”.
 
 For the app, a per-slot variable with `{poolUrl:<backend id>}` takes the URL of the backend's pool
 port: without a backend port the file's value stays, with the warning. The app's other variables,

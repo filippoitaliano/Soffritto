@@ -144,8 +144,8 @@ public static partial class EnvResolver
 
     /// <summary>
     /// Writes the worktree's env file with the repository's adapter and copies the local files
-    /// from the template environment. Secrets go only into a target ignored by git, or stay
-    /// in their own .bat invoked with @CALL. Returns the log lines (names and counts).
+    /// from the template environment, which git then ignores. Secrets go only into a target ignored
+    /// by git, or stay in their own .bat invoked with @CALL. Returns the log lines (names and counts).
     /// </summary>
     public static async Task<IReadOnlyList<string>> WriteLocalAsync(AppConfiguration c, EnvironmentRepository entry, EnvResolution resolution, CancellationToken ct = default)
     {
@@ -171,7 +171,7 @@ public static partial class EnvResolver
                 }
             }
 
-            EnvAdapters.For(env.Adapter).Write(target, set, options);
+            await WorktreeWrites.RunAsync(entry.ClonePath, target, () => EnvAdapters.For(env.Adapter).Write(target, set, options), ct).ConfigureAwait(false);
             log.Add($"{entry.Id}: {target} written ({set.Count} variables, {set.Count(v => v.Class == EnvClass.Slot)} per slot, {set.Count(v => v.Class == EnvClass.SharedSecret)} secrets)");
         }
 
@@ -187,8 +187,15 @@ public static partial class EnvResolver
 
             var destination = Path.Combine(entry.Path, file);
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Copy(source, destination, overwrite: true);
+            await WorktreeWrites.RunAsync(entry.ClonePath, destination, () => File.Copy(source, destination, overwrite: true), ct).ConfigureAwait(false);
             log.Add($"{entry.Id}: local file {file} copied from the template environment");
+
+            var inClone = Path.GetRelativePath(entry.ClonePath, destination).Replace('\\', '/');
+            if (await SourceCloneRepository.FileStatusAsync(entry.ClonePath, inClone, ct).ConfigureAwait(false) == SourceCloneRepository.Untracked
+                && await SourceCloneRepository.ExcludeAsync(entry.ClonePath, ["/" + inClone], ct).ConfigureAwait(false) is { } excludeError)
+            {
+                log.Add($"{entry.Id}: local file {file} not excluded from git: {excludeError}");
+            }
         }
 
         return log;

@@ -292,7 +292,8 @@ public static class DockerEnvironmentProvisioner
 
     /// <summary>
     /// What prevents destroying the environment without losing code: modified or untracked
-    /// files, an unfinished git operation, commits that are on no remote. Changes nothing.
+    /// files, an unfinished git operation, commits that are on no remote. The files that are as
+    /// Soffritto wrote them (<see cref="WorktreeWrites"/>) do not count. Changes nothing.
     /// </summary>
     public static async Task<(bool Ok, IReadOnlyList<string> Problems)> CheckDestroyableAsync(AppConfiguration c, int number, CancellationToken ct = default)
     {
@@ -315,7 +316,9 @@ public static class DockerEnvironmentProvisioner
                 continue;
             }
 
-            var status = await ProcessRunner.RunAsync("git", "status --porcelain", entry.Path, 30, cancellationToken: ct).ConfigureAwait(false);
+            var ours = await WorktreeWrites.UnchangedAsync(entry.Path, ct).ConfigureAwait(false);
+            var except = ours.Count == 0 ? string.Empty : $" -- . {string.Join(' ', ours.Select(f => $"\":(top,exclude,literal){f}\""))}";
+            var status = await ProcessRunner.RunAsync("git", $"status --porcelain{except}", entry.Path, 30, cancellationToken: ct).ConfigureAwait(false);
             if (!status.Success)
             {
                 problems.Add($"{entry.Id}: cannot read git status ({status.GitError()})");
@@ -414,6 +417,11 @@ public static class DockerEnvironmentProvisioner
                 await SourceCloneRepository.PruneWorktreesAsync(entry.Repository.SourceClone!, ct).ConfigureAwait(false);
                 log($"empty worktree folder {entry.Path} deleted");
                 continue;
+            }
+
+            if (await WorktreeWrites.RestoreAsync(entry.Path, log, ct).ConfigureAwait(false) is { } restoreError)
+            {
+                return $"worktree {entry.Path} not removed: {restoreError}; the entry of environment {number} stays";
             }
 
             var remove = await SourceCloneRepository.RemoveWorktreeAsync(entry.Repository.SourceClone!, entry.Path, log, ct).ConfigureAwait(false);
