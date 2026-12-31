@@ -63,7 +63,12 @@ public static class DockerTools
         foreach (var entry in slot.Repositories)
         {
             var git = Directory.Exists(entry.Path) ? await GitStatusReader.ReadAsync(entry.Path, false, cancellationToken).ConfigureAwait(false) : null;
-            workRepositories.Add(new WorkRepository(EnvironmentWork.RepositoryNameOf(entry.Repository), git is not null, git?.Branch));
+            // A part's branch is its owner's: one entry per clone.
+            if (!entry.IsPart)
+            {
+                workRepositories.Add(new WorkRepository(EnvironmentWork.RepositoryNameOf(entry.Repository), git is not null, git?.Branch, entry.Repository.DevBranch));
+            }
+
             repositories.Add(new
             {
                 id = entry.Id,
@@ -109,7 +114,7 @@ public static class DockerTools
     }
 
     [McpServerTool(Name = "create_docker_environment", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Creates a Docker environment: for each repository a worktree on the given branch (a branch that does not exist on origin is created from the main development branch, without upstream), env files written, slot database (SQL Server or PostgreSQL) restored from the seed, or created empty without one, and migrated to the branch (with dotnet ef, or with the compose's migrator service when the backend names one), database, api and web containers started, without the backend: the compose file of another repository (docker.compose) started as it is, with its own databases as plain services (no seed, no guard, its migrator if it names one), generic repositories with docker.service in their containers, the web's Compose Watch opened when the compose file declares it. A part of a monorepo (partOf) lives in its owner's worktree: the backend and frontend parts of an included clone come along by themselves. Work happens in the worktrees: saved code reaches the web container through the watch, the api is rebuilt with start_docker_service. Takes a few minutes: responds with the operation to follow.")]
+    [Description("Creates a Docker environment: for each repository a worktree on the given branch (a branch that does not exist on origin is created from the repository's development branch, without upstream), env files written, slot database (SQL Server or PostgreSQL) restored from the seed, or created empty without one, and migrated to the branch (with dotnet ef, or with the compose's migrator service when the backend names one), database, api and web containers started, without the backend: the compose file of another repository (docker.compose) started as it is, with its own databases as plain services (no seed, no guard, its migrator if it names one), generic repositories with docker.service in their containers, the web's Compose Watch opened when the compose file declares it. A part of a monorepo (partOf) lives in its owner's worktree: the backend and frontend parts of an included clone come along by themselves. Work happens in the worktrees: saved code reaches the web container through the watch, the api is rebuilt with start_docker_service. Takes a few minutes: responds with the operation to follow.")]
     public static Task<string> CreateDockerEnvironment(
         [Description("Repositories to include and the branch of each, by catalog id (see list_environments), e.g. { \"backend\": \"feature/123-orders\", \"frontend\": \"feature/123-orders\" }. The backend, or a repository with its own compose file (docker.compose), is required.")] Dictionary<string, string> branch,
         [Description("Environment number; empty = the lowest free number.")] int? number = null,

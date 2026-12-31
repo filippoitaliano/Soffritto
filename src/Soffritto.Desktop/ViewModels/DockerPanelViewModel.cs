@@ -12,7 +12,7 @@ namespace Soffritto.Desktop.ViewModels;
 
 /// <summary>
 /// The global Docker actions: creating an environment (the “+” panel in the header), the seed
-/// and the dev migrations it lacks, “Align seed”, Docker disk space and the log (the setup's
+/// and the migrations it lacks, “Align seed”, Docker disk space and the log (the setup's
 /// “Docker” tab), the tunnel pool (the setup's “Tunnels” tab).
 /// </summary>
 public sealed class DockerPanelViewModel : ObservableObject
@@ -256,7 +256,7 @@ public sealed class DockerPanelViewModel : ObservableObject
 
     public string MissingText { get => missingText; private set => SetProperty(ref missingText, value); }
 
-    /// <summary>The number of dev migrations the seed lacks, for the “Setup” button badge; empty when zero.</summary>
+    /// <summary>The number of the development branch's migrations the seed lacks, for the “Setup” button badge; empty when zero.</summary>
     public string MissingBadge { get => missingBadge; private set => SetProperty(ref missingBadge, value); }
 
     public string Log => string.Join(Environment.NewLine, logLines);
@@ -467,7 +467,7 @@ public sealed class DockerPanelViewModel : ObservableObject
                     var remote = await SourceCloneRepository.RemoteBranchesAsync(sourceClone, lifetime).ConfigureAwait(false) ?? [];
                     var held = await SourceCloneRepository.WorktreeBranchesAsync(sourceClone, lifetime).ConfigureAwait(false) ?? new Dictionary<string, string>();
                     branches = remote
-                        .OrderBy(b => b == GitConventions.DevelopmentBranch ? 0 : 1)
+                        .OrderBy(b => b == repository.DevBranch ? 0 : 1)
                         .ThenBy(b => b, StringComparer.OrdinalIgnoreCase)
                         .Select(b => held.TryGetValue(b, out var path) ? $"{b} ({HolderOf(configuration, path)})" : b)
                         .ToList();
@@ -537,11 +537,11 @@ public sealed class DockerPanelViewModel : ObservableObject
         }
 
         var included = CreateRows.Where(r => r.Include).ToList();
-        var missing = included.Where(r => !r.IsPart && !r.BranchExists).Select(r => new ConfirmationRow(r.BranchName, r.Id)).ToList();
+        var missing = included.Where(r => !r.IsPart && !r.BranchExists).Select(r => new ConfirmationRow(r.BranchName, r.Id, $"from {r.BaseBranch}")).ToList();
         if (missing.Count > 0 && !await prompt.ConfirmAsync(
                 new Confirmation(
                     $"Create environment {number} with new branches",
-                    $"These branches do not exist on origin: they are created from {GitConventions.RemoteDevelopmentBranch} when the environment is created.",
+                    "These branches do not exist on origin: each one is created from its repository's development branch when the environment is created.",
                     [new("New branches", missing)],
                     "Create environment"),
                 lifetime).ConfigureAwait(true))
@@ -574,7 +574,7 @@ public sealed class DockerPanelViewModel : ObservableObject
     /// <summary>
     /// “Open in → New Docker environment” from the PR panel: creates an environment on the first free number
     /// with the <paramref name="targets"/> repositories (by name on the server) on their branches, plus
-    /// backend and frontend without a target on <see cref="GitConventions.DevelopmentBranch"/>, with
+    /// backend and frontend without a target on their development branch, with
     /// backend and frontend pool ports if the pool has a free tunnel. It first fetches the targets' source clones: a branch that origin does not
     /// have is rejected instead of being created from the development branch. Returns the outcome to show.
     /// </summary>
@@ -613,7 +613,7 @@ public sealed class DockerPanelViewModel : ObservableObject
             }
             else if (hasSourceClone && DockerByDefault(repository))
             {
-                branches[repository.Id] = GitConventions.DevelopmentBranch;
+                branches[repository.Id] = repository.DevBranch;
             }
         }
 
@@ -786,15 +786,16 @@ public sealed class DockerPanelViewModel : ObservableObject
         try
         {
             var configuration = ActiveConfiguration.Current;
-            var seed = configuration.PrimarySeed()?.Seed;
+            var backend = configuration.PrimarySeed();
+            var seed = backend?.Seed;
             var seedLine = seed is null || seed.Path.Length == 0 ? "seed: not configured in the backend card" : $"seed: {seed.Path}";
             var (missing, error) = await SeedMigrations.MissingOnDevAsync(configuration, fetch, lifetime).ConfigureAwait(false);
             var total = missing?.Values.Sum(m => m.Count) ?? 0;
             var detail = missing is null
                 ? error ?? "missing migrations not read"
                 : total == 0
-                    ? $"0 migrations missing compared to {GitConventions.RemoteDevelopmentBranch}"
-                    : $"{total} migrations missing compared to {GitConventions.RemoteDevelopmentBranch}: {string.Join(", ", missing.Where(m => m.Value.Count > 0).Select(m => $"{m.Key} {m.Value.Count}"))}";
+                    ? $"0 migrations missing compared to {backend?.RemoteDevBranch}"
+                    : $"{total} migrations missing compared to {backend?.RemoteDevBranch}: {string.Join(", ", missing.Where(m => m.Value.Count > 0).Select(m => $"{m.Key} {m.Value.Count}"))}";
             UiThread.Run(() =>
             {
                 SeedText = seedLine;
@@ -1041,7 +1042,8 @@ public sealed class CreateRepositoryRowViewModel : ObservableObject
         this.remote = remote;
         this.changed = changed;
         include = hasSourceClone && DockerPanelViewModel.DockerByDefault(repository);
-        branch = hasSourceClone && !IsPart ? GitConventions.DevelopmentBranch : string.Empty;
+        branch = hasSourceClone && !IsPart ? repository.DevBranch : string.Empty;
+        BaseBranch = repository.RemoteDevBranch;
         ToolTip = IsPart
             ? hasSourceClone
                 ? $"{Id}: part of {repository.PartOf}, in its worktree, on its branch"
@@ -1085,7 +1087,7 @@ public sealed class CreateRepositoryRowViewModel : ObservableObject
         }
     }
 
-    /// <summary>The drop-down text, possibly typed by hand (a new branch is created from origin/dev).</summary>
+    /// <summary>The drop-down text, possibly typed by hand (a new branch is created from <see cref="BaseBranch"/>).</summary>
     public string Branch
     {
         get => branch;
@@ -1099,6 +1101,9 @@ public sealed class CreateRepositoryRowViewModel : ObservableObject
     }
 
     public string BranchName => NameOf(branch);
+
+    /// <summary>Where a branch that is not on origin starts from: the repository's development branch.</summary>
+    public string BaseBranch { get; }
 
     public bool BranchExists => remote.Contains(BranchName);
 

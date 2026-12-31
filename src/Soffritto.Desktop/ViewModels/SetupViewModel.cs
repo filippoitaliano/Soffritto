@@ -511,6 +511,7 @@ public sealed partial class SetupViewModel : ObservableObject
         var catalog = System.Text.Json.JsonSerializer.Deserialize<List<RepositoryConfiguration>>(Json(repositories), ConfigurationFiles.Json) ?? [];
         foreach (var repository in catalog)
         {
+            repository.DevelopmentBranch = repository.IsPart ? repository.DevelopmentBranch : repository.DevBranch;
             repository.Setup = new SetupConfiguration { Command = repository.SetupCommand, Marker = repository.SetupMarker };
             repository.Docker = new DockerServiceConfiguration
             {
@@ -717,7 +718,7 @@ public sealed partial class SetupViewModel : ObservableObject
         }
 
         var unknown = result.Contexts.SelectMany(c => c.Unknown).Distinct(StringComparer.Ordinal).ToList();
-        var contexts = result.Contexts.Select(c => $"{c.Context}: last {c.LastApplied ?? "none"}, {c.MissingOnDev} dev migrations missing");
+        var contexts = result.Contexts.Select(c => $"{c.Context}: last {c.LastApplied ?? "none"}, {c.MissingOnDev} migrations missing");
         return $"{(result.Compatible ? "compatible" : "not compatible")}. {string.Join("; ", contexts)}."
             + (unknown.Count > 0 ? $" Seed migrations the code does not know: {string.Join(", ", unknown)}." : string.Empty);
     }
@@ -1120,6 +1121,7 @@ public sealed class RepositoryCardEditor : ObservableObject
     private readonly Dictionary<RepositoryType, RepositoryConfiguration> cache = [];
     private readonly Func<string> root;
     private string portsText;
+    private string? developmentBranchText;
     private string appSettingsText = string.Empty;
 
     /// <param name="isDockerLocked">The repository is in a Docker environment: folder, source clone, compose, service and ports are read-only.</param>
@@ -1206,6 +1208,7 @@ public sealed class RepositoryCardEditor : ObservableObject
             next.Id = previous.Id;
             next.CloneUrl = previous.CloneUrl;
             next.Folder = previous.Folder;
+            next.DevelopmentBranch = previous.DevelopmentBranch;
             next.DevTunnel = previous.DevTunnel;
             next.SourceClone = previous.SourceClone;
             next.Docker = previous.Docker;
@@ -1287,6 +1290,21 @@ public sealed class RepositoryCardEditor : ObservableObject
         {
             Current.Folder = value?.Trim() ?? string.Empty;
             OnPropertyChanged();
+            changed();
+        }
+    }
+
+    /// <summary>
+    /// Opens on the branch in force, the default one when the entry names none. The typed text is kept as it is:
+    /// showing the default again as soon as the field is emptied would put it in the way of the name being typed.
+    /// </summary>
+    public string DevelopmentBranch
+    {
+        get => developmentBranchText ?? Current.DevBranch;
+        set
+        {
+            developmentBranchText = value ?? string.Empty;
+            Current.DevelopmentBranch = value;
             changed();
         }
     }

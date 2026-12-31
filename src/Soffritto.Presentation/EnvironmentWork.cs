@@ -17,8 +17,8 @@ public sealed record WorkGroup(
     public bool CanMatch => Ambiguous.Count == 0 && Targets.Count > 0;
 }
 
-/// <summary>A repository of an environment as the match sees it: its server name and its current branch, if the clone is there.</summary>
-public sealed record WorkRepository(string RepositoryName, bool Present, string? Branch);
+/// <summary>A repository of an environment as the match sees it: its server name, its current branch, if the clone is there, and its development branch.</summary>
+public sealed record WorkRepository(string RepositoryName, bool Present, string? Branch, string DevBranch);
 
 /// <summary>
 /// Which work an environment is on: the rule of the environment tag on the PR panel's cards,
@@ -66,7 +66,7 @@ public static class EnvironmentWork
     /// <summary>
     /// The environment is exactly where “Open in” would take it with these branches: every listed
     /// repository has its clone on its branch, and the other present clones, generic ones included,
-    /// are on <see cref="GitConventions.DevelopmentBranch"/>.
+    /// are on their development branch.
     /// </summary>
     public static bool IsOnBranches(IEnumerable<WorkRepository> repositories, IReadOnlyList<(string Repository, string Branch)> targets)
     {
@@ -91,7 +91,7 @@ public static class EnvironmentWork
                 continue;
             }
 
-            if (!string.Equals(repository.Branch, requested ?? GitConventions.DevelopmentBranch, StringComparison.Ordinal))
+            if (!string.Equals(repository.Branch, requested ?? repository.DevBranch, StringComparison.Ordinal))
             {
                 return false;
             }

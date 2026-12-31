@@ -453,6 +453,11 @@ public sealed partial class AppConfiguration
                 errors.Add($"Repository {name} has a path but is not a part: path is the folder of a part inside the clone of the entry named in partOf.");
             }
 
+            if (repository.DevelopmentBranch is { } branch && (!GitConventions.IsBranchName(branch) || branch.StartsWith("origin/", StringComparison.Ordinal)))
+            {
+                errors.Add($"The development branch of {name} is not a valid branch name ({branch}): write it without origin/, e.g. main.");
+            }
+
             var folder = repository.Folder;
             if (repository.IsPart)
             {
@@ -511,9 +516,9 @@ public sealed partial class AppConfiguration
             errors.Add($"The path of part {name} must be relative to the clone's root, without '..' or a drive ({path}).");
         }
 
-        if (part.Folder.Length > 0 || part.CloneUrl.Trim().Length > 0 || part.SourceClone is { Length: > 0 })
+        if (part.Folder.Length > 0 || part.CloneUrl.Trim().Length > 0 || part.SourceClone is { Length: > 0 } || part.DevelopmentBranch is not null)
         {
-            errors.Add($"Part {name} takes clone URL, folder and source clone from {ownerId}: leave them empty.");
+            errors.Add($"Part {name} takes clone URL, folder, source clone and development branch from {ownerId}: leave them empty.");
         }
     }
 
@@ -966,6 +971,21 @@ public abstract class RepositoryConfiguration
     /// <summary>Name of the folder under the root, with {n} in place of the number.</summary>
     [JsonPropertyOrder(-7)]
     public string Folder { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The branch the work starts from and comes back to; null = <see cref="GitConventions.DefaultDevelopmentBranch"/>.
+    /// It must exist on origin. A part follows its owner's.
+    /// </summary>
+    [JsonPropertyOrder(-7)]
+    public string? DevelopmentBranch { get; set => field = NullIfBlank(value); }
+
+    /// <summary>The development branch in force: the written one or the default. Reset goes back to it, new worktree branches start from it, the seed is compared with its migrations.</summary>
+    [JsonIgnore]
+    public string DevBranch => DevelopmentBranch ?? GitConventions.DefaultDevelopmentBranch;
+
+    /// <summary>The remote-tracking branch of <see cref="DevBranch"/>, e.g. origin/dev.</summary>
+    [JsonIgnore]
+    public string RemoteDevBranch => GitConventions.RemoteBranch(DevBranch);
 
     /// <summary>
     /// A part of another entry's clone (a monorepo): the id of the entry that owns the clone. A part

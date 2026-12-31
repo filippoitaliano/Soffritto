@@ -149,6 +149,18 @@ public static class DockerEnvironmentProvisioner
                 return $"branch {branch} of {entry.Id} is already {HolderOf(c, held)}";
             }
 
+            var known = await SourceCloneRepository.RemoteBranchesAsync(bare, ct).ConfigureAwait(false);
+            var locals = await SourceCloneRepository.LocalBranchesAsync(bare, ct).ConfigureAwait(false);
+            if (known is null || locals is null)
+            {
+                return $"cannot read the branches of {bare}";
+            }
+
+            if (!locals.Contains(branch, StringComparer.Ordinal) && !known.Contains(branch, StringComparer.Ordinal) && !known.Contains(entry.Repository.DevBranch, StringComparer.Ordinal))
+            {
+                return $"branch {branch} of {entry.Id} does not exist and cannot be created: {entry.Repository.RemoteDevBranch}, its development branch, does not exist either (set the right one on its card in the setup)";
+            }
+
             if (Directory.Exists(entry.Path))
             {
                 return $"folder {entry.Path} already exists: remove it or choose another number";
@@ -212,7 +224,7 @@ public static class DockerEnvironmentProvisioner
         foreach (var entry in entries.Where(e => !e.IsPart))
         {
             tracker.Next($"adding worktree {Path.GetFileName(entry.Path)}", entry.Path);
-            var add = await SourceCloneRepository.AddWorktreeAsync(entry.Repository.SourceClone!, entry.Path, BranchOf(request, entry), log: log, ct: ct).ConfigureAwait(false);
+            var add = await SourceCloneRepository.AddWorktreeAsync(entry.Repository.SourceClone!, entry.Path, BranchOf(request, entry), entry.Repository.DevBranch, log, ct).ConfigureAwait(false);
             if (!add.Success)
             {
                 return $"worktree of {entry.Id} not created: {add.GitError()}{leftover}";

@@ -451,7 +451,7 @@ public sealed class DemoViewModel : ObservableObject
             var branch = targets
                 .Where(t => string.Equals(t.Repository, card.RepositoryName, StringComparison.OrdinalIgnoreCase))
                 .Select(t => t.Branch)
-                .FirstOrDefault() ?? GitConventions.DevelopmentBranch;
+                .FirstOrDefault() ?? card.Location.Settings.DevBranch;
             var names = branches[card];
             if (!names.Contains(branch))
             {

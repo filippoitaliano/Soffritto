@@ -18,7 +18,7 @@ public static class WorkTools
     // A slow or unreachable Azure DevOps must not hold back the status of an environment.
     private static readonly TimeSpan ReadLimit = TimeSpan.FromSeconds(10);
 
-    internal const string Rule = "an environment is on a work item when every repository with one of its PRs is on the PR's source branch and the other repositories are on the main development branch (the state \"Open in\" leaves); only the active PRs the user opened or reviews are considered, mine and to review separately, as in the app's PR panel";
+    internal const string Rule = "an environment is on a work item when every repository with one of its PRs is on the PR's source branch and the other repositories are on their development branch (the state \"Open in\" leaves); only the active PRs the user opened or reviews are considered, mine and to review separately, as in the app's PR panel";
 
     [McpServerTool(Name = "environments_work", ReadOnly = true, Idempotent = true, OpenWorld = true)]
     [Description("For every environment, local and Docker, the work items (or PRs without one) whose branches it sits on: the environment tag of the cards in the app's PR panel. It reads the active PRs the user opened or reviews from Azure DevOps once, and the current branch of every clone or worktree. Takes a few seconds.")]
@@ -137,7 +137,7 @@ public static class WorkTools
         {
             var present = Directory.Exists(entry.Path);
             var branch = present ? (await GitStatusReader.ReadAsync(entry.Path, false, cancellationToken).ConfigureAwait(false)).Branch : null;
-            repositories.Add(new WorkRepository(EnvironmentWork.RepositoryNameOf(entry.Repository), present, branch));
+            repositories.Add(new WorkRepository(EnvironmentWork.RepositoryNameOf(entry.Repository), present, branch, entry.Repository.DevBranch));
         }
 
         return repositories;

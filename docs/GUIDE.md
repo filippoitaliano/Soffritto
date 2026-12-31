@@ -313,7 +313,7 @@ database and server tags read from the appsettings (“DB: …” and “Server:
 environment start/stop, Refresh, the crossed-out eye that hides the column and, on the right edge,
 the dot. A database to handle with care is marked “Protected DB” (see `protectedDatabase`); in
 a Docker environment there is no server tag; under the note sit the secondary actions, “Reset to
-dev” (the Reset) and the Tunnel switch. A Docker environment also has the “Docker” tag and, under
+<branch>” (the Reset) and the Tunnel switch. A Docker environment also has the “Docker” tag and, under
 the note, “Reset vars” and “Destroy” (see “Docker environments”). The card scrolls
 together with the repository cards, so it always stays aligned with its column. A hidden column
 disappears completely from the grid, and the state survives a restart. In the window header, next
@@ -393,7 +393,7 @@ being tried from the phone with the tunnel on, a bug with two migrations to appl
 branches behind, an out-of-order migration and a tunnel not found, release acceptance testing in a
 Docker environment) with activity rows that change on their own. Names, URLs and people do not
 come from the configuration. The buttons, including “Destroy”, “Reset vars”, “Reset
-to dev” and the tunnel switch, respond only in the activity row: no command touches git,
+to dev” (the made-up repositories use the default branch) and the tunnel switch, respond only in the activity row: no command touches git,
 databases, Docker, tunnels or processes. The pull request panel and the story points meeting are
 fake too, with “Open in” changing the branches only in the cards, and the notes are made up and
 not saved. The “+” for a new Docker environment disappears, and the setup shows only the
@@ -547,10 +547,12 @@ button in the wrong card.
 
 **Reset** and **“Open in”** in the PR panel touch all the cards of the environment, generic ones
 included: every repository goes to the branch of the PR of its repository on the server, the
-others to `dev`, the main development branch (see “Development branch”). If even one card has
+others to their own development branch (see “Development branch”). The button names that branch
+when the repositories of the environment share it (“Reset to main”); otherwise it reads “Reset
+branches” and its tooltip lists the branch of each one. If even one card has
 local changes, a git operation half done or lacks the branch, nothing changes: this applies to a
-generic repository too, so a generic repository with work in progress or without `dev` blocks
-Reset and “Open in” for the environment it belongs to. A Reset that succeeds in full hides the
+generic repository too, so a generic repository with work in progress or without its development
+branch blocks Reset and “Open in” for the environment it belongs to. A Reset that succeeds in full hides the
 column, as the eye in its header does: the environment is free again. A partial or failed one
 leaves it in view.
 
@@ -581,7 +583,7 @@ When there is nothing to show, the choice between a text and the ornament follow
   (the line next to their title already says so).
 
 **Work on the environment.** A PR panel card shows in a blue tag (“Env 1”, “Env 1, 3”) the environments that sit exactly on
-its PRs' branches, the other repositories on `dev`: the state “Open in” leaves. The environment
+its PRs' branches, the other repositories on their development branch: the state “Open in” leaves. The environment
 card mirrors it: under the name, a blue info FlashCard for each work item (or PR without one) whose
 branches the environment sits on; a click opens the work item. The rule is one, `EnvironmentWork`
 in Presentation, shared with the MCP server; it is recomputed with no reads of its own, after every
@@ -591,8 +593,8 @@ separately: a work item without an open PR, or a colleague's PR you do not revie
 
 In the “Open in” menu each environment carries, under its name, a muted line with what it is on
 now, read at the click: “already on these PRs” (in blue), otherwise the other work item of the panel
-it sits on, otherwise its first branch off `dev` (“+N” for the others); then “running” if a service
-or its containers are on, or “busy” during an action. A free environment, all on `dev` and off, has
+it sits on, otherwise its first branch other than a development one (“+N” for the others); then “running” if a service
+or its containers are on, or “busy” during an action. A free environment, all on the development branches and off, has
 no line. The tooltip lists every repository's branch. It informs only: every item stays usable.
 Choosing an environment shows its column if it was hidden and lights its card's border green for a
 few seconds, as a notification does with the PR card.
@@ -804,7 +806,7 @@ environment whose compose file, services and databases come from another reposit
 Its column has the “Docker” tag and, on the environment card, “Reset vars” and “Destroy”. A Docker environment is created from the “+” next to the environment numbers in the
 header, which opens the “New Docker environment” panel (number, branch per repository, “Tunnel”,
 “Create”), and destroyed with “Destroy” in its column. Seed, Docker disk space and the
-global log live in the setup's “Docker” tab; the number of dev migrations missing from the seed
+global log live in the setup's “Docker” tab; the number of the development branch's migrations missing from the seed
 appears on the “Setup” button.
 
 ### The first Docker environment
@@ -914,15 +916,17 @@ Creation rejects an environment with a port already listening on the machine.
 “New Docker environment” suggests the first free number above the local environments and one row
 per catalog repository: check box and branch, enabled only for repositories with a source clone.
 The drop-down lists the branches on origin, with those already checked out by a worktree marked;
-a new name is created from `origin/dev` (see “Development branch”), after a confirmation.
+a new name is created from the repository's development branch on origin (see “Development
+branch”), after a confirmation that names it.
 “Create” runs, in order:
 
 1. checks without side effects: Docker reachable, number free, configuration valid with the new
-   entry, source clones present, branches free, worktree folders absent, seed ready, ports free,
+   entry, source clones present, branches free and, for a new one, the development branch it starts
+   from present on origin, worktree folders absent, seed ready, ports free,
    no container or volume of the project;
 2. registration of the entry in `config.json` and a new column in the grid;
 3. worktrees from the source clones: an existing local branch is used, one only on origin becomes
-   a local branch that tracks it, a new one is created from `origin/dev` without an upstream;
+   a local branch that tracks it, a new one is created from the repository's development branch on origin, without an upstream;
 4. Docker files in the worktrees;
 5. pool ports for backend and frontend, with “Tunnel” (ticked by default);
    with the pool full “Create” stops with the error;
@@ -937,7 +941,7 @@ An error after the registration leaves the entry and the column, and you fix it 
 The “Open in” menu of the PR panel also has the “New Docker environment” entry, if the catalog has
 a backend with compose and a source clone: it creates an environment on the first free number
 above the local ones, with a worktree on the PR branch for every repository in the group and with
-backend and frontend without a PR on `dev`. It assigns pool ports to backend and frontend; with
+backend and frontend without a PR on their development branch. It assigns pool ports to backend and frontend; with
 the pool full the environment is created anyway, without pool ports. First it fetches the source
 clones of the repositories with a PR and rejects a branch that origin does not have; then it runs
 the same steps as “Create”, so it also rejects a branch already checked out by another worktree.
@@ -1012,17 +1016,17 @@ extracted with `tar.exe` only once, into
 `<data folder>\docker\seed-cache\<SHA256 of the archive>\`.
 
 “Verify seed”, in the setup, restores the seed into a temporary SQL Server (container
-`soffritto-seed` on `127.0.0.1:14000`) and compares it with the migrations of `origin/dev` in the
+`soffritto-seed` on `127.0.0.1:14000`) and compares it with the migrations of the backend's development branch in the
 source clone, after a fetch, or of the template environment's backend if there is no source
 clone. The seed is compatible if it has no migrations the code does not know. The outcome is kept
 in `<data folder>\docker\seed-info\<SHA256 of the file>.json`, and from there the app computes the
-`origin/dev` migrations missing from the seed: the number appears on the “Setup” button and in the
+migrations of that branch missing from the seed: the number appears on the “Setup” button and in the
 setup's “Docker” tab, and it is recomputed at startup and every 30 minutes without a fetch, and
 with a fetch when the tab opens.
 
 “Align seed”, in the setup's “Docker” tab, takes effect immediately without Save and brings the
-seed to `origin/dev`: fetch of the source clone,
-seed worktree (the backend folder with `seed` in place of `{n}`, detached on `origin/dev`,
+seed to the backend's development branch on origin: fetch of the source clone,
+seed worktree (the backend folder with `seed` in place of `{n}`, detached on that branch,
 rejected if it has changes), temporary container, restore, `dotnet restore` and migrations with
 `--connection` pointing to the container. Then it compacts the database files (recovery model
 `SIMPLE`, `CHECKPOINT`, `DBCC SHRINKFILE` per file) even when there are 0 missing migrations, and
@@ -1352,8 +1356,8 @@ Local environment tools:
   tunnel host if it dropped; the stop closes everything, app and bundler included.
 - `pull_repository` — `git pull --ff-only`, like the pull icon.
 - `switch_branch` — `git switch` to a branch among the local and remote ones, like the drop-down.
-- `checkout_local_environment` — like “Reset to dev” (no branches: every repository on the development
-  branch) and “Open in” (a branch per catalog id): it checks every repository first (fetch, local
+- `checkout_local_environment` — like “Reset” (no branches: every repository on its own development
+  branch, the `developmentBranch` of `list_environments`) and “Open in” (a branch per catalog id): it checks every repository first (fetch, local
   changes, git operation halfway through, detached HEAD, branch present, action in progress, with
   `CheckoutGuard` shared with the app); if one fails nothing changes and the services keep
   running; otherwise it stops the services, then switch and, if behind, pull.
@@ -1665,6 +1669,8 @@ usual. A Docker environment always has its own database and does not accept the 
 
 Catalog entry fields shared by every type, besides `id`, `cloneUrl` and `folder`:
 
+- `developmentBranch`: the branch the work starts from and comes back to, for example `main`;
+  absent = `dev`. See “Development branch”;
 - `extraCommand`: the command of the card's accessory button (and of the MCP tool
   `run_extra_command`), for example `npm run codegen`, `npm test`, `dotnet test`, `make`;
   absent = no button;
@@ -1687,8 +1693,8 @@ The fields of each type:
 
 **One clone, several entries (a monorepo).** An entry with `partOf` lives inside another entry's
 clone: `partOf` is the id of the entry that owns the clone and `path` the subfolder the part works
-in. A part has no `cloneUrl`, `folder` or `sourceClone` of its own: they are its owner's, which is
-not itself a part. Everything else of the part (commands, `setup` and its marker, `envFile`,
+in. A part has no `cloneUrl`, `folder`, `sourceClone` or `developmentBranch` of its own: they are its
+owner's, which is not itself a part. Everything else of the part (commands, `setup` and its marker, `envFile`,
 `apiProject`, the service recognition) is relative to `path`, as for a repository of its own.
 
 ```json
@@ -1775,7 +1781,7 @@ tells the clone's `bin\Debug` exe apart from the installed one.
 
 ```json
 { "type": "generic", "id": "soffritto", "cloneUrl": "https://github.com/<owner>/Soffritto.git",
-  "folder": "soffritto-{n}",
+  "folder": "soffritto-{n}", "developmentBranch": "main",
   "startCommand": "dotnet run --project src\\Soffritto.Desktop",
   "process": "Soffritto.exe",
   "extraCommand": "dotnet build" }
@@ -1836,9 +1842,10 @@ up in `config.json` and in a provisioning `soffritto.json`. Every field has an �
 its label: on hover it shows the field description, on click it keeps it open until you click
 elsewhere. The tabs:
 
-- **Repositories**: the clones folder and the repository catalog, with the development branch
-  convention above it (see “Development branch”) and then one card per repository. At the top of
-  the card sit the type drop-down, the id, the clone URL and the folder; below, groups that open
+- **Repositories**: the clones folder and the repository catalog, with a reminder about
+  the development branches above it (see “Development branch”) and then one card per repository. At
+  the top of the card sit the type drop-down, the id, the development branch, the clone URL and the
+  folder; below, groups that open
   and close: the type's fields (“Backend”, “Frontend” or “App”), “Dev tunnel” with “Shareable” and
   the optional ports, “Docker” with “Source clone” and “Suggest”, “Env” with “Suggested values”
   and “Preview” and, for the backend, “Database seed” with “Verify seed”.
@@ -1894,12 +1901,15 @@ first.
 
 ### Development branch
 
-`dev` is the main development branch, the same for every repository in the catalog
-(`src\Soffritto.Core\GitConventions.cs`): “Reset to dev” brings the repositories back there, the new
-branches of Docker environments are created from `origin/dev`, “Verify seed” and “Align seed”
-compare the seed with the migrations of `origin/dev`. Every repository in the catalog must have it
-on origin. The setup reminds you of this in a light blue note above the catalog, in the
-“Repositories” tab.
+Every repository of the catalog has a development branch, the one its work starts from:
+`developmentBranch` in the catalog entry, “Development branch” on its card in the setup, and `dev`
+when the entry names none (`src\Soffritto.Core\GitConventions.cs`). A part of a monorepo follows its
+owner's. Reset brings the repository back there, its new branches in Docker environments are created
+from there, and for the backend “Verify seed” and “Align seed” compare the seed with the migrations
+on it. It is written without `origin/`, and it must exist on origin: with a missing one, Reset and
+“Open in” change nothing and the creation of a new branch is rejected before it starts, naming the
+branch. The setup reminds you of this in a light blue note above the catalog, in the “Repositories”
+tab.
 
 ### Azure DevOps
 

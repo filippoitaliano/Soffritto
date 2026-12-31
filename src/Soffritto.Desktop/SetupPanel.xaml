@@ -458,10 +458,9 @@
               <Border Style="{StaticResource ChangedBadge}" Visibility="{Binding CatalogChangedVisibility}"><TextBlock Style="{StaticResource ChangedBadgeText}" /></Border>
             </StackPanel>
             <TextBlock Text="One card per repository, in the order they appear in the environment columns. With Save the missing folders are cloned; existing ones are left untouched." Style="{StaticResource SectionHint}" />
-            <!-- The development branch convention: the value comes from GitConventions. -->
             <local:FlashCard Kind="Info" Margin="0,0,0,14">
               <TextBlock TextWrapping="Wrap">
-                <Run Text="Every repository must have the branch" /> <Run Text="{x:Static core:GitConventions.DevelopmentBranch}" FontFamily="Cascadia Mono, Consolas" FontWeight="Bold" /> <Run Text="on origin: “Reset to dev” brings the repositories back there, and new branches of Docker environments are created from" /> <Run Text="{x:Static core:GitConventions.RemoteDevelopmentBranch}" FontFamily="Cascadia Mono, Consolas" /><Run Text="." />
+                <Run Text="Every repository needs its development branch on origin:" /> <Run Text="{x:Static core:GitConventions.DefaultDevelopmentBranch}" FontFamily="Cascadia Mono, Consolas" FontWeight="Bold" /><Run Text=", or the one its card names. “Reset” brings the repository back there, and new branches of Docker environments are created from it." />
               </TextBlock>
             </local:FlashCard>
             <ItemsControl ItemsSource="{Binding Repositories}">
@@ -511,6 +510,12 @@
                           <local:FieldLabel Text="Path"
                                             Info="The subfolder of the owner's clone this entry works in, e.g. apps\web. Commands, setup, env files and the paths of the type's fields are relative to it." />
                           <TextBox Text="{Binding PartPath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" IsReadOnly="{Binding IsDockerLocked}" />
+                        </StackPanel>
+                        <!-- In the place of the path: a part follows its owner's development branch. -->
+                        <StackPanel Grid.Column="1" Style="{StaticResource FormField}" HorizontalAlignment="Left" Width="260" Visibility="{Binding CloneVisibility}">
+                          <local:FieldLabel Text="Development branch"
+                                            Info="The branch the work starts from, e.g. main; it must exist on origin. Empty = the default one, named in the note above. “Reset” brings the repository back there, new branches of Docker environments are created from it, and for the backend the seed is compared with its migrations." />
+                          <TextBox Text="{Binding DevelopmentBranch, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormMono}" />
                         </StackPanel>
                       </Grid>
                       <Grid Visibility="{Binding CloneVisibility}">

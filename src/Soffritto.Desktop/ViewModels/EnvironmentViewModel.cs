@@ -268,7 +268,10 @@ public sealed class EnvironmentViewModel : ObservableObject
     {
         var present = Repos.Where(repo => repo.ContentVisibility == "Visible" && !repo.IsPart).ToList();
         ChipBranches = present
-            .Select(repo => new ChipBranch(repo.IsPrimary ? repo.RepositoryName : repo.Clone, repo.BranchPicker.CurrentBranch ?? "—"))
+            .Select(repo => new ChipBranch(
+                repo.IsPrimary ? repo.RepositoryName : repo.Clone,
+                repo.BranchPicker.CurrentBranch ?? "—",
+                repo.BranchPicker.CurrentBranch == repo.Location.Settings.DevBranch))
             .ToList();
         OnPropertyChanged(nameof(ChipBranches));
         BranchesChanged?.Invoke();
@@ -280,11 +283,11 @@ public sealed class EnvironmentViewModel : ObservableObject
     /// <summary>
     /// The environment is exactly where “Open in” would take it with these branches: every listed
     /// repository has its clone on its branch, and the other present clones, generic ones included,
-    /// are on <see cref="Soffritto.Core.GitConventions.DevelopmentBranch"/>.
+    /// are on their development branch.
     /// </summary>
     public bool IsOnBranches(IReadOnlyList<(string Repository, string Branch)> targets)
         => EnvironmentWork.IsOnBranches(
-            Repos.Where(repo => !repo.IsPart).Select(repo => new WorkRepository(repo.RepositoryName, repo.ContentVisibility == "Visible", repo.BranchPicker.CurrentBranch)),
+            Repos.Where(repo => !repo.IsPart).Select(repo => new WorkRepository(repo.RepositoryName, repo.ContentVisibility == "Visible", repo.BranchPicker.CurrentBranch, repo.Location.Settings.DevBranch)),
             targets);
 
     /// <summary>
@@ -382,7 +385,7 @@ public sealed class EnvironmentViewModel : ObservableObject
 
     public double LifecyclePercent => lifecycle is { Of: > 0 } l ? 100.0 * l.Step / l.Of : 0;
 
-    /// <summary>Tunnel, Destroy, Reset vars, Reset to dev and start/stop: hidden while the environment is created or destroyed.</summary>
+    /// <summary>Tunnel, Destroy, Reset vars, Reset and start/stop: hidden while the environment is created or destroyed.</summary>
     public string ActionsVisibility => IsLifecycleRunning ? "Collapsed" : "Visible";
 
     /// <summary>
@@ -474,8 +477,19 @@ public sealed class EnvironmentViewModel : ObservableObject
 
     public ICommand? RefreshCommand { get; set; }
 
-    /// <summary>Stops everything and, if the repositories are clean, brings them back to dev: see <see cref="EnvironmentController.CheckoutAsync"/>.</summary>
+    /// <summary>Stops everything and, if the repositories are clean, brings each one back to its development branch: see <see cref="EnvironmentController.CheckoutAsync"/>.</summary>
     public ICommand? ResetCommand { get; set; }
+
+    /// <summary>The branch in the button when the repositories share it; a long name would push the other buttons out of the card.</summary>
+    public string ResetText => DevBranches is [{ Length: <= 16 } branch] ? $"Reset to {branch}" : "Reset branches";
+
+    public string ResetToolTip => "Stop the whole environment, app included, and if the repositories are clean bring "
+        + (DevBranches is [var branch]
+            ? $"them back to {branch} with a pull"
+            : "each one back to its development branch with a pull:" + Environment.NewLine
+                + string.Join(Environment.NewLine, Repos.Where(repo => !repo.IsPart).Select(repo => $"{repo.Clone}: {repo.Location.Settings.DevBranch}")));
+
+    private List<string> DevBranches => Repos.Where(repo => !repo.IsPart).Select(repo => repo.Location.Settings.DevBranch).Distinct(StringComparer.Ordinal).ToList();
 
     private bool tunnelOn;
     private bool tunnelBusy;
@@ -574,5 +588,5 @@ public sealed class EnvironmentViewModel : ObservableObject
     }
 }
 
-/// <summary>A repository in the environment chip's card: name and current branch.</summary>
-public sealed record ChipBranch(string Repository, string Branch);
+/// <summary>A repository in the environment chip's card: name, current branch and whether it is the repository's development branch.</summary>
+public sealed record ChipBranch(string Repository, string Branch, bool IsDevelopment);

@@ -5,7 +5,7 @@ using Soffritto.Core.Env;
 namespace Soffritto.Core.Docker.Seed;
 
 /// <summary>
-/// "Align seed": restores the configured seed into a temporary container, applies the origin/dev
+/// "Align seed": restores the configured seed into a temporary container, applies the development branch's
 /// migrations from the seed worktree, shrinks it and saves it as a new file next to the
 /// configured one, with the date in its name; seed.path moves to the new file, the previous one stays.
 /// </summary>
@@ -25,7 +25,7 @@ public static partial class SeedAligner
     }
 
     /// <summary>
-    /// Aligns the seed to origin/dev and calls <paramref name="onNewSeedPath"/> with the new file after
+    /// Aligns the seed to the backend's development branch and calls <paramref name="onNewSeedPath"/> with the new file after
     /// writing it to seed.path. A failed migration leaves the seed as it is. Error or null.
     /// </summary>
     public static async Task<string?> AlignAsync(AppConfiguration c, Action<string> onNewSeedPath, Action<string> log, CancellationToken ct = default)
@@ -37,7 +37,7 @@ public static partial class SeedAligner
 
         if (backend.SourceClone is not { Length: > 0 } bare || !SourceCloneRepository.IsBare(bare))
         {
-            return $"{backend.Id} has no source clone: \"Align seed\" applies the migrations of {GitConventions.RemoteDevelopmentBranch}";
+            return $"{backend.Id} has no source clone: \"Align seed\" applies the migrations of its development branch";
         }
 
         var (seedLock, lockError) = SeedLock.Acquire();
@@ -57,7 +57,7 @@ public static partial class SeedAligner
 
             var slot = DockerSlot.Seed(c);
             var entry = slot.Backend!;
-            if (await PrepareWorktreeAsync(bare, entry.Path, log, ct).ConfigureAwait(false) is { } worktreeError)
+            if (await PrepareWorktreeAsync(bare, entry.Path, backend.RemoteDevBranch, log, ct).ConfigureAwait(false) is { } worktreeError)
             {
                 return worktreeError;
             }
@@ -119,7 +119,7 @@ public static partial class SeedAligner
                     return guard;
                 }
 
-                log($"{context.Name} migrations from {GitConventions.RemoteDevelopmentBranch}");
+                log($"{context.Name} migrations from {backend.RemoteDevBranch}");
                 var update = await MigrationApplier.UpdateDatabaseAsync(entry.Path, context, null, log, ct, slot.HostConnectionString, backend.ConnectionStringName).ConfigureAwait(false);
                 if (!update.Success)
                 {
@@ -157,8 +157,8 @@ public static partial class SeedAligner
                 .Where(p => p.Last is not null)
                 .ToDictionary(p => p.Key, p => p.Last!, StringComparer.Ordinal);
             var unknown = applied.Where(id => !allKnown.Contains(id)).Order(StringComparer.Ordinal).ToList();
-            var devCommit = await SourceCloneRepository.RevParseAsync(bare, SeedMigrations.DevReference, ct).ConfigureAwait(false);
-            SeedInfo.Write(new SeedInfo(newSeed, await SeedInfo.HashAsync(newSeed, ct).ConfigureAwait(false), DateTimeOffset.Now, GitConventions.RemoteDevelopmentBranch, devCommit, last, unknown));
+            var devCommit = await SourceCloneRepository.RevParseAsync(bare, GitConventions.RemoteReference(backend.DevBranch), ct).ConfigureAwait(false);
+            SeedInfo.Write(new SeedInfo(newSeed, await SeedInfo.HashAsync(newSeed, ct).ConfigureAwait(false), DateTimeOffset.Now, backend.RemoteDevBranch, devCommit, last, unknown));
 
             var backendId = backend.Id;
             var pathError = ConfigurationFiles.Update(
@@ -193,10 +193,9 @@ public static partial class SeedAligner
         }
     }
 
-    // The seed worktree, detached on origin/dev: created if missing, stopped if it has changes.
-    private static async Task<string?> PrepareWorktreeAsync(string bare, string worktree, Action<string> log, CancellationToken ct)
+    // The seed worktree, detached on the development branch: created if missing, stopped if it has changes.
+    private static async Task<string?> PrepareWorktreeAsync(string bare, string worktree, string dev, Action<string> log, CancellationToken ct)
     {
-        const string dev = GitConventions.RemoteDevelopmentBranch;
         if (!GitDirectory.Exists(worktree))
         {
             var add = await SourceCloneRepository.AddDetachedWorktreeAsync(bare, worktree, dev, log, ct).ConfigureAwait(false);

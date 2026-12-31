@@ -24,7 +24,7 @@ public static class SeedVerifier
 
         if (seed.Path.Length == 0)
         {
-            return Failed("no seed file: Docker environments start from an empty database and apply every migration; \"Align seed\" creates a seed file from origin/dev");
+            return Failed("no seed file: Docker environments start from an empty database and apply every migration; \"Align seed\" creates a seed file from the development branch");
         }
 
         var (seedLock, lockError) = SeedLock.Acquire();
@@ -110,7 +110,7 @@ public static class SeedVerifier
         }
     }
 
-    // The code to compare against: origin/dev of the source clone (after a fetch), or the
+    // The code to compare against: the development branch of the source clone (after a fetch), or the
     // template environment's backend if there is no source clone.
     private static async Task<(IReadOnlyDictionary<string, IReadOnlyList<string>>? Code, string Source, string? DevCommit, string? Error)> CodeMigrationsAsync(
         AppConfiguration c,
@@ -122,12 +122,12 @@ public static class SeedVerifier
         {
             if (await SourceCloneRepository.FetchAsync(bare, ct: ct).ConfigureAwait(false) is { } fetchError)
             {
-                log($"source clone fetch failed, comparing with the last {GitConventions.RemoteDevelopmentBranch} read: {fetchError}");
+                log($"source clone fetch failed, comparing with the last {backend.RemoteDevBranch} read: {fetchError}");
             }
 
             var (dev, error) = await SeedMigrations.DevMigrationsAsync(backend, ct).ConfigureAwait(false);
-            var commit = await SourceCloneRepository.RevParseAsync(bare, SeedMigrations.DevReference, ct).ConfigureAwait(false);
-            return (dev, GitConventions.RemoteDevelopmentBranch, commit, error);
+            var commit = await SourceCloneRepository.RevParseAsync(bare, GitConventions.RemoteReference(backend.DevBranch), ct).ConfigureAwait(false);
+            return (dev, backend.RemoteDevBranch, commit, error);
         }
 
         if (c.TemplateNumber() is not { } template || c.Environment(template) is not { } environment)

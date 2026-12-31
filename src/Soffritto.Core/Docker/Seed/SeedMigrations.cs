@@ -3,16 +3,14 @@ using Soffritto.Core.Configuration;
 
 namespace Soffritto.Core.Docker.Seed;
 
-/// <summary>The dev migrations the configured seed is missing, per context.</summary>
+/// <summary>The migrations of the backend's development branch the configured seed is missing, per context.</summary>
 public static partial class SeedMigrations
 {
-    public const string DevReference = GitConventions.RemoteDevelopmentReference;
-
     [GeneratedRegex(@"^\d{14}_.+\.cs$", RegexOptions.CultureInvariant)]
     private static partial Regex MigrationFile();
 
     /// <summary>
-    /// For each context, the origin/dev migrations whose id is greater (ordinal order) than the last
+    /// For each context, the development branch's migrations whose id is greater (ordinal order) than the last
     /// one the seed applied, based on the info written by "Verify seed".
     /// </summary>
     public static async Task<(IReadOnlyDictionary<string, IReadOnlyList<string>>? Missing, string? Error)> MissingOnDevAsync(
@@ -52,21 +50,28 @@ public static partial class SeedMigrations
         return (missing, null);
     }
 
-    /// <summary>The ids of the origin/dev migrations per context, from the file names in the source clone (no checkout).</summary>
+    /// <summary>The ids of the development branch's migrations per context, from the file names in the source clone (no checkout).</summary>
     public static async Task<(IReadOnlyDictionary<string, IReadOnlyList<string>>? Migrations, string? Error)> DevMigrationsAsync(BackendConfiguration backend, CancellationToken ct = default)
     {
         if (backend.SourceClone is not { Length: > 0 } bare)
         {
-            return (null, $"{backend.Id} has no source clone: the dev migrations cannot be read");
+            return (null, $"{backend.Id} has no source clone: the migrations of its development branch cannot be read");
+        }
+
+        // Said here, once: git's own error for a missing ref does not tell what to change.
+        var reference = GitConventions.RemoteReference(backend.DevBranch);
+        if (await SourceCloneRepository.RevParseAsync(bare, reference, ct).ConfigureAwait(false) is null)
+        {
+            return (null, $"{backend.RemoteDevBranch}, the development branch of {backend.Id}, is not in its source clone: set the right branch on its card in the setup");
         }
 
         var result = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         foreach (var context in backend.Contexts)
         {
-            var (names, error) = await SourceCloneRepository.ListFilesAsync(bare, DevReference, context.Migrations, ct).ConfigureAwait(false);
+            var (names, error) = await SourceCloneRepository.ListFilesAsync(bare, reference, context.Migrations, ct).ConfigureAwait(false);
             if (error is not null)
             {
-                return (null, $"{context.Name} migrations on origin/dev: {error}");
+                return (null, $"{context.Name} migrations on {backend.RemoteDevBranch}: {error}");
             }
 
             result[context.Name] = names

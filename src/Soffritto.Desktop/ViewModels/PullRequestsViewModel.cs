@@ -193,7 +193,7 @@ public sealed class PullRequestGroup : ObservableObject
             ? $"Not available: several PRs of {string.Join(", ", ambiguous)} on different branches"
             : targets.Count == 0
                 ? "Not available: no PRs from the configured repositories"
-                : "Stops an environment (app included) and moves it onto the branches of these PRs, the other repositories onto dev, only if they are all clean:"
+                : "Stops an environment (app included) and moves it onto the branches of these PRs, the other repositories onto their development branch, only if they are all clean:"
                     + Environment.NewLine + string.Join(Environment.NewLine, branches.Select(b => $"{b.Repository}: {b.Branch}"));
         CanCheckout = ambiguous.Count == 0 && targets.Count > 0;
 
@@ -218,13 +218,13 @@ public sealed class PullRequestGroup : ObservableObject
         .ToList();
 
     // What the environment is on, most telling first: these PRs, another work item of the panel,
-    // otherwise its branches off dev; then whether it is running or busy. The tooltip has every branch.
+    // otherwise its branches off the development one; then whether it is running or busy. The tooltip has every branch.
     private (string Detail, string? ToolTip, bool IsHere) Occupancy(EnvironmentViewModel env)
     {
         var parts = new List<string>();
         var isHere = CanCheckout && env.IsOnBranches(targets);
         var offDev = env.ChipBranches
-            .Where(b => b.Branch != "—" && b.Branch != GitConventions.DevelopmentBranch)
+            .Where(b => b.Branch != "—" && !b.IsDevelopment)
             .ToList();
 
         if (isHere)
@@ -267,7 +267,7 @@ public sealed class PullRequestGroup : ObservableObject
             ? new CheckoutTarget(
                 "New Docker environment",
                 Run("New Docker environment", null, "fetching the source clones, then creating: details go to “Logs” in the new environment's card…", () => create(targets)),
-                $"Creates a Docker environment on the first free number, with worktrees on the branches of these PRs; backend and frontend without PRs on {GitConventions.DevelopmentBranch}")
+                $"Creates a Docker environment on the first free number, with worktrees on the branches of these PRs; backend and frontend without PRs on their development branch")
             : null;
 
     private ICommand Run(string subject, int? number, string start, Func<Task<ActionOutcome>> action) => new AsyncCommand(async () =>
@@ -342,7 +342,7 @@ public sealed class PullRequestGroup : ObservableObject
 
     public string MatchVisibility => matchText.Length > 0 ? "Visible" : "Collapsed";
 
-    public string MatchToolTip => "On these branches, the other repositories on dev:"
+    public string MatchToolTip => "On these branches, the other repositories on their development branch:"
         + Environment.NewLine + string.Join(Environment.NewLine, targets.Select(t => $"{t.Repository}: {t.Branch}"));
 
     public Expander Expander { get; }

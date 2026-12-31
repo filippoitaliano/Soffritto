@@ -88,6 +88,7 @@ public static class EnvironmentTools
                         folder = r.Path,
                         exists = Directory.Exists(r.Path),
                         partOf = r.Repository.PartOf,
+                        developmentBranch = r.IsPart ? null : r.Repository.DevBranch,
                         startCommand = r.Repository is GenericRepoConfiguration generic ? generic.StartCommand : null,
                         extraCommand = ExtraCommand.Of(r.Repository),
                     }),
@@ -168,7 +169,7 @@ public static class EnvironmentTools
             ? null
             : WorkTools.Section(
                 await workTask.ConfigureAwait(false),
-                repositories.Select(r => new WorkRepository(EnvironmentWork.RepositoryNameOf(r.Repository), Directory.Exists(r.Path), git.GetValueOrDefault(r)?.Branch)).ToList());
+                repositories.Where(r => !r.IsPart).Select(r => new WorkRepository(EnvironmentWork.RepositoryNameOf(r.Repository), Directory.Exists(r.Path), git.GetValueOrDefault(r)?.Branch, r.Repository.DevBranch)).ToList());
 
         var tunnelStatus = backendRepo is not null ? tunnels.GetValueOrDefault(backendRepo) : null;
         var frontendTunnelStatus = frontendRepo is not null ? tunnels.GetValueOrDefault(frontendRepo) : null;

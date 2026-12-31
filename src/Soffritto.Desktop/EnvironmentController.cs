@@ -208,7 +208,7 @@ public sealed class EnvironmentController
 
     /// <summary>
     /// Stops the environment and moves each repository onto the branch given in <paramref name="targets"/>
-    /// or, if there is none, onto <see cref="GitConventions.DevelopmentBranch"/>: the reset gives none, the PR panel
+    /// or, if there is none, onto its development branch: the reset gives none, the PR panel
     /// gives the branches of a work item's PRs. All repositories are checked (fetch included):
     /// if even one has changes, a git operation halfway through, an action in progress, or the
     /// branch does not exist, nothing changes. Only once the checks pass are all services stopped
@@ -312,7 +312,7 @@ public sealed class EnvironmentController
                 .Where(t => string.Equals(t.Repository, card.RepositoryName, StringComparison.OrdinalIgnoreCase))
                 .Select(t => t.Branch)
                 .FirstOrDefault();
-            var branch = requested ?? GitConventions.DevelopmentBranch;
+            var branch = requested ?? card.Location.Settings.DevBranch;
 
             // A missing clone does not block the reset; it blocks only if a branch is requested for it.
             if (!card.Location.Exists())

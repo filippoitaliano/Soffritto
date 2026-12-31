@@ -208,10 +208,10 @@ public static class LocalTools
     }
 
     [McpServerTool(Name = "checkout_local_environment", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Moves every repository of a local environment onto a branch, like \"Reset to dev\" (every repository on the main development branch) and \"Open in\" in the app. First it checks all of them, fetch included: if even one has local changes, a git operation halfway through, a detached HEAD, an action in progress or lacks the branch, nothing changes and the services keep running. Only then it stops the environment's services (app and bundler included), runs git switch and, if the branch is behind, git pull --ff-only.")]
+    [Description("Moves every repository of a local environment onto a branch, like \"Reset\" (every repository on its own development branch, see list_environments) and \"Open in\" in the app. First it checks all of them, fetch included: if even one has local changes, a git operation halfway through, a detached HEAD, an action in progress or lacks the branch, nothing changes and the services keep running. Only then it stops the environment's services (app and bundler included), runs git switch and, if the branch is behind, git pull --ff-only.")]
     public static Task<string> CheckoutLocalEnvironment(
         [Description("Local environment number.")] int number,
-        [Description("Branch per catalog id, e.g. { \"backend\": \"feature/123-orders\" }; repositories not listed go to the main development branch. Empty = Reset.")] Dictionary<string, string>? branch = null,
+        [Description("Branch per catalog id, e.g. { \"backend\": \"feature/123-orders\" }; repositories not listed go to their development branch. Empty = Reset.")] Dictionary<string, string>? branch = null,
         [Description(WaitDescription)] int waitSeconds = 90,
         CancellationToken cancellationToken = default)
         => LocalWork.ResolveEnvironment(number, out _, out _) is { } error
@@ -597,7 +597,7 @@ internal static class LocalWork
             {
                 var ids = configuration.PartsOf(entry.Repository).Select(p => p.Id).Prepend(entry.Id).ToList();
                 var requested = targets.FirstOrDefault(t => ids.Contains(t.Key, StringComparer.OrdinalIgnoreCase)).Value?.Trim();
-                var branch = requested ?? GitConventions.DevelopmentBranch;
+                var branch = requested ?? entry.Repository.DevBranch;
 
                 // A missing clone does not block the reset; it blocks only if a branch is requested for it.
                 if (!Directory.Exists(entry.ClonePath))

@@ -102,7 +102,7 @@ public static class SourceCloneRepository
     /// it creates the local branch tracking it; otherwise it creates it from origin/&lt;base&gt; without an upstream.
     /// </summary>
     public static async Task<ProcessOutcome> AddWorktreeAsync(
-        string bare, string path, string branch, string baseBranch = GitConventions.DevelopmentBranch, Action<string>? log = null, CancellationToken ct = default)
+        string bare, string path, string branch, string baseBranch, Action<string>? log = null, CancellationToken ct = default)
     {
         if (branch.Contains('"') || path.Contains('"'))
         {
@@ -145,7 +145,7 @@ public static class SourceCloneRepository
         }, ct).ConfigureAwait(false);
     }
 
-    /// <summary>A worktree detached on a commit or a ref (e.g. the seed worktree on origin/dev).</summary>
+    /// <summary>A worktree detached on a commit or a ref (e.g. the seed worktree on the development branch).</summary>
     public static async Task<ProcessOutcome> AddDetachedWorktreeAsync(string bare, string path, string commitish, Action<string>? log = null, CancellationToken ct = default)
         => await LockedAsync(bare, () => GitAsync(bare, $"worktree add --detach \"{path}\" \"{commitish}\"", 600, ct, log), ct).ConfigureAwait(false);
 
