@@ -145,7 +145,7 @@ public sealed class DockerSlot
     /// <summary>A Docker environment's slot; <paramref name="composeFolder"/> replaces &lt;data folder&gt;\docker\ambiente-N (tests).</summary>
     public static DockerSlot Of(AppConfiguration c, EnvironmentDefinition environment, string? composeFolder = null)
     {
-        var database = c.SlotDatabase();
+        var database = c.SlotDatabase(environment);
         var port = c.Docker.DatabasePortBase + environment.Number;
         var containerized = c.ContainerizedOf(environment);
         return new DockerSlot
@@ -173,13 +173,13 @@ public sealed class DockerSlot
     /// The temporary seed container: port databasePortBase, backend worktree with {n} =
     /// "seed" (e.g. backend-seed), no api container.
     /// </summary>
-    public static DockerSlot Seed(AppConfiguration c)
+    public static DockerSlot Seed(AppConfiguration c, BackendConfiguration backend)
     {
-        var database = c.SlotDatabase();
+        var database = (backend.Seed ?? new SeedConfiguration()).Database;
         var port = c.Docker.DatabasePortBase;
-        var backend = c.PrimarySeed() ?? c.Backend;
         var environment = new EnvironmentDefinition { Number = 0, Kind = EnvironmentKind.Docker, Repositories = [backend.Id], Root = c.DockerWorktreeRoot };
-        var worktree = new EnvironmentRepository(backend, environment, Path.Combine(c.DockerWorktreeRoot, AppConfiguration.WorktreeFolder(backend.Folder, "seed")), IsPrimary: true);
+        var clone = Path.Combine(c.DockerWorktreeRoot, AppConfiguration.WorktreeFolder(c.CloneEntryOf(backend).Folder, "seed"));
+        var worktree = new EnvironmentRepository(backend, environment, backend.PartPath is { } part ? Path.Combine(clone, part) : clone, IsPrimary: true) { ClonePath = clone };
         return new DockerSlot
         {
             Number = 0,

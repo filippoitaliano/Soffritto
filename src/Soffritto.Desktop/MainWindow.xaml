@@ -1153,7 +1153,7 @@
                   Margin="0,0,5,0"
                   local:AppButton.Icon="Refresh"
                   Content="Refresh all" />
-          <!-- The badge counts the development branch's migrations missing from the seed: sync it from the “Docker” tab. -->
+          <!-- The badge counts the migrations missing from the seeds of every backend: align them from the “Docker” tab. -->
           <Button x:Name="SetupButton"
                   Click="OpenSetup_Click"
                   ToolTip="App preferences (theme, kitten, background, demo), environments, repositories, Docker (seed, disk space, logs), tunnels and DevOps"

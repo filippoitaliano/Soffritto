@@ -1073,60 +1073,84 @@
             </Border>
           </StackPanel>
 
-          <!-- Seed: status of the configured seed and “Align seed”, which takes effect right away without
+          <!-- Seeds: one card per backend with a seed. “Align seed” takes effect right away without
                Save (DockerPanelViewModel). The new path also goes into the open draft. -->
           <StackPanel Style="{StaticResource PageSection}" Tag="Docker" DataContext="{Binding Pool}">
             <DockPanel>
               <Button DockPanel.Dock="Right"
                       Command="{Binding RefreshCommand}"
-                      ToolTip="Reload the seed (with git fetch of the source clone) and the Docker disk space"
+                      ToolTip="Reload the seeds (with git fetch of the source clones) and the Docker disk space"
                       Style="{StaticResource IconButton}"
                       local:AppButton.Icon="Refresh" />
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Database seed" Style="{StaticResource SectionTitle}" />
-                <Border Margin="10,1,0,0" ToolTip="Migrations of the development branch missing from the seed: “Align seed” adds them.">
-                  <Border.Style>
-                    <Style TargetType="Border" BasedOn="{StaticResource CountBadge}">
-                      <Setter Property="IsHitTestVisible" Value="True" />
-                      <Style.Triggers>
-                        <DataTrigger Binding="{Binding MissingBadge}" Value="">
-                          <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                      </Style.Triggers>
-                    </Style>
-                  </Border.Style>
-                  <TextBlock Text="{Binding MissingBadge}" Style="{StaticResource CountBadgeText}" />
-                </Border>
-              </StackPanel>
+              <Button DockPanel.Dock="Right"
+                      Command="{Binding AlignAllCommand}"
+                      IsEnabled="{Binding IsIdle}"
+                      Visibility="{Binding AlignAllVisibility}"
+                      ToolTip="Align, one after the other, the seeds that lack migrations or were never verified."
+                      Style="{StaticResource TextButton}"
+                      Margin="0,0,8,0"
+                      Content="Align all" />
+              <TextBlock Text="Database seeds" Style="{StaticResource SectionTitle}" />
             </DockPanel>
-            <TextBlock Text="The backup every Docker environment's database starts from. It is configured in the “Database seed” group of the backend card (Repositories tab). “Align seed” acts right away, without Save." Style="{StaticResource SectionHint}" />
-            <Border Style="{StaticResource FormCard}">
-              <StackPanel>
-                <TextBlock Text="{Binding SeedText}" TextWrapping="Wrap" FontSize="13" />
-                <TextBlock Text="{Binding MissingText}" TextWrapping="Wrap" FontSize="13" Margin="0,4,0,0">
-                  <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                      <Setter Property="Foreground" Value="#1D63ED" />
-                      <Setter Property="FontWeight" Value="SemiBold" />
-                      <Style.Triggers>
-                        <DataTrigger Binding="{Binding MissingBadge}" Value="">
-                          <Setter Property="Foreground" Value="{DynamicResource Theme.TextStrong}" />
-                          <Setter Property="FontWeight" Value="Normal" />
-                          <Setter Property="Opacity" Value="0.75" />
-                        </DataTrigger>
-                      </Style.Triggers>
-                    </Style>
-                  </TextBlock.Style>
-                </TextBlock>
-                <Button HorizontalAlignment="Left"
-                        Margin="0,10,0,0"
-                        Command="{Binding AlignCommand}"
-                        IsEnabled="{Binding IsIdle}"
-                        ToolTip="Restore the seed in a temporary SQL Server, apply the development branch migrations, compact it and save a new file next to the configured seed."
-                        Style="{StaticResource TextButton}"
-                        Content="Align seed" />
-              </StackPanel>
-            </Border>
+            <TextBlock Text="The backups the databases of Docker environments start from: one for each backend that has a seed, whatever environments include it. A seed is configured in the “Database seed” group of its backend card (Repositories tab). “Align seed” acts right away, without Save." Style="{StaticResource SectionHint}" />
+            <TextBlock Text="No backend has a seed yet." Visibility="{Binding NoSeedsVisibility}" FontSize="13" Opacity="0.75" />
+            <ItemsControl ItemsSource="{Binding Seeds}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Style="{StaticResource FormCard}" Margin="0,0,0,8">
+                    <StackPanel>
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                        <Border Margin="10,1,0,0" ToolTip="Migrations of the development branch missing from this seed: “Align seed” adds them.">
+                          <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource CountBadge}">
+                              <Setter Property="IsHitTestVisible" Value="True" />
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding MissingBadge}" Value="">
+                                  <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Border.Style>
+                          <TextBlock Text="{Binding MissingBadge}" Style="{StaticResource CountBadgeText}" />
+                        </Border>
+                      </StackPanel>
+                      <TextBlock Text="{Binding SeedText}" TextWrapping="Wrap" FontSize="13" Margin="0,6,0,0" />
+                      <TextBlock Text="{Binding MissingText}" TextWrapping="Wrap" FontSize="13" Margin="0,4,0,0">
+                        <TextBlock.Style>
+                          <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="#1D63ED" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding MissingBadge}" Value="">
+                                <Setter Property="Foreground" Value="{DynamicResource Theme.TextStrong}" />
+                                <Setter Property="FontWeight" Value="Normal" />
+                                <Setter Property="Opacity" Value="0.75" />
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </TextBlock.Style>
+                      </TextBlock>
+                      <TextBlock Text="{Binding VerifyText}" Visibility="{Binding VerifyVisibility}" TextWrapping="Wrap" FontSize="13" Margin="0,4,0,0" />
+                      <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button Command="{Binding AlignCommand}"
+                                IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                ToolTip="Restore this seed in a temporary database container, apply the migrations of the repository's development branch, compact it and save a new file next to the configured seed."
+                                Style="{StaticResource TextButton}"
+                                Margin="0"
+                                Content="Align seed" />
+                        <Button Command="{Binding VerifyCommand}"
+                                IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                ToolTip="Restore this seed in a temporary database container and compare it with the migrations of the repository's development branch."
+                                Style="{StaticResource TextButton}"
+                                Margin="8,0,0,0"
+                                Content="Verify seed" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
 
           <!-- Docker disk space: the preference applies and saves right away like the others, the

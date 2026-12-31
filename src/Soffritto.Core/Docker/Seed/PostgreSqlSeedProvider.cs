@@ -19,13 +19,8 @@ public sealed class PostgreSqlSeedProvider : ISeedProvider
 
     public SeedKind Kind => SeedKind.PostgreSql;
 
-    public async Task<string?> StartTemporaryAsync(AppConfiguration c, Action<string>? log = null, CancellationToken ct = default)
+    public async Task<string?> StartTemporaryAsync(SeedConfiguration seed, int port, Action<string>? log = null, CancellationToken ct = default)
     {
-        if (c.PrimarySeed()?.Seed is not { Kind: SeedKind.PostgreSql } seed)
-        {
-            return "no backend has a PostgreSQL seed configured";
-        }
-
         var pg = seed.PostgreSql!;
         var name = DockerNames.SeedContainer;
         if (await SqlServerSeedProvider.RemoveIfOursAsync(name, log, ct).ConfigureAwait(false) is { } error)
@@ -33,7 +28,6 @@ public sealed class PostgreSqlSeedProvider : ISeedProvider
             return error;
         }
 
-        var port = c.Docker.DatabasePortBase;
         var run = await DockerCli.RunAsync(
             $"run --rm -d --name {name} --label {DockerNames.Label} -p 127.0.0.1:{port}:{PostgreSqlSeedConfiguration.Port} "
             + $"-e POSTGRES_USER={pg.User} -e POSTGRES_PASSWORD -e POSTGRES_DB={pg.DatabaseName} {pg.Image}",

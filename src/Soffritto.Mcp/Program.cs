@@ -32,7 +32,7 @@ builder.Services
         + "it and its schema is never altered, so do not pick it for work that creates or applies migrations. "
         + "list_environments and environment_status read the state. "
         + "DOCKER, disposable and dedicated to one piece of work: each repository is a worktree on a branch, and a "
-        + "compose project runs the database (restored from a seed and migrated to the branch), the api and the web; "
+        + "compose project runs the database (restored from its backend's seed and migrated to the branch), the api and the web; "
         + "act on these freely with the *_docker tools. "
         + "Typical flow for new work: list_environments for the catalog ids; create_docker_environment "
         + "with the branch of each repository (a branch that does not exist is created from the repository's development "

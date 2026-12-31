@@ -11,8 +11,8 @@ using Soffritto.Presentation;
 namespace Soffritto.Desktop.ViewModels;
 
 /// <summary>
-/// The global Docker actions: creating an environment (the “+” panel in the header), the seed
-/// and the migrations it lacks, “Align seed”, Docker disk space and the log (the setup's
+/// The global Docker actions: creating an environment (the “+” panel in the header), the seed of
+/// every backend and the migrations it lacks, “Align seed”, Docker disk space and the log (the setup's
 /// “Docker” tab), the tunnel pool (the setup's “Tunnels” tab).
 /// </summary>
 public sealed class DockerPanelViewModel : ObservableObject
@@ -33,8 +33,6 @@ public sealed class DockerPanelViewModel : ObservableObject
     private readonly CancellationToken lifetime;
     private readonly List<string> logLines = [];
     private bool isWorking;
-    private string seedText = "seed: not read";
-    private string missingText = string.Empty;
     private string missingBadge = string.Empty;
     private string poolText = string.Empty;
 
@@ -53,7 +51,7 @@ public sealed class DockerPanelViewModel : ObservableObject
         this.lifetime = lifetime;
         this.addColumn = addColumn;
         this.refreshColumn = refreshColumn;
-        AlignCommand = new AsyncCommand(AlignAsync);
+        AlignAllCommand = new AsyncCommand(AlignAllAsync);
         RefreshCommand = new AsyncCommand(RefreshMaintenanceAsync);
         RefreshCreateCommand = new AsyncCommand(OpenCreateAsync);
         CreateCommand = new AsyncCommand(CreateAsync);
@@ -252,11 +250,14 @@ public sealed class DockerPanelViewModel : ObservableObject
 
     public bool IsIdle => !isWorking;
 
-    public string SeedText { get => seedText; private set => SetProperty(ref seedText, value); }
+    /// <summary>One row per backend with a seed, in catalog order.</summary>
+    public ObservableCollection<SeedRowViewModel> Seeds { get; } = [];
 
-    public string MissingText { get => missingText; private set => SetProperty(ref missingText, value); }
+    public string NoSeedsVisibility => Seeds.Count == 0 ? "Visible" : "Collapsed";
 
-    /// <summary>The number of the development branch's migrations the seed lacks, for the “Setup” button badge; empty when zero.</summary>
+    public string AlignAllVisibility => Seeds.Count > 1 ? "Visible" : "Collapsed";
+
+    /// <summary>The migrations of the development branches the seeds lack, all seeds together, for the “Setup” button badge; empty when zero.</summary>
     public string MissingBadge { get => missingBadge; private set => SetProperty(ref missingBadge, value); }
 
     public string Log => string.Join(Environment.NewLine, logLines);
@@ -265,9 +266,10 @@ public sealed class DockerPanelViewModel : ObservableObject
 
     public ObservableCollection<PoolTunnelRowViewModel> PoolTunnels { get; } = [];
 
-    public ICommand AlignCommand { get; }
+    /// <summary>“Align all”: one after the other, the seeds that lack migrations or were never verified.</summary>
+    public ICommand AlignAllCommand { get; }
 
-    /// <summary>Reads the seed (with fetch) and Docker disk space again: the button of the setup's “Docker” tab.</summary>
+    /// <summary>Reads the seeds (with fetch) and Docker disk space again: the button of the setup's “Docker” tab.</summary>
     public ICommand RefreshCommand { get; }
 
     /// <summary>Reads the suggested number and branches of the creation panel again.</summary>
@@ -783,54 +785,107 @@ public sealed class DockerPanelViewModel : ObservableObject
 
     private async Task RefreshSeedAsync(bool fetch)
     {
-        try
+        var configuration = ActiveConfiguration.Current;
+        var backends = configuration.SeedBackends();
+        UiThread.Run(() => ShowSeeds(backends));
+        foreach (var backend in backends)
         {
-            var configuration = ActiveConfiguration.Current;
-            var backend = configuration.PrimarySeed();
-            var seed = backend?.Seed;
-            var seedLine = seed is null || seed.Path.Length == 0 ? "seed: not configured in the backend card" : $"seed: {seed.Path}";
-            var (missing, error) = await SeedMigrations.MissingOnDevAsync(configuration, fetch, lifetime).ConfigureAwait(false);
-            var total = missing?.Values.Sum(m => m.Count) ?? 0;
-            var detail = missing is null
-                ? error ?? "missing migrations not read"
-                : total == 0
-                    ? $"0 migrations missing compared to {backend?.RemoteDevBranch}"
-                    : $"{total} migrations missing compared to {backend?.RemoteDevBranch}: {string.Join(", ", missing.Where(m => m.Value.Count > 0).Select(m => $"{m.Key} {m.Value.Count}"))}";
+            int? count = null;
+            string detail;
+            try
+            {
+                var (missing, error) = await SeedMigrations.MissingOnDevAsync(configuration, backend, fetch, lifetime).ConfigureAwait(false);
+                count = missing?.Values.Sum(m => m.Count);
+                var branch = configuration.CloneEntryOf(backend).RemoteDevBranch;
+                detail = count switch
+                {
+                    null => error ?? "missing migrations not read",
+                    0 => $"0 migrations missing compared to {branch}",
+                    _ => $"{count} migrations missing compared to {branch}: {string.Join(", ", missing!.Where(m => m.Value.Count > 0).Select(m => $"{m.Key} {m.Value.Count}"))}",
+                };
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                detail = $"missing migrations not read: {ex.Message}";
+            }
+
             UiThread.Run(() =>
             {
-                SeedText = seedLine;
-                MissingText = detail;
-                MissingBadge = total > 0 ? total.ToString() : string.Empty;
+                if (SeedRow(backend.Id) is { } row)
+                {
+                    row.Show(backend, count, detail);
+                    var total = Seeds.Sum(s => s.Missing ?? 0);
+                    MissingBadge = total > 0 ? total.ToString() : string.Empty;
+                }
             });
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            UiThread.Run(() => MissingText = $"missing migrations not read: {ex.Message}");
         }
     }
 
-    private async Task AlignAsync()
+    // Rows stay the same objects while the catalog has the same seeds: the outcome of a verification stays on screen.
+    private void ShowSeeds(IReadOnlyList<BackendConfiguration> backends)
     {
-        if (IsWorking)
+        if (!Seeds.Select(s => s.Id).SequenceEqual(backends.Select(b => b.Id), StringComparer.OrdinalIgnoreCase))
+        {
+            Seeds.Clear();
+            foreach (var backend in backends)
+            {
+                var id = backend.Id;
+                Seeds.Add(new SeedRowViewModel(backend, new AsyncCommand(() => AlignAsync([id])), new AsyncCommand(() => VerifyAsync(id))));
+            }
+
+            OnPropertyChanged(nameof(NoSeedsVisibility));
+            OnPropertyChanged(nameof(AlignAllVisibility));
+        }
+
+        if (Seeds.Count == 0)
+        {
+            MissingBadge = string.Empty;
+        }
+    }
+
+    private SeedRowViewModel? SeedRow(string id) => Seeds.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase));
+
+    private Task AlignAllAsync()
+    {
+        var ids = Seeds.Where(s => s.Missing != 0).Select(s => s.Id).ToList();
+        if (ids.Count == 0)
+        {
+            AppendLog("Align all: no seed lacks migrations");
+        }
+
+        return AlignAsync(ids);
+    }
+
+    // One at a time: every alignment uses the same temporary container. A failure does not stop the next seed.
+    private async Task AlignAsync(IReadOnlyList<string> ids)
+    {
+        if (IsWorking || ids.Count == 0)
         {
             return;
         }
 
         UiThread.Run(() => IsWorking = true);
-        AppendLog("Align seed: starting");
         try
         {
-            var error = await Task.Run(
-                () => SeedAligner.AlignAsync(ActiveConfiguration.Current, OnNewSeedPath, AppendLog, lifetime),
-                lifetime).ConfigureAwait(false);
-            AppendLog(error is null ? "Align seed: done" : $"Align seed failed: {error}");
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            AppendLog($"Align seed failed: {ex.Message}");
+            foreach (var id in ids)
+            {
+                AppendLog($"Align seed of {id}: starting");
+                try
+                {
+                    var error = await Task.Run(
+                        () => SeedAligner.AlignAsync(ActiveConfiguration.Current, id, path => OnNewSeedPath(id, path), AppendLog, lifetime),
+                        lifetime).ConfigureAwait(false);
+                    AppendLog(error is null ? $"Align seed of {id}: done" : $"Align seed of {id} failed: {error}");
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    AppendLog($"Align seed of {id} failed: {ex.Message}");
+                }
+            }
         }
         finally
         {
@@ -840,11 +895,41 @@ public sealed class DockerPanelViewModel : ObservableObject
         await RefreshSeedAsync(fetch: true).ConfigureAwait(false);
     }
 
+    // The saved configuration, unlike the button of the backend card, which works on the fields shown there.
+    private async Task VerifyAsync(string id)
+    {
+        if (IsWorking)
+        {
+            return;
+        }
+
+        void Say(string text) => UiThread.Run(() => SeedRow(id)?.VerifyText = text);
+        UiThread.Run(() => IsWorking = true);
+        Say("Verify seed: starting…");
+        try
+        {
+            var result = await Task.Run(
+                () => SeedVerifier.VerifyAsync(ActiveConfiguration.Current, id, line => Say($"Verify seed: {line}"), lifetime),
+                lifetime).ConfigureAwait(false);
+            Say(SetupViewModel.Describe(result));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Say($"Seed verification failed: {ex.Message}");
+        }
+        finally
+        {
+            UiThread.Run(() => IsWorking = false);
+        }
+
+        await RefreshSeedAsync(fetch: false).ConfigureAwait(false);
+    }
+
     // The aligner has already written seed.path to config.json: the in-memory configuration follows it,
     // so environments created afterwards restore the new seed without a restart.
-    private void OnNewSeedPath(string path) => UiThread.Run(() =>
+    private void OnNewSeedPath(string id, string path) => UiThread.Run(() =>
     {
-        if (ActiveConfiguration.Current.PrimarySeed() is { Seed: { } seed } backend)
+        if (ActiveConfiguration.Current.SeedBackend(id) is { Seed: { } seed } backend)
         {
             seed.Path = path;
             SeedPathChanged?.Invoke(backend.Id, path);

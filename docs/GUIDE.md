@@ -801,13 +801,13 @@ carries into the browser points to `localhost`, that is, to the colleague's mach
 A Docker environment is an environment N with `kind: docker`: the repositories are worktrees
 created from the source clones, the default backend and frontend run in the `api` and `web`
 containers of the backend repository's compose, and the database is a SQL Server or a PostgreSQL
-in a `db` container, restored from the seed (see “PostgreSQL, existing compose files and
+in a `db` container, restored from the seed of its backend (see “PostgreSQL, existing compose files and
 migrators” for what changes outside SQL Server, and “Stacks without a .NET backend” for an
 environment whose compose file, services and databases come from another repository).
 Its column has the “Docker” tag and, on the environment card, “Reset vars” and “Destroy”. A Docker environment is created from the “+” next to the environment numbers in the
 header, which opens the “New Docker environment” panel (number, branch per repository, “Tunnel”,
-“Create”), and destroyed with “Destroy” in its column. Seed, Docker disk space and the
-global log live in the setup's “Docker” tab; the number of the development branch's migrations missing from the seed
+“Create”), and destroyed with “Destroy” in its column. The seeds, Docker disk space and the
+global log live in the setup's “Docker” tab; the number of migrations missing from the seeds
 appears on the “Setup” button.
 
 ### The first Docker environment
@@ -1011,24 +1011,31 @@ column, and finally deletes the environment note. The branches in the source clo
 A project's migrations may not be able to build an empty database from scratch, which is why a
 Docker environment always starts from the seed, a SQL Server backup configured on the backend card
 (“Database seed” group: a `.bak` file, or a `.7z` with a single `.bak`, SQL Server image,
-database, password, memory and service in the compose). The password protects only containers
+database, password, memory and service in the compose). Every backend of the catalog can have its
+own seed, whatever its position and whatever environments include it. A Docker environment starts
+from the seed of the backend it includes; if that backend has none, from the seed of the first backend
+of the catalog, for backends that share a database. The choice is recorded in the environment's entry
+(`seedBackend`), so changing the catalog later does not change the database of an environment that
+exists. Entries without it, written by versions before 2.0.285, keep the database they were created
+with: the one of the first backend. The password protects only containers
 bound to `127.0.0.1` with development data, and the configuration contains it. A `.7z` is
 extracted with `tar.exe` only once, into
 `<data folder>\docker\seed-cache\<SHA256 of the archive>\`.
 
-“Verify seed”, in the setup, restores the seed into a temporary SQL Server (container
+“Verify seed”, on the backend card and next to each seed in the setup's “Docker” tab, restores the seed into a temporary SQL Server (container
 `soffritto-seed` on `127.0.0.1:14000`) and compares it with the migrations of the backend's development branch in the
-source clone, after a fetch, or of the template environment's backend if there is no source
-clone. The seed is compatible if it has no migrations the code does not know. The outcome is kept
+source clone, after a fetch, or of the same backend in a local environment (the template one first)
+if there is no source clone. The seed is compatible if it has no migrations the code does not know. The outcome is kept
 in `<data folder>\docker\seed-info\<SHA256 of the file>.json`, and from there the app computes the
-migrations of that branch missing from the seed: the number appears on the “Setup” button and in the
-setup's “Docker” tab, and it is recomputed at startup and every 30 minutes without a fetch, and
+migrations of that branch missing from the seed: the number appears next to the seed in the setup's
+“Docker” tab and, summed over all the seeds, on the “Setup” button, and it is recomputed at startup and every 30 minutes without a fetch, and
 with a fetch when the tab opens.
 
-“Align seed”, in the setup's “Docker” tab, takes effect immediately without Save and brings the
-seed to the backend's development branch on origin: fetch of the source clone,
+The setup's “Docker” tab has one card per seed, with repository, engine, database and file. Its
+“Align seed” takes effect immediately without Save and brings that seed to the backend's development
+branch on origin: fetch of the source clone,
 seed worktree (the backend folder with `seed` in place of the number, detached on that branch,
-rejected if it has changes), temporary container, restore, `dotnet restore` and migrations with
+rejected if it has changes other than the files Soffritto wrote there), temporary container, restore, `dotnet restore` and migrations with
 `--connection` pointing to the container. Then it compacts the database files (recovery model
 `SIMPLE`, `CHECKPOINT`, `DBCC SHRINKFILE` per file) even when there are 0 missing migrations, and
 takes a compressed `BACKUP` into a new file next to the configured one,
@@ -1037,8 +1044,10 @@ databases that restore it. `seed.path` in `config.json` switches to the new file
 setup open, and the draft's “Seed file” box follows it if you had not changed it;
 the previous file stays: to go back, put the previous path back in the setup. A failed migration
 leaves the seed as it is and shows the build's error lines in the log: when `dotnet ef` says only
-“Build failed”, the app runs `dotnet build` again on the startup project to read them. “Check
+“Build failed”, the app runs `dotnet build` again on the startup project to read them. “Verify
 seed” and “Align seed” run one at a time per data folder, with `<data folder>\docker\seed.lock`.
+With several seeds, “Align all” aligns one after the other those that lack migrations or were never
+verified; if one fails, it goes on with the next.
 
 ### Database guards
 
@@ -1660,7 +1669,8 @@ tunnel pool (`tunnelPool`). Every catalog entry is an object with `type` (`backe
 and the fields of its type, at the same level; `type` can be in any position in the object. Every
 environment has its `number` (from 1 to 99), the ids of the `repositories` it includes (the order
 in the column stays the catalog's), `kind` (`local` or `docker`) and, if needed, a `root` of its
-own in place of the clones folder. Entries with `kind: docker` are written and removed by creation
+own in place of the clones folder. A Docker entry also has `seedBackend`, the id of the backend whose
+seed its database comes from. Entries with `kind: docker` are written and removed by creation
 (the “+” in the header, the PR panel, the MCP server) and by “Destroy”.
 A local environment can have `protectedDatabase: true` (the “Protected DB” box in the setup): its
 backend's database is protected, for example because others use it too, so app and VSIX read its
@@ -1692,8 +1702,7 @@ The fields of each type:
 - `backend` (.NET with EF Core): `solution`, `apiProject`, `apiProcess`, `launchProfile`,
   `connectionStringName`, `appSettings`, `contexts`. The connection string may point to SQL Server
   or to PostgreSQL: the provider is recognised from the string itself (`Host`, `Username` or `Port`
-  are PostgreSQL's keys), with nothing to configure. Docker environments and the seed remain SQL
-  Server only;
+  are PostgreSQL's keys), with nothing to configure;
 - `frontend` (a Node dev server: webpack, Vite, …): `startCommand`, `envFile`,
   `devServerPortVariable`, `devServerDefaultPort`, `devServerProcessHint`;
 - `app` (React Native, Expo): `startCommand`, `bundlerCommand`;
@@ -1865,8 +1874,8 @@ elsewhere. The tabs:
   the included repositories and the optional folder, with “Add environment”; Docker environments
   are not in the list and are created from the “+” in the header;
 - **Docker**: worktree and source clone folder, database port base and template environment;
-  then, with actions that take effect immediately without Save, the seed state with the missing
-  migrations and “Align seed”, Docker disk space with “Clean up now”, “Compact disk” and the
+  then, with actions that take effect immediately without Save, one card per database seed with the
+  missing migrations, “Align seed” and “Verify seed”, Docker disk space with “Clean up now”, “Compact disk” and the
   “Clean up when the app closes” preference, and the log of global Docker operations;
 - **Tunnels**: the tunnel pool (see “The pool in the setup's Tunnels tab”);
 - **DevOps**: the provider, today only Azure DevOps with collection, project, authentication and

@@ -116,6 +116,7 @@ public static class DockerEnvironmentProvisioner
         var working = ConfigurationFiles.Parse(ConfigurationFiles.Serialize(c));
         var ids = working.Repositories.Select(r => r.Id).Where(id => request.Branches.Keys.Contains(id, StringComparer.OrdinalIgnoreCase)).ToList();
         var definition = new EnvironmentDefinition { Number = number, Kind = EnvironmentKind.Docker, Repositories = ids };
+        definition.SeedBackend = working.SeedBackendForNew(definition)?.Id;
         working.Environments.Add(definition);
         if (working.Validate() is { Count: > 0 } invalid)
         {
@@ -126,7 +127,7 @@ public static class DockerEnvironmentProvisioner
         var entries = working.RepositoriesOf(definition);
         // Without the backend the database, if any, is a plain compose service: no seed, guards or migrations.
         var backend = slot.HasDatabase ? (BackendConfiguration)slot.Backend!.Repository : null;
-        var seed = backend is null ? null : working.PrimarySeed()!.Seed!;
+        var seed = backend is null ? null : working.SeedBackendOf(definition)!.Seed!;
 
         // 2. Source clones, free branches, folders, seed, ports and project: all before the entry.
         foreach (var entry in entries.Where(e => !e.IsPart))
@@ -207,7 +208,7 @@ public static class DockerEnvironmentProvisioner
                     return $"environment {number} is already in config.json";
                 }
 
-                file.Environments.Add(new EnvironmentDefinition { Number = number, Kind = EnvironmentKind.Docker, Repositories = ids.ToList() });
+                file.Environments.Add(new EnvironmentDefinition { Number = number, Kind = EnvironmentKind.Docker, Repositories = ids.ToList(), SeedBackend = definition.SeedBackend });
                 return null;
             },
             ConfigurationFileFallback.Refuse);

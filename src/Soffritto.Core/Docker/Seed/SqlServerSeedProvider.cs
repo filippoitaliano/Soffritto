@@ -21,14 +21,9 @@ public sealed class SqlServerSeedProvider : ISeedProvider
 
     public SeedKind Kind => SeedKind.SqlServer;
 
-    public async Task<string?> StartTemporaryAsync(AppConfiguration c, Action<string>? log = null, CancellationToken ct = default)
+    public async Task<string?> StartTemporaryAsync(SeedConfiguration seed, int port, Action<string>? log = null, CancellationToken ct = default)
     {
-        var sql = c.PrimarySeed()?.Seed?.SqlServer;
-        if (sql is null)
-        {
-            return "no backend has a seed configured";
-        }
-
+        var sql = seed.SqlServer;
         if (sql.Password.Contains('"'))
         {
             return "the seed's SQL password cannot contain double quotes";
@@ -40,7 +35,6 @@ public sealed class SqlServerSeedProvider : ISeedProvider
             return error;
         }
 
-        var port = c.Docker.DatabasePortBase;
         var run = await DockerCli.RunAsync(
             $"run --rm -d --name {name} --label {DockerNames.Label} -p 127.0.0.1:{port}:{DockerSlot.SqlServerPort} "
             + $"-e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e \"MSSQL_SA_PASSWORD={sql.Password}\" -e MSSQL_MEMORY_LIMIT_MB={sql.MemoryLimitMb} {sql.Image}",

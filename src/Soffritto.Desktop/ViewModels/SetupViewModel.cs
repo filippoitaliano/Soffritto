@@ -663,7 +663,7 @@ public sealed partial class SetupViewModel : ObservableObject
         };
     }
 
-    // "Verify seed" on the draft, even unsaved: a temporary SQL Server restores the seed and
+    // "Verify seed" on the draft, even unsaved: a temporary container restores the seed and
     // compares it with the code's migrations. It does not start while fields need fixing.
     private async Task VerifySeedAsync(RepositoryCardEditor editor)
     {
@@ -680,12 +680,6 @@ public sealed partial class SetupViewModel : ObservableObject
             return;
         }
 
-        if (!ReferenceEquals(configuration.PrimarySeed(), editor.Current))
-        {
-            editor.SeedVerifyText = "Verification not started: it applies to the default backend's seed.";
-            return;
-        }
-
         if (!File.Exists(seed.Path))
         {
             editor.SeedVerifyText = $"the seed file does not exist: {seed.Path}";
@@ -699,6 +693,7 @@ public sealed partial class SetupViewModel : ObservableObject
         {
             var result = await Task.Run(() => Soffritto.Core.Docker.Seed.SeedVerifier.VerifyAsync(
                 copy,
+                editor.Id,
                 line => UiThread.Run(() => editor.SeedVerifyText = $"Verify seed: {line}")));
             editor.SeedVerifyText = Describe(result);
         }
@@ -712,7 +707,7 @@ public sealed partial class SetupViewModel : ObservableObject
         }
     }
 
-    private static string Describe(Soffritto.Core.Docker.Seed.SeedVerification result)
+    internal static string Describe(Soffritto.Core.Docker.Seed.SeedVerification result)
     {
         if (result.Error is { } error)
         {

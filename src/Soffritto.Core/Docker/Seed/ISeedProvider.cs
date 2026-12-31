@@ -10,8 +10,8 @@ public interface ISeedProvider
 {
     SeedKind Kind { get; }
 
-    /// <summary>Starts the data folder's temporary seed container on port databasePortBase. Error or null.</summary>
-    Task<string?> StartTemporaryAsync(AppConfiguration c, Action<string>? log = null, CancellationToken ct = default);
+    /// <summary>Starts the data folder's temporary seed container on <paramref name="port"/>. Error or null.</summary>
+    Task<string?> StartTemporaryAsync(SeedConfiguration seed, int port, Action<string>? log = null, CancellationToken ct = default);
 
     /// <summary>Stops and removes the temporary seed container, if it belongs to this data folder. Error or null.</summary>
     Task<string?> StopTemporaryAsync(Action<string>? log = null, CancellationToken ct = default);

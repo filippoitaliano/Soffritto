@@ -31,6 +31,13 @@ public sealed class EnvironmentDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ProtectedDatabase { get; set; }
 
+    /// <summary>
+    /// Docker environments only: the id of the backend whose seed the database comes from, recorded at
+    /// creation. Null = created before it was recorded (see <see cref="AppConfiguration.SeedBackendOf"/>).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SeedBackend { get; set => field = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); }
+
     /// <summary>Why schema writes are refused, or null if the environment allows them.</summary>
     [JsonIgnore]
     public string? SchemaLockReason

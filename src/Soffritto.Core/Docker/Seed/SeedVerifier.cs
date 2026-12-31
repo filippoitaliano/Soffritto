@@ -15,11 +15,11 @@ public sealed record ContextSeedResult(string Context, string? LastApplied, IRea
 /// <summary>"Verify seed": restores the seed into a temporary container and compares it with the code's migrations.</summary>
 public static class SeedVerifier
 {
-    public static async Task<SeedVerification> VerifyAsync(AppConfiguration c, Action<string> log, CancellationToken ct = default)
+    public static async Task<SeedVerification> VerifyAsync(AppConfiguration c, string backendId, Action<string> log, CancellationToken ct = default)
     {
-        if (c.PrimarySeed() is not { Seed: { } seed } backend)
+        if (c.SeedBackend(backendId) is not { Seed: { } seed } backend)
         {
-            return Failed("no backend has a seed configured");
+            return Failed($"{backendId} has no seed configured");
         }
 
         if (seed.Path.Length == 0)
@@ -43,9 +43,9 @@ public static class SeedVerifier
                 return Failed(prepareError!);
             }
 
-            var slot = DockerSlot.Seed(c);
+            var slot = DockerSlot.Seed(c, backend);
             started = true;
-            if (await provider.StartTemporaryAsync(c, log, ct).ConfigureAwait(false) is { } startError)
+            if (await provider.StartTemporaryAsync(seed, slot.DatabasePort, log, ct).ConfigureAwait(false) is { } startError)
             {
                 return Failed(startError);
             }
@@ -118,21 +118,24 @@ public static class SeedVerifier
         Action<string> log,
         CancellationToken ct)
     {
-        if (backend.SourceClone is { Length: > 0 } bare && SourceCloneRepository.IsBare(bare))
+        var clone = c.CloneEntryOf(backend);
+        if (clone.SourceClone is { Length: > 0 } bare && SourceCloneRepository.IsBare(bare))
         {
             if (await SourceCloneRepository.FetchAsync(bare, ct: ct).ConfigureAwait(false) is { } fetchError)
             {
-                log($"source clone fetch failed, comparing with the last {backend.RemoteDevBranch} read: {fetchError}");
+                log($"source clone fetch failed, comparing with the last {clone.RemoteDevBranch} read: {fetchError}");
             }
 
-            var (dev, error) = await SeedMigrations.DevMigrationsAsync(backend, ct).ConfigureAwait(false);
-            var commit = await SourceCloneRepository.RevParseAsync(bare, GitConventions.RemoteReference(backend.DevBranch), ct).ConfigureAwait(false);
-            return (dev, backend.RemoteDevBranch, commit, error);
+            var (dev, error) = await SeedMigrations.DevMigrationsAsync(c, backend, ct).ConfigureAwait(false);
+            var commit = await SourceCloneRepository.RevParseAsync(bare, GitConventions.RemoteReference(clone.DevBranch), ct).ConfigureAwait(false);
+            return (dev, clone.RemoteDevBranch, commit, error);
         }
 
-        if (c.TemplateNumber() is not { } template || c.Environment(template) is not { } environment)
+        // The template environment may not include this backend: any other local environment with its clone will do.
+        var template = c.TemplateNumber() is { } number ? c.Environment(number) : null;
+        if ((template is not null && Includes(template) ? template : c.LocalEnvironments.FirstOrDefault(Includes) ?? template) is not { } environment)
         {
-            return (null, string.Empty, null, "no source clone and no template environment to read the migrations from");
+            return (null, string.Empty, null, "no source clone and no local environment to read the migrations from");
         }
 
         var root = c.FolderOf(backend, environment);
@@ -140,7 +143,9 @@ public static class SeedVerifier
             ctx => ctx.Name,
             ctx => (IReadOnlyList<string>)MigrationScanner.Scan(Path.Combine(root, ctx.Migrations)).Select(m => m.MigrationId).ToList(),
             StringComparer.Ordinal);
-        return (code, $"template environment {template}", null, null);
+        return (code, environment == template ? $"template environment {environment.Number}" : $"environment {environment.Number}", null, null);
+
+        bool Includes(EnvironmentDefinition e) => e.Repositories.Contains(backend.Id, StringComparer.OrdinalIgnoreCase);
     }
 
     private static SeedVerification Failed(string error) => new(false, [], error);

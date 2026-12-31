@@ -71,12 +71,37 @@ public sealed partial class AppConfiguration
     public string DockerWorktreeRoot
         => Docker.WorktreeRoot is { Length: > 0 } folder ? folder : DockerDefaults.WorktreeRoot(Root);
 
-    /// <summary>The primary backend, if it has a seed configured.</summary>
-    public BackendConfiguration? PrimarySeed()
-        => Primary(RepositoryType.Backend) is BackendConfiguration { Seed: not null } backend ? backend : null;
+    /// <summary>The backends with a database seed, in catalog order: each seed is verified and aligned on its own.</summary>
+    public IReadOnlyList<BackendConfiguration> SeedBackends()
+        => Repositories.OfType<BackendConfiguration>().Where(b => b.Seed is not null).ToList();
 
-    /// <summary>The database of the Docker environments: the primary backend's seed, or a default SQL Server one.</summary>
-    public SlotDatabase SlotDatabase() => (PrimarySeed()?.Seed ?? new SeedConfiguration()).Database;
+    /// <summary>The backend with that id, if it has a seed.</summary>
+    public BackendConfiguration? SeedBackend(string id) => Repository(id) is BackendConfiguration { Seed: not null } backend ? backend : null;
+
+    /// <summary>
+    /// The backend whose seed gives a Docker environment its database: the one recorded at creation.
+    /// Environments created before it was recorded all started from the first backend of the catalog,
+    /// and their containers still hold that database.
+    /// </summary>
+    public BackendConfiguration? SeedBackendOf(EnvironmentDefinition environment)
+        => environment.SeedBackend is { } id
+            ? SeedBackend(id)
+            : (Primary(RepositoryType.Backend) as BackendConfiguration) is { Seed: not null } first ? first : OwnSeedBackend(environment);
+
+    /// <summary>
+    /// The backend whose seed a new Docker environment starts from: its own, or the first one of the
+    /// catalog if its own has none (backends that share a database). Null if there is no seed for it.
+    /// </summary>
+    public BackendConfiguration? SeedBackendForNew(EnvironmentDefinition environment)
+        => !HasManagedDatabase(environment)
+            ? null
+            : OwnSeedBackend(environment) ?? ((Primary(RepositoryType.Backend) as BackendConfiguration) is { Seed: not null } first ? first : null);
+
+    private BackendConfiguration? OwnSeedBackend(EnvironmentDefinition environment)
+        => RepositoriesOf(environment).FirstOrDefault(r => r.IsPrimary && r.Type == RepositoryType.Backend)?.Repository is BackendConfiguration { Seed: not null } own ? own : null;
+
+    /// <summary>The database of a Docker environment: its backend's seed, or a default SQL Server one.</summary>
+    public SlotDatabase SlotDatabase(EnvironmentDefinition environment) => (SeedBackendOf(environment)?.Seed ?? new SeedConfiguration()).Database;
 
     /// <summary>The template environment: the chosen one, or the first local one; null without local environments.</summary>
     public int? TemplateNumber()
@@ -125,7 +150,7 @@ public sealed partial class AppConfiguration
 
         if (HasManagedDatabase(environment))
         {
-            var database = SlotDatabase();
+            var database = SlotDatabase(environment);
             ports.Add(new SlotPort(database.Service, Docker.DatabasePortBase + environment.Number, database.ContainerPort));
         }
 
@@ -229,6 +254,9 @@ public sealed partial class AppConfiguration
     /// <summary>The entry that owns a part's clone; null for an entry that is not a part (or whose owner is missing or is itself a part).</summary>
     public RepositoryConfiguration? OwnerOf(RepositoryConfiguration repository)
         => repository.PartOf is { } id && Repository(id) is { IsPart: false } owner && !ReferenceEquals(owner, repository) ? owner : null;
+
+    /// <summary>The entry that holds the clone: the owner for a part, the entry itself otherwise. Source clone and development branch are read there.</summary>
+    public RepositoryConfiguration CloneEntryOf(RepositoryConfiguration repository) => OwnerOf(repository) ?? repository;
 
     /// <summary>The parts that live in this entry's clone.</summary>
     public IReadOnlyList<RepositoryConfiguration> PartsOf(RepositoryConfiguration repository)
@@ -723,9 +751,11 @@ public sealed partial class AppConfiguration
                 errors.Add($"Docker environment {number}: the per-slot variable {connection} of backend {backend.Id} is missing or empty (both local and container values are required: without them the slot database is not guaranteed).");
             }
 
-            if (PrimarySeed() is null)
+            if (SeedBackendOf(environment) is null)
             {
-                errors.Add($"Docker environment {number}: backend {backend.Id} has no database seed.");
+                errors.Add(environment.SeedBackend is { } seedId && !string.Equals(seedId, backend.Id, StringComparison.OrdinalIgnoreCase)
+                    ? $"Docker environment {number}: its database comes from the seed of {seedId}, which is no longer in the catalog or has no seed. Destroy the environment first."
+                    : $"Docker environment {number}: backend {backend.Id} has no database seed.");
             }
         }
 

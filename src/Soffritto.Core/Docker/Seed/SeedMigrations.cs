@@ -15,12 +15,13 @@ public static partial class SeedMigrations
     /// </summary>
     public static async Task<(IReadOnlyDictionary<string, IReadOnlyList<string>>? Missing, string? Error)> MissingOnDevAsync(
         AppConfiguration c,
+        BackendConfiguration backend,
         bool fetch,
         CancellationToken ct = default)
     {
-        if (c.PrimarySeed() is not { Seed: { } seed } backend)
+        if (backend.Seed is not { } seed)
         {
-            return (null, "no backend has a seed configured");
+            return (null, $"{backend.Id} has no seed configured");
         }
 
         // Without a seed file every migration is missing from it: the slot database starts empty.
@@ -30,12 +31,12 @@ public static partial class SeedMigrations
             return (null, "seed not verified");
         }
 
-        if (fetch && backend.SourceClone is { Length: > 0 } bare && await SourceCloneRepository.FetchAsync(bare, ct: ct).ConfigureAwait(false) is { } fetchError)
+        if (fetch && c.CloneEntryOf(backend).SourceClone is { Length: > 0 } bare && await SourceCloneRepository.FetchAsync(bare, ct: ct).ConfigureAwait(false) is { } fetchError)
         {
             return (null, fetchError);
         }
 
-        var (dev, error) = await DevMigrationsAsync(backend, ct).ConfigureAwait(false);
+        var (dev, error) = await DevMigrationsAsync(c, backend, ct).ConfigureAwait(false);
         if (dev is null)
         {
             return (null, error);
@@ -51,27 +52,28 @@ public static partial class SeedMigrations
     }
 
     /// <summary>The ids of the development branch's migrations per context, from the file names in the source clone (no checkout).</summary>
-    public static async Task<(IReadOnlyDictionary<string, IReadOnlyList<string>>? Migrations, string? Error)> DevMigrationsAsync(BackendConfiguration backend, CancellationToken ct = default)
+    public static async Task<(IReadOnlyDictionary<string, IReadOnlyList<string>>? Migrations, string? Error)> DevMigrationsAsync(AppConfiguration c, BackendConfiguration backend, CancellationToken ct = default)
     {
-        if (backend.SourceClone is not { Length: > 0 } bare)
+        var clone = c.CloneEntryOf(backend);
+        if (clone.SourceClone is not { Length: > 0 } bare)
         {
             return (null, $"{backend.Id} has no source clone: the migrations of its development branch cannot be read");
         }
 
         // Said here, once: git's own error for a missing ref does not tell what to change.
-        var reference = GitConventions.RemoteReference(backend.DevBranch);
+        var reference = GitConventions.RemoteReference(clone.DevBranch);
         if (await SourceCloneRepository.RevParseAsync(bare, reference, ct).ConfigureAwait(false) is null)
         {
-            return (null, $"{backend.RemoteDevBranch}, the development branch of {backend.Id}, is not in its source clone: set the right branch on its card in the setup");
+            return (null, $"{clone.RemoteDevBranch}, the development branch of {backend.Id}, is not in its source clone: set the right branch on its card in the setup");
         }
 
         var result = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         foreach (var context in backend.Contexts)
         {
-            var (names, error) = await SourceCloneRepository.ListFilesAsync(bare, reference, context.Migrations, ct).ConfigureAwait(false);
+            var (names, error) = await SourceCloneRepository.ListFilesAsync(bare, reference, backend.PartPath is { } part ? $"{part}/{context.Migrations}" : context.Migrations, ct).ConfigureAwait(false);
             if (error is not null)
             {
-                return (null, $"{context.Name} migrations on {backend.RemoteDevBranch}: {error}");
+                return (null, $"{context.Name} migrations on {clone.RemoteDevBranch}: {error}");
             }
 
             result[context.Name] = names
