@@ -57,6 +57,10 @@ public sealed partial class AppConfiguration
     [JsonPropertyOrder(5)]
     public TunnelPoolConfiguration TunnelPool { get; set; } = new();
 
+    /// <summary>Compose files separated by ';', trimmed, without empty entries.</summary>
+    public static IReadOnlyList<string> ComposeFilesOf(string compose)
+        => compose.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     /// <summary>The Docker environments, by increasing number.</summary>
     [JsonIgnore]
     public IEnumerable<EnvironmentDefinition> DockerEnvironments
@@ -67,19 +71,75 @@ public sealed partial class AppConfiguration
     public string DockerWorktreeRoot
         => Docker.WorktreeRoot is { Length: > 0 } folder ? folder : DockerDefaults.WorktreeRoot(Root);
 
-    /// <summary>The primary backend, if it has a seed configured.</summary>
-    public BackendConfiguration? PrimarySeed()
-        => Primary(RepositoryType.Backend) is BackendConfiguration { Seed: not null } backend ? backend : null;
+    /// <summary>The backends with a database seed, in catalog order: each seed is verified and aligned on its own.</summary>
+    public IReadOnlyList<BackendConfiguration> SeedBackends()
+        => Repositories.OfType<BackendConfiguration>().Where(b => b.Seed is not null).ToList();
 
-    /// <summary>The template environment: the chosen one, or the first local one; null without local environments.</summary>
+    /// <summary>The backend with that id, if it has a seed.</summary>
+    public BackendConfiguration? SeedBackend(string id) => Repository(id) is BackendConfiguration { Seed: not null } backend ? backend : null;
+
+    /// <summary>
+    /// The backend whose seed gives a Docker environment its database: the one recorded at creation.
+    /// Environments created before it was recorded all started from the first backend of the catalog,
+    /// and their containers still hold that database.
+    /// </summary>
+    public BackendConfiguration? SeedBackendOf(EnvironmentDefinition environment)
+        => environment.SeedBackend is { } id
+            ? SeedBackend(id)
+            : (Primary(RepositoryType.Backend) as BackendConfiguration) is { Seed: not null } first ? first : OwnSeedBackend(environment);
+
+    /// <summary>
+    /// The backend whose seed a new Docker environment starts from: its own, or the first one of the
+    /// catalog if its own has none (backends that share a database). Null if there is no seed for it.
+    /// </summary>
+    public BackendConfiguration? SeedBackendForNew(EnvironmentDefinition environment)
+        => !HasManagedDatabase(environment)
+            ? null
+            : OwnSeedBackend(environment) ?? ((Primary(RepositoryType.Backend) as BackendConfiguration) is { Seed: not null } first ? first : null);
+
+    private BackendConfiguration? OwnSeedBackend(EnvironmentDefinition environment)
+        => RepositoriesOf(environment).FirstOrDefault(r => r.IsPrimary && r.Type == RepositoryType.Backend)?.Repository is BackendConfiguration { Seed: not null } own ? own : null;
+
+    /// <summary>The database of a Docker environment: its backend's seed, or a default SQL Server one.</summary>
+    public SlotDatabase SlotDatabase(EnvironmentDefinition environment) => (SeedBackendOf(environment)?.Seed ?? new SeedConfiguration()).Database;
+
+    /// <summary>The local environment Docker environments used to copy from: the chosen one, or the first; null without local environments.</summary>
     public int? TemplateNumber()
-        => Docker.TemplateEnvironment ?? LocalEnvironments.Select(e => (int?)e.Number).FirstOrDefault();
+        => Docker.TemplateEnvironment is { } number && Environment(number) is { Kind: EnvironmentKind.Local }
+            ? number
+            : LocalEnvironments.Select(e => (int?)e.Number).FirstOrDefault();
 
-    /// <summary>The repositories of a Docker environment that run in a container: the primary backend and frontend.</summary>
+    /// <summary>
+    /// The repositories of a Docker environment that run in a container: the primary backend and
+    /// frontend, and every generic repository that names its compose service (docker.service).
+    /// </summary>
     public IReadOnlyList<EnvironmentRepository> ContainerizedOf(EnvironmentDefinition environment)
         => environment.Kind == EnvironmentKind.Docker
-            ? RepositoriesOf(environment).Where(r => r.IsPrimary && r.Type is RepositoryType.Backend or RepositoryType.Frontend).ToList()
+            ? RepositoriesOf(environment).Where(r => (r.IsPrimary && r.Type is RepositoryType.Backend or RepositoryType.Frontend) || IsGenericService(r.Repository)).ToList()
             : [];
+
+    /// <summary>A generic repository that runs in a compose service of Docker environments.</summary>
+    public static bool IsGenericService(RepositoryConfiguration repository)
+        => repository is GenericRepoConfiguration && repository.Docker?.Service is { Length: > 0 };
+
+    /// <summary>A generic repository in a container with a port of its own (a mapping without service=): it can get a pool port.</summary>
+    public static bool IsPublishedGenericService(RepositoryConfiguration repository)
+        => IsGenericService(repository) && repository.DockerPublishedPorts.Any(p => PortMapping.TryParse(p, out var m) && m.Service is null);
+
+    /// <summary>
+    /// The repository whose compose file a Docker environment runs: the primary backend, as always,
+    /// or without it the first included repository that names a compose file. Null if none.
+    /// </summary>
+    public EnvironmentRepository? ComposeOwnerOf(EnvironmentDefinition environment)
+    {
+        var included = RepositoriesOf(environment);
+        return included.FirstOrDefault(r => r.IsPrimary && r.Type == RepositoryType.Backend)
+            ?? included.FirstOrDefault(r => r.Repository.Docker?.Compose is { Length: > 0 });
+    }
+
+    /// <summary>A Docker environment has a database managed by Soffritto (seed, guards, migrations) when it includes the primary backend.</summary>
+    public bool HasManagedDatabase(EnvironmentDefinition environment)
+        => RepositoriesOf(environment).Any(r => r.IsPrimary && r.Type == RepositoryType.Backend);
 
     /// <summary>The host ports of a Docker environment: the database and those published by the containerized repositories.</summary>
     public IReadOnlyList<SlotPort> PortsOf(EnvironmentDefinition environment)
@@ -90,15 +150,25 @@ public sealed partial class AppConfiguration
             return ports;
         }
 
-        var database = PrimarySeed()?.Seed?.SqlServer.Service ?? "db";
-        ports.Add(new SlotPort(database, Docker.DatabasePortBase + environment.Number, 1433));
-        foreach (var repository in ContainerizedOf(environment))
+        if (HasManagedDatabase(environment))
         {
+            var database = SlotDatabase(environment);
+            ports.Add(new SlotPort(database.Service, Docker.DatabasePortBase + environment.Number, database.ContainerPort));
+        }
+
+        // The compose owner publishes the ports of the services that are no catalog entry (service=base:port).
+        var containerized = ContainerizedOf(environment);
+        var publishers = ComposeOwnerOf(environment) is { } owner && !containerized.Any(r => ReferenceEquals(r.Repository, owner.Repository))
+            ? containerized.Append(owner)
+            : containerized;
+        foreach (var repository in publishers)
+        {
+            var isContainer = containerized.Any(r => ReferenceEquals(r.Repository, repository.Repository));
             foreach (var text in repository.Repository.DockerPublishedPorts)
             {
-                if (PortMapping.TryParse(text, out var mapping))
+                if (PortMapping.TryParse(text, out var mapping) && (mapping.Service is not null || isContainer))
                 {
-                    ports.Add(new SlotPort(repository.Repository.DockerService, mapping.HostPort(environment.Number), mapping.Container));
+                    ports.Add(new SlotPort(mapping.Service ?? repository.Repository.DockerService, mapping.HostPort(environment.Number), mapping.Container));
                 }
             }
         }
@@ -144,7 +214,10 @@ public sealed partial class AppConfiguration
             }
 
             var isPrimary = repository.Type != RepositoryType.Generic && seen.Add(repository.Type);
-            result.Add(new EnvironmentRepository(repository, environment, FolderOf(repository, environment), isPrimary));
+            result.Add(new EnvironmentRepository(repository, environment, FolderOf(repository, environment), isPrimary)
+            {
+                ClonePath = ClonePathOf(repository, environment),
+            });
         }
 
         return result;
@@ -156,10 +229,40 @@ public sealed partial class AppConfiguration
             ? RepositoriesOf(environment).FirstOrDefault(r => r.IsPrimary && r.Type == type)
             : null;
 
+    /// <summary>The entry's working folder in the environment: the clone, or for a part its folder inside the owner's clone.</summary>
     public string FolderOf(RepositoryConfiguration repository, EnvironmentDefinition environment)
-        => Path.Combine(
-            environment.Root ?? (environment.Kind == EnvironmentKind.Docker ? DockerWorktreeRoot : Root),
-            Resolve(repository.Folder, environment.Number));
+        => OwnerOf(repository) is { } owner
+            ? Path.Combine(ClonePathOf(owner, environment), repository.PartPath ?? string.Empty)
+            : ClonePathOf(repository, environment);
+
+    /// <summary>The folder of the clone the entry lives in: its own, or its owner's for a part.</summary>
+    public string ClonePathOf(RepositoryConfiguration repository, EnvironmentDefinition environment)
+    {
+        var folder = (OwnerOf(repository) ?? repository).Folder;
+        return environment.Kind == EnvironmentKind.Docker
+            ? Path.Combine(environment.Root ?? DockerWorktreeRoot, WorktreeFolder(folder, environment.Number.ToString()))
+            : Path.Combine(environment.Root ?? Root, Resolve(folder, environment.Number));
+    }
+
+    /// <summary>
+    /// The worktree's folder name: <paramref name="folder"/> with {n} replaced, or followed by the number when it has
+    /// no {n}. A single local clone keeps its plain name, while the worktrees sit side by side and each needs its own.
+    /// </summary>
+    public static string WorktreeFolder(string folder, string value)
+        => folder.Contains(NumberPlaceholder, StringComparison.OrdinalIgnoreCase)
+            ? Resolve(folder, value)
+            : $"{Path.TrimEndingDirectorySeparator(folder)}-{value}";
+
+    /// <summary>The entry that owns a part's clone; null for an entry that is not a part (or whose owner is missing or is itself a part).</summary>
+    public RepositoryConfiguration? OwnerOf(RepositoryConfiguration repository)
+        => repository.PartOf is { } id && Repository(id) is { IsPart: false } owner && !ReferenceEquals(owner, repository) ? owner : null;
+
+    /// <summary>The entry that holds the clone: the owner for a part, the entry itself otherwise. Source clone and development branch are read there.</summary>
+    public RepositoryConfiguration CloneEntryOf(RepositoryConfiguration repository) => OwnerOf(repository) ?? repository;
+
+    /// <summary>The parts that live in this entry's clone.</summary>
+    public IReadOnlyList<RepositoryConfiguration> PartsOf(RepositoryConfiguration repository)
+        => Repositories.Where(r => r.IsPart && ReferenceEquals(OwnerOf(r), repository)).ToList();
 
     /// <summary>Replaces {n} with the environment number.</summary>
     public static string Resolve(string template, int number) => Resolve(template, number.ToString());
@@ -294,7 +397,7 @@ public sealed partial class AppConfiguration
                 && included.FirstOrDefault(r => r.IsPrimary && r.Type == RepositoryType.Backend) is { } dockerBackend
                 && !(dockerBackend.Repository.Env?.ContainerExclude ?? []).Any(p => p.Length > 0 && "Kestrel:".StartsWith(p, StringComparison.OrdinalIgnoreCase)))
             {
-                warnings.Add($"Environment {environment.Number}: no containerExclude prefix of {dockerBackend.Id} covers Kestrel:, so the template environment's Kestrel endpoints reach the container and override the Dockerfile's port 8080.");
+                warnings.Add($"Environment {environment.Number}: no containerExclude prefix of {dockerBackend.Id} covers Kestrel:, so its env file's Kestrel endpoints reach the container and override the Dockerfile's port 8080.");
             }
 
             foreach (var primary in included.Where(r => r.IsPrimary))
@@ -312,7 +415,45 @@ public sealed partial class AppConfiguration
             warnings.Add("With more than one backend, open the VSIX only on an environment's primary backend: on another backend its consoles would take the primary's kestrel-N marker.");
         }
 
+        foreach (var repository in Repositories)
+        {
+            warnings.AddRange(TypeWarnings(repository));
+        }
+
         return warnings;
+    }
+
+    // The fields a type needs to do its job: allowed empty (the file stays valid), but worth knowing about.
+    private static IEnumerable<string> TypeWarnings(RepositoryConfiguration repository)
+    {
+        var name = repository.Id;
+        switch (repository)
+        {
+            case BackendConfiguration backend when backend.ApiProject.Trim().Length == 0:
+                yield return $"Backend {name} has no API project: the card's start cannot run Kestrel.";
+                break;
+
+            case FrontendConfiguration frontend:
+                if (frontend.StartCommand.Trim().Length == 0)
+                {
+                    yield return $"Frontend {name} has no start command: the card's start has nothing to run.";
+                }
+
+                if (frontend.DevServerDefaultPort is < 1 or > 65535)
+                {
+                    yield return $"Frontend {name}: the default dev server port ({frontend.DevServerDefaultPort}) is not a port (1-65535).";
+                }
+
+                break;
+
+            case AppRepoConfiguration app when app.StartCommand.Trim().Length == 0:
+                yield return $"App {name} has no start command: the card's start has nothing to run.";
+                break;
+
+            case GenericRepoConfiguration { StartCommand: null, Process: { Length: > 0 } }:
+                yield return $"Generic repository {name} has a process but no start command: the process is used only to recognise a running service.";
+                break;
+        }
     }
 
     public static string TypeName(RepositoryType type) => type switch
@@ -345,8 +486,28 @@ public sealed partial class AppConfiguration
                 errors.Add($"The id \"{repository.Id}\" is not valid: lowercase letters, digits and hyphens, starting with a letter, at most 24 characters.");
             }
 
+            if (repository.IsPart)
+            {
+                ValidatePart(repository, name, errors);
+            }
+            else if (repository.PartPath is not null)
+            {
+                errors.Add($"Repository {name} has a path but is not a part: path is the folder of a part inside the clone of the entry named in partOf.");
+            }
+
+            if (repository.DevelopmentBranch is { } branch && (!GitConventions.IsBranchName(branch) || branch.StartsWith("origin/", StringComparison.Ordinal)))
+            {
+                errors.Add($"The development branch of {name} is not a valid branch name ({branch}): write it without origin/, e.g. main.");
+            }
+
+            ValidateExtraCommands(repository, name, errors);
+
             var folder = repository.Folder;
-            if (string.IsNullOrWhiteSpace(folder))
+            if (repository.IsPart)
+            {
+                // The folder is the owner's, checked there.
+            }
+            else if (string.IsNullOrWhiteSpace(folder))
             {
                 errors.Add($"The folder of repository {name} is missing.");
             }
@@ -354,9 +515,9 @@ public sealed partial class AppConfiguration
             {
                 errors.Add($"The folder of repository {name} contains invalid characters.");
             }
-            else if (EnvironmentsIncluding(repository) > 1 && !folder.Contains(NumberPlaceholder, StringComparison.OrdinalIgnoreCase))
+            else if (LocalEnvironmentsIncluding(repository) > 1 && !folder.Contains(NumberPlaceholder, StringComparison.OrdinalIgnoreCase))
             {
-                errors.Add($"The folder of repository {name} must contain {NumberPlaceholder}: it is in more than one environment, and the folders would be the same.");
+                errors.Add($"The folder of repository {name} must contain {NumberPlaceholder}: it is in more than one local environment, and the folders would be the same.");
             }
 
             if (repository is BackendConfiguration backend)
@@ -375,6 +536,55 @@ public sealed partial class AppConfiguration
         foreach (var duplicate in Repositories.Where(r => r.Id.Length > 0).GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
         {
             errors.Add($"The id \"{duplicate.Key}\" appears more than once in the catalog.");
+        }
+    }
+
+    private static void ValidateExtraCommands(RepositoryConfiguration repository, string name, List<string> errors)
+    {
+        foreach (var entry in ExtraCommand.Entries(repository))
+        {
+            if (string.IsNullOrWhiteSpace(entry.Command))
+            {
+                errors.Add(entry.Name is { } unnamed ? $"The extra command \"{unnamed}\" of {name} has no command." : $"An extra command of {name} is empty.");
+            }
+
+            // The name ends up in the console's title, on a cmd command line.
+            if (entry.Name is { } written && written.IndexOfAny(['"', '&', '|', '<', '>', '^', '%']) >= 0)
+            {
+                errors.Add($"The name of the extra command \"{written}\" of {name} cannot contain \" & | < > ^ %.");
+            }
+        }
+
+        foreach (var duplicate in ExtraCommand.Of(repository).GroupBy(e => e.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+        {
+            errors.Add($"Repository {name} has more than one extra command named \"{duplicate.Key}\": give each its own name (without one, a command is named after its last word).");
+        }
+    }
+
+    private void ValidatePart(RepositoryConfiguration part, string name, List<string> errors)
+    {
+        var ownerId = part.PartOf!;
+        if (Repository(ownerId) is not { } owner || ReferenceEquals(owner, part))
+        {
+            errors.Add($"Repository {name} is a part of \"{ownerId}\", which is not another entry of the catalog.");
+        }
+        else if (owner.IsPart)
+        {
+            errors.Add($"Repository {name} is a part of {owner.Id}, which is itself a part: name the entry that owns the clone ({owner.PartOf}).");
+        }
+
+        if (part.PartPath is not { } path)
+        {
+            errors.Add($"Part {name} has no path: the folder of the part inside the clone, e.g. src/web.");
+        }
+        else if (!IsRelativeInside(path))
+        {
+            errors.Add($"The path of part {name} must be relative to the clone's root, without '..' or a drive ({path}).");
+        }
+
+        if (part.Folder.Length > 0 || part.CloneUrl.Trim().Length > 0 || part.SourceClone is { Length: > 0 } || part.DevelopmentBranch is not null)
+        {
+            errors.Add($"Part {name} takes clone URL, folder, source clone and development branch from {ownerId}: leave them empty.");
         }
     }
 
@@ -402,6 +612,11 @@ public sealed partial class AppConfiguration
                 errors.Add($"Environment {environment.Number} includes \"{id}\", which is not in the catalog.");
             }
 
+            foreach (var part in environment.Repositories.Select(Repository).OfType<RepositoryConfiguration>().Where(r => r.IsPart && OwnerOf(r) is { } owner && !environment.Repositories.Contains(owner.Id, StringComparer.OrdinalIgnoreCase)))
+            {
+                errors.Add($"Environment {environment.Number} includes the part {part.Id} but not {part.PartOf}, which owns its clone: include {part.PartOf} too.");
+            }
+
             if (environment.Root is { } root && !Path.IsPathFullyQualified(root))
             {
                 errors.Add($"The folder of environment {environment.Number} must be a full path.");
@@ -423,14 +638,14 @@ public sealed partial class AppConfiguration
             var folders = Environments
                 .Where(e => e.Root is null || Path.IsPathFullyQualified(e.Root))
                 .SelectMany(e => RepositoriesOf(e))
-                .Where(r => r.Repository.Folder.Length > 0 && r.Repository.Folder.IndexOfAny(Path.GetInvalidPathChars()) < 0)
+                .Where(r => (OwnerOf(r.Repository) ?? r.Repository).Folder.Length > 0 && r.Path.IndexOfAny(Path.GetInvalidPathChars()) < 0)
                 .GroupBy(r => Path.GetFullPath(r.Path), StringComparer.OrdinalIgnoreCase)
                 .Where(g => g.Count() > 1)
                 .Select(g => g.Key)
                 .ToList();
             if (folders.Count > 0)
             {
-                errors.Add($"Two repositories would end up in the same folder: {string.Join(", ", folders)}.");
+                errors.Add($"Two repositories would end up in the same folder: {string.Join(", ", folders)}. If one is part of the other's clone (a monorepo), make it a part (partOf and path).");
             }
         }
     }
@@ -472,11 +687,6 @@ public sealed partial class AppConfiguration
             errors.Add($"The database port base ({Docker.DatabasePortBase}) is out of range: between 1 and {65535 - MaxEnvironmentNumber}.");
         }
 
-        if (Docker.TemplateEnvironment is { } template && Environment(template) is not { Kind: EnvironmentKind.Local })
-        {
-            errors.Add($"Template environment {template} is not a local environment.");
-        }
-
         foreach (var repository in Repositories)
         {
             ValidateDockerService(repository, errors);
@@ -515,9 +725,14 @@ public sealed partial class AppConfiguration
     {
         var number = environment.Number;
         var included = RepositoriesOf(environment);
+        // Without the backend the compose file lives in another repository and the database is a plain
+        // compose service: no seed, no guards, no migrations by Soffritto.
         if (included.FirstOrDefault(r => r.IsPrimary && r.Type == RepositoryType.Backend) is not { Repository: BackendConfiguration backend })
         {
-            errors.Add($"Docker environment {number} does not include a backend: the slot's compose file lives in the backend.");
+            if (ComposeOwnerOf(environment) is null)
+            {
+                errors.Add($"Docker environment {number} has no compose file: include the backend, or a repository with a compose file (docker.compose).");
+            }
         }
         else
         {
@@ -533,9 +748,11 @@ public sealed partial class AppConfiguration
                 errors.Add($"Docker environment {number}: the per-slot variable {connection} of backend {backend.Id} is missing or empty (both local and container values are required: without them the slot database is not guaranteed).");
             }
 
-            if (PrimarySeed() is null)
+            if (SeedBackendOf(environment) is null)
             {
-                errors.Add($"Docker environment {number}: backend {backend.Id} has no database seed.");
+                errors.Add(environment.SeedBackend is { } seedId && !string.Equals(seedId, backend.Id, StringComparison.OrdinalIgnoreCase)
+                    ? $"Docker environment {number}: its database comes from the seed of {seedId}, which is no longer in the catalog or has no seed. Destroy the environment first."
+                    : $"Docker environment {number}: backend {backend.Id} has no database seed.");
             }
         }
 
@@ -544,23 +761,15 @@ public sealed partial class AppConfiguration
             errors.Add($"Docker environment {number}: frontend {frontend.Id} has no Dockerfile.");
         }
 
-        foreach (var repository in included)
+        // A part lives in its owner's worktree: folder and source clone are the owner's.
+        foreach (var repository in included.Where(r => !r.IsPart))
         {
-            if (!repository.Repository.Folder.Contains(NumberPlaceholder, StringComparison.OrdinalIgnoreCase))
-            {
-                errors.Add($"Docker environment {number}: the folder of {repository.Id} must contain {NumberPlaceholder}.");
-            }
-
             if (string.IsNullOrWhiteSpace(repository.Repository.SourceClone))
             {
                 errors.Add($"Docker environment {number}: {repository.Id} has no source clone.");
             }
         }
 
-        if (TemplateNumber() is null)
-        {
-            errors.Add("Docker environments read constants and secrets from a local template environment: there is none.");
-        }
     }
 
     private static void ValidateDockerService(RepositoryConfiguration repository, List<string> errors)
@@ -576,7 +785,7 @@ public sealed partial class AppConfiguration
             return;
         }
 
-        foreach (var (field, value) in new[] { ("compose", docker.Compose), ("Dockerfile", docker.Dockerfile) })
+        foreach (var (field, value) in ComposeFilesOf(docker.Compose).Select(f => ("compose", f)).Append(("Dockerfile", docker.Dockerfile)))
         {
             if (value.Length > 0 && !IsRelativeInside(value))
             {
@@ -587,6 +796,11 @@ public sealed partial class AppConfiguration
         if (docker.FilesFallback.Length > 0 && !Path.IsPathFullyQualified(docker.FilesFallback))
         {
             errors.Add($"The fallback Docker files folder of {name} must be a full path.");
+        }
+
+        if (docker.Migrator is not null && repository.Type != RepositoryType.Backend && docker.Compose.Length == 0)
+        {
+            errors.Add($"The migrator service belongs to the repository with the compose file, not to {name}.");
         }
 
         foreach (var port in docker.PublishedPorts.Where(p => !PortMapping.TryParse(p, out _)))
@@ -701,10 +915,27 @@ public sealed partial class AppConfiguration
             errors.Add($"The database seed belongs only to the backend, not to {name}.");
         }
 
+        var extensions = SeedConfiguration.ExtensionsOf(seed.Kind);
         if (seed.Path.Length > 0
-            && (!Path.IsPathFullyQualified(seed.Path) || !SeedConfiguration.Extensions.Contains(Path.GetExtension(seed.Path), StringComparer.OrdinalIgnoreCase)))
+            && (!Path.IsPathFullyQualified(seed.Path) || !extensions.Contains(Path.GetExtension(seed.Path), StringComparer.OrdinalIgnoreCase)))
         {
-            errors.Add($"The seed of {name} must be a full path to a {string.Join(" or ", SeedConfiguration.Extensions)} file ({seed.Path}).");
+            errors.Add($"The seed of {name} must be a full path to a {string.Join(" or ", extensions)} file ({seed.Path}).");
+        }
+
+        if (seed.Kind == SeedKind.PostgreSql)
+        {
+            var pg = seed.PostgreSql!;
+            if (string.IsNullOrWhiteSpace(pg.Image) || string.IsNullOrWhiteSpace(pg.DatabaseName) || string.IsNullOrWhiteSpace(pg.User) || string.IsNullOrWhiteSpace(pg.Password) || string.IsNullOrWhiteSpace(pg.Service))
+            {
+                errors.Add($"The seed of {name}: PostgreSQL image, database name, user, password and service are all required.");
+            }
+
+            if ($"{pg.DatabaseName}{pg.User}".IndexOfAny(['"', '\'', ';', ' ']) >= 0 || pg.Password.IndexOfAny(['"', ';']) >= 0)
+            {
+                errors.Add($"The PostgreSQL database name, user or password of the seed of {name} contains characters that are not allowed.");
+            }
+
+            return;
         }
 
         var sql = seed.SqlServer;
@@ -766,8 +997,8 @@ public sealed partial class AppConfiguration
         return string.Equals(Normalize(a), Normalize(b), StringComparison.OrdinalIgnoreCase);
     }
 
-    private int EnvironmentsIncluding(RepositoryConfiguration repository)
-        => Environments.Count(e => e.Repositories.Contains(repository.Id, StringComparer.OrdinalIgnoreCase));
+    private int LocalEnvironmentsIncluding(RepositoryConfiguration repository)
+        => LocalEnvironments.Count(e => e.Repositories.Contains(repository.Id, StringComparer.OrdinalIgnoreCase));
 
     [System.Text.RegularExpressions.GeneratedRegex(@"^(?=.{1,24}$)[a-z][a-z0-9]*(-[a-z0-9]+)*$")]
     private static partial System.Text.RegularExpressions.Regex IdPattern();
@@ -791,9 +1022,39 @@ public abstract class RepositoryConfiguration
     [JsonPropertyOrder(-8)]
     public string CloneUrl { get; set; } = string.Empty;
 
-    /// <summary>Name of the folder under the root, with {n} in place of the number.</summary>
+    /// <summary>Name of the folder under the root, with {n} in place of the number; {n} is needed only with several local environments.</summary>
     [JsonPropertyOrder(-7)]
     public string Folder { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The branch the work starts from and comes back to; null = <see cref="GitConventions.DefaultDevelopmentBranch"/>.
+    /// It must exist on origin. A part follows its owner's.
+    /// </summary>
+    [JsonPropertyOrder(-7)]
+    public string? DevelopmentBranch { get; set => field = NullIfBlank(value); }
+
+    /// <summary>The development branch in force: the written one or the default. Reset goes back to it, new worktree branches start from it, the seed is compared with its migrations.</summary>
+    [JsonIgnore]
+    public string DevBranch => DevelopmentBranch ?? GitConventions.DefaultDevelopmentBranch;
+
+    /// <summary>The remote-tracking branch of <see cref="DevBranch"/>, e.g. origin/dev.</summary>
+    [JsonIgnore]
+    public string RemoteDevBranch => GitConventions.RemoteBranch(DevBranch);
+
+    /// <summary>
+    /// A part of another entry's clone (a monorepo): the id of the entry that owns the clone. A part
+    /// takes clone URL, folder and source clone from it and works in <see cref="PartPath"/>.
+    /// </summary>
+    [JsonPropertyOrder(-7)]
+    public string? PartOf { get; set => field = NullIfBlank(value); }
+
+    /// <summary>A part's folder inside the clone, relative to its root (e.g. src/web).</summary>
+    [JsonPropertyOrder(-7)]
+    [JsonPropertyName("path")]
+    public string? PartPath { get; set => field = NullIfBlank(value); }
+
+    [JsonIgnore]
+    public bool IsPart => PartOf is not null;
 
     /// <summary>The repository's dev tunnel; null = no tunnel.</summary>
     [JsonPropertyOrder(-6)]
@@ -802,6 +1063,18 @@ public abstract class RepositoryConfiguration
     /// <summary>Bare source clone the Docker environments' worktrees are created from.</summary>
     [JsonPropertyOrder(-5)]
     public string? SourceClone { get; set; }
+
+    /// <summary>
+    /// Command of the card's accessory button, named after its last word (e.g. regenerating the
+    /// APIs, running the tests, building the firmware); empty = no button. Every type can have one.
+    /// The short form of <see cref="ExtraCommands"/> for a single command without a name of its own.
+    /// </summary>
+    [JsonPropertyOrder(48)]
+    public string? ExtraCommand { get; set => field = NullIfBlank(value); }
+
+    /// <summary>The accessory commands when they are several or have names; read them with <see cref="Soffritto.Core.ExtraCommand.Of"/>.</summary>
+    [JsonPropertyOrder(48)]
+    public List<ExtraCommandConfiguration>? ExtraCommands { get; set; }
 
     /// <summary>The command that prepares a checkout (e.g. installs its dependencies); null = the type's defaults.</summary>
     [JsonPropertyOrder(49)]
@@ -831,6 +1104,10 @@ public abstract class RepositoryConfiguration
     [JsonIgnore]
     public string DockerCompose => Docker?.Compose is { Length: > 0 } compose ? compose : DockerDefaults.Compose(Type);
 
+    /// <summary>The compose files, in merge order: <see cref="DockerCompose"/> split at ';'.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> DockerComposeFiles => AppConfiguration.ComposeFilesOf(DockerCompose);
+
     /// <summary>The Dockerfile, relative to the root and to the context: the written value or the type's default.</summary>
     [JsonIgnore]
     public string DockerDockerfile => Docker?.Dockerfile is { Length: > 0 } dockerfile ? dockerfile : DockerDefaults.Dockerfile(Type);
@@ -840,6 +1117,9 @@ public abstract class RepositoryConfiguration
 
     [JsonIgnore]
     public IReadOnlyList<string> DockerPublishedPorts => Docker?.PublishedPorts is { Count: > 0 } ports ? ports : DockerDefaults.PublishedPorts(Type);
+
+    /// <summary>Optional text fields keep null for "none": an emptied field disappears from the file instead of being written empty.</summary>
+    protected static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>The repository name on the server (last segment of the URL), to recognize its pull requests.</summary>
     [JsonIgnore]
@@ -900,9 +1180,6 @@ public sealed class FrontendConfiguration : RepositoryConfiguration
 
     public string StartCommand { get; set; } = "npm run start";
 
-    /// <summary>Command of the accessory button (e.g. regenerating the APIs); empty = no button.</summary>
-    public string ExtraCommand { get; set; } = string.Empty;
-
     /// <summary>Env file to read the dev server port from, relative to the clone.</summary>
     public string EnvFile { get; set; } = string.Empty;
 
@@ -923,6 +1200,15 @@ public sealed class AppRepoConfiguration : RepositoryConfiguration
 
     /// <summary>Bundler command (e.g. Metro); empty = no button.</summary>
     public string BundlerCommand { get; set; } = string.Empty;
+}
+
+/// <summary>An accessory command of a repository, with the name its button shows.</summary>
+public sealed class ExtraCommandConfiguration
+{
+    /// <summary>Null = the last word of the command.</summary>
+    public string? Name { get; set => field = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); }
+
+    public string Command { get; set; } = string.Empty;
 }
 
 /// <summary>
@@ -947,11 +1233,25 @@ public sealed class SetupConfiguration
         => type is RepositoryType.Frontend or RepositoryType.App ? "node_modules" : string.Empty;
 }
 
-/// <summary>A repository with no fields or actions of its own: git card, VS Code and optional tunnel.</summary>
+/// <summary>
+/// A repository of any stack: git card, VS Code and optional tunnel. With a start command it also
+/// has a service of its own (a Go or Node server, a Python script, a desktop app), started in a
+/// console like the other types'; without one it starts nothing, as it always has.
+/// </summary>
 public sealed class GenericRepoConfiguration : RepositoryConfiguration
 {
     [JsonPropertyOrder(-10)]
     public override RepositoryType Type => RepositoryType.Generic;
+
+    /// <summary>The command the card's start button runs in a console, in the clone folder; empty = no service.</summary>
+    public string? StartCommand { get; set => field = NullIfBlank(value); }
+
+    /// <summary>
+    /// The name of the service's executable (e.g. server.exe, python.exe, MyApp.exe): it is running
+    /// when such a process lives in the clone or under the service's console. Empty = any process
+    /// under the console (node processes started through npm are recognised that way).
+    /// </summary>
+    public string? Process { get; set => field = NullIfBlank(value); }
 }
 
 /// <summary>

@@ -21,14 +21,9 @@ public sealed class SqlServerSeedProvider : ISeedProvider
 
     public SeedKind Kind => SeedKind.SqlServer;
 
-    public async Task<string?> StartTemporaryAsync(AppConfiguration c, Action<string>? log = null, CancellationToken ct = default)
+    public async Task<string?> StartTemporaryAsync(SeedConfiguration seed, int port, Action<string>? log = null, CancellationToken ct = default)
     {
-        var sql = c.PrimarySeed()?.Seed?.SqlServer;
-        if (sql is null)
-        {
-            return "no backend has a seed configured";
-        }
-
+        var sql = seed.SqlServer;
         if (sql.Password.Contains('"'))
         {
             return "the seed's SQL password cannot contain double quotes";
@@ -40,7 +35,6 @@ public sealed class SqlServerSeedProvider : ISeedProvider
             return error;
         }
 
-        var port = c.Docker.DatabasePortBase;
         var run = await DockerCli.RunAsync(
             $"run --rm -d --name {name} --label {DockerNames.Label} -p 127.0.0.1:{port}:{DockerSlot.SqlServerPort} "
             + $"-e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e \"MSSQL_SA_PASSWORD={sql.Password}\" -e MSSQL_MEMORY_LIMIT_MB={sql.MemoryLimitMb} {sql.Image}",
@@ -226,6 +220,25 @@ public sealed class SqlServerSeedProvider : ISeedProvider
         }
     }
 
+    public async Task<string?> CreateEmptyAsync(string container, string hostConnectionString, string database, Action<string>? log = null, CancellationToken ct = default)
+    {
+        if (await GuardAsync(container, hostConnectionString, database, ct).ConfigureAwait(false) is { } guard)
+        {
+            return guard;
+        }
+
+        try
+        {
+            await ExecuteAsync(Master(hostConnectionString), $"IF DB_ID(N'{Literal(database)}') IS NULL CREATE DATABASE {Name(database)}", ct).ConfigureAwait(false);
+            log?.Invoke($"no seed file: database {database} starts empty");
+            return null;
+        }
+        catch (SqlException ex)
+        {
+            return $"CREATE DATABASE failed: {ex.Message}";
+        }
+    }
+
     public Task<HistoryReadResult> ReadAppliedMigrationsAsync(string hostConnectionString, CancellationToken ct = default)
         => MigrationsHistoryReader.ReadAsync(new SqlConnectionStringBuilder(hostConnectionString) { Pooling = false }.ConnectionString, cancellationToken: ct);
 
@@ -249,7 +262,8 @@ public sealed class SqlServerSeedProvider : ISeedProvider
         return DatabaseGuard.CheckConnectionString(hostConnectionString, hostPort, database);
     }
 
-    private static async Task<string?> RemoveIfOursAsync(string name, Action<string>? log, CancellationToken ct)
+    /// <summary>Removes the container with that name if it carries this data folder's label. Error or null.</summary>
+    internal static async Task<string?> RemoveIfOursAsync(string name, Action<string>? log, CancellationToken ct)
     {
         if (await DockerCli.ContainerIdAsync(name, ct).ConfigureAwait(false) is null)
         {

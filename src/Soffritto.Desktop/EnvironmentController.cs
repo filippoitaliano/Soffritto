@@ -71,7 +71,9 @@ public sealed class EnvironmentController
                     // The Docker slot's database (its own, or for a local environment that of a slot the
                     // connection points to): while it is stopped or starting, no connection is attempted.
                     DatabaseOffline: isBackend && card.IsPrimary ? () => DatabaseOffline?.Invoke() : null,
-                    SchemaLock: isBackend && vm.SchemaLock is { } schemaLock ? _ => schemaLock : null),
+                    SchemaLock: isBackend && vm.SchemaLock is { } schemaLock ? _ => schemaLock : null,
+                    ReadsGit: !location.IsPart,
+                    LockRoot: location.IsPart ? location.ClonePath : null),
                 sink,
                 prompt,
                 clipboard,
@@ -206,7 +208,7 @@ public sealed class EnvironmentController
 
     /// <summary>
     /// Stops the environment and moves each repository onto the branch given in <paramref name="targets"/>
-    /// or, if there is none, onto <see cref="GitConventions.DevelopmentBranch"/>: the reset gives none, the PR panel
+    /// or, if there is none, onto its development branch: the reset gives none, the PR panel
     /// gives the branches of a work item's PRs. All repositories are checked (fetch included):
     /// if even one has changes, a git operation halfway through, an action in progress, or the
     /// branch does not exist, nothing changes. Only once the checks pass are all services stopped
@@ -303,13 +305,14 @@ public sealed class EnvironmentController
         var plan = new List<(RepoCardViewModel Card, RepoSession Session, string Branch, GitStatus Status)>();
         var worktreeBranches = new Dictionary<string, IReadOnlyDictionary<string, string>?>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var (card, session, gate) in repos)
+        // A part follows its owner's clone: one checkout per clone, on the owner's card.
+        foreach (var (card, session, gate) in repos.Where(r => !r.Card.IsPart))
         {
             var requested = targets
                 .Where(t => string.Equals(t.Repository, card.RepositoryName, StringComparison.OrdinalIgnoreCase))
                 .Select(t => t.Branch)
                 .FirstOrDefault();
-            var branch = requested ?? GitConventions.DevelopmentBranch;
+            var branch = requested ?? card.Location.Settings.DevBranch;
 
             // A missing clone does not block the reset; it blocks only if a branch is requested for it.
             if (!card.Location.Exists())

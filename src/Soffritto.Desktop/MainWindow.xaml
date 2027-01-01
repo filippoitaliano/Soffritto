@@ -534,11 +534,17 @@
                       Style="{StaticResource TextButton}"
                       Content="{Binding Tool.SideText}" />
               <Button DockPanel.Dock="Right"
-                      Command="{Binding Tool.ExtraCommand}"
-                      Visibility="{Binding Tool.ExtraVisibility}"
-                      ToolTip="{Binding Tool.ExtraToolTip}"
+                      Command="{Binding Tool.SingleExtraCommand.Command}"
+                      Visibility="{Binding Tool.ExtraButtonVisibility}"
+                      ToolTip="{Binding Tool.SingleExtraCommand.ToolTip}"
                       Style="{StaticResource TextButton}"
-                      Content="{Binding Tool.ExtraText}" />
+                      Content="{Binding Tool.SingleExtraCommand.Text}" />
+              <Button DockPanel.Dock="Right"
+                      Click="OpenExtraCommands_Click"
+                      Visibility="{Binding Tool.ExtraMenuVisibility}"
+                      ToolTip="{Binding Tool.ExtraMenuToolTip}"
+                      Style="{StaticResource IconButton}"
+                      local:AppButton.Icon="Terminal" />
               <TextBlock DockPanel.Dock="Left"
                          Text="{Binding RepoLine}"
                          ToolTip="{Binding RepoToolTip}"
@@ -1147,7 +1153,7 @@
                   Margin="0,0,5,0"
                   local:AppButton.Icon="Refresh"
                   Content="Refresh all" />
-          <!-- The badge counts the dev migrations missing from the seed: sync it from the “Docker” tab. -->
+          <!-- The badge counts the migrations missing from the seeds of every backend: align them from the “Docker” tab. -->
           <Button x:Name="SetupButton"
                   Click="OpenSetup_Click"
                   ToolTip="App preferences (theme, kitten, background, demo), environments, repositories, Docker (seed, disk space, logs), tunnels and DevOps"
@@ -1361,11 +1367,11 @@
                                     ToolTipService.ShowOnDisabled="True"
                                     Style="{StaticResource TextButton}"
                                     Content="Reset vars" />
-                            <!-- Reset: same logic as the PR checkout, with every repository on dev. -->
+                            <!-- Reset: same logic as the PR checkout, with every repository on its development branch. -->
                             <Button Command="{Binding ResetCommand}"
-                                    ToolTip="Stop the whole environment, app included, and if the repositories are clean bring them back to dev with a pull"
+                                    ToolTip="{Binding ResetToolTip}"
                                     Style="{StaticResource TextButton}"
-                                    Content="Reset to dev" />
+                                    Content="{Binding ResetText}" />
                           </StackPanel>
                         </DockPanel>
                         <!-- Only in Docker environments: the environment's operations log

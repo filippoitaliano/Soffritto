@@ -34,6 +34,9 @@ example `20250402144742_aggiuntaTabellaOrdini.cs` declaring `...AggiuntaTabellaO
 Deriving the ID from the file name produces false "missing" and false "unknown", so the scanner
 reads the attribute and reports the divergence as a note.
 
+The applied migrations are read from `__EFMigrationsHistory` on SQL Server or on PostgreSQL,
+whichever the connection string names (see “Configuration”).
+
 Several contexts of the same backend can share the same `__EFMigrationsHistory` (for example
 `ProjectContext` and `IdentityContext` on the same `DefaultConnection`, without a custom
 `MigrationsHistoryTable`), so a history row is really unknown only if it belongs to **none** of
@@ -290,7 +293,8 @@ environment includes, in catalog order (see “Configuration”), and every card
 branch, commits to pull, local changes, fetch, pull, branch cleanup and the branch switch
 drop-down. The rest depends on the repository type: a backend card has the same content as the
 VSIX panel (migrations per context, server and database), a frontend card the browser preview, an
-app card start and Metro; a generic repository has only the git section and the VS Code button.
+app card start and Metro; a generic repository has the git section, the VS Code button and, if it
+has a `startCommand`, start and stop of its own service.
 For example, with a catalog of one backend, one frontend and one app the cards are `backend-N`,
 `frontend-N` and `app-N`.
 Dev tunnels have no card of their own: a repository with “Shareable” turned on in the “Dev tunnel”
@@ -309,7 +313,7 @@ database and server tags read from the appsettings (“DB: …” and “Server:
 environment start/stop, Refresh, the crossed-out eye that hides the column and, on the right edge,
 the dot. A database to handle with care is marked “Protected DB” (see `protectedDatabase`); in
 a Docker environment there is no server tag; under the note sit the secondary actions, “Reset to
-dev” (the Reset) and the Tunnel switch. A Docker environment also has the “Docker” tag and, under
+<branch>” (the Reset) and the Tunnel switch. A Docker environment also has the “Docker” tag and, under
 the note, “Reset vars” and “Destroy” (see “Docker environments”). The card scrolls
 together with the repository cards, so it always stays aligned with its column. A hidden column
 disappears completely from the grid, and the state survives a restart. In the window header, next
@@ -389,7 +393,7 @@ being tried from the phone with the tunnel on, a bug with two migrations to appl
 branches behind, an out-of-order migration and a tunnel not found, release acceptance testing in a
 Docker environment) with activity rows that change on their own. Names, URLs and people do not
 come from the configuration. The buttons, including “Destroy”, “Reset vars”, “Reset
-to dev” and the tunnel switch, respond only in the activity row: no command touches git,
+to dev” (the made-up repositories use the default branch) and the tunnel switch, respond only in the activity row: no command touches git,
 databases, Docker, tunnels or processes. The pull request panel and the story points meeting are
 fake too, with “Open in” changing the branches only in the cards, and the notes are made up and
 not saved. The “+” for a new Docker environment disappears, and the setup shows only the
@@ -436,9 +440,10 @@ its own.
 
 From the `environments` list in the configuration (see “Configuration”): one column for every
 environment, local or Docker, in list order. A local environment (`kind: local`) looks for the
-repositories it includes in `<clones folder>\<name with {n}>`, or in its own clones folder if it
+repositories it includes in `<clones folder>\<folder>`, or in its own clones folder if it
 has one. A Docker environment (`kind: docker`) has its worktrees in `<Docker worktree
-folder>\<name with {n}>` (see “Docker environments”). The column of a Docker environment appears
+folder>\<folder>` (see “Docker environments”). In `folder`, `{n}` stands for the environment number;
+the worktree of a folder without `{n}` gets the number at the end (see “Configuration”). The column of a Docker environment appears
 when the “+” in the header creates it and disappears when “Destroy” removes it,
 without restarting the app.
 The columns are always there: a missing folder shows “folder not found” and starts no reads, and
@@ -465,17 +470,19 @@ Next to the name of every repository, in its card:
 - **VS** (backend) opens the solution configured in `solution` (for example `Project.sln`) in the
   most recent Visual Studio installation found by `vswhere`, prereleases included; **Code**
   (frontend and app) opens the folder in VS Code, preferring Insiders.
-- The **accessory command** (frontend, only if `extraCommand` is not empty) opens a console with
-  that command in the clone folder; the button takes its name from the last word of the command
-  (for example `npm run codegen` becomes “Codegen”). The console stays open when the command
-  ends, so the outcome can be read.
+- The **accessory commands** (any type, only if the repository has some) open a console with the
+  command in the clone folder. A single command has a button with its name; several share a button
+  that opens their menu. A command without a name takes the last word of its line (`npm run codegen`
+  becomes “Codegen”, `npm test` becomes “Test”): give it one if that word says little, as in
+  `go test ./...`. The console stays open when the command ends, so the outcome can be read.
 - The **setup** button (only if the repository has a setup command, see below) opens a console
   with that command in the checkout folder, for example to install the dependencies. It sits
   between the editor and Start, in local and Docker environments alike.
 - **Start**: for the backend it opens a console with `dotnet run --launch-profile Kestrel
   --no-launch-browser` from the `apiProject` folder (for example `src\Project.Api`); for the
-  frontend and the app their `startCommand` (for the frontend `npm run start` by default).
-  None of the three turns on a dev tunnel host.
+  frontend, the app and a generic repository their `startCommand` (for the frontend `npm run
+  start` by default; a generic repository without one has no Start). None of them turns on a dev
+  tunnel host.
 - **Stop** closes the console and its whole process tree, or the recognised processes if they
   were started some other way (for example Kestrel started from Visual Studio).
 - The **dot** shows the state: green running, orange console open but process not (yet) active
@@ -484,17 +491,20 @@ Next to the name of every repository, in its card:
   host dot sits in the card's tunnel section and is described in “Dev tunnel pool”.
 
 The setup command and its marker are set per repository in `setup` (`command`, `marker`), from
-the “Setup” group of the repository's setup. A missing field takes the type's default: `npm ci`
+the “Commands” group of the repository's setup, which also holds the accessory commands. A missing field takes the type's default: `npm ci`
 with `node_modules` for frontend and app, nothing for the others; an empty field turns it off. In a
-Docker worktree without the marker, Start, the bundler and the accessory command run the setup
+Docker worktree without the marker, Start, the bundler and the accessory commands run the setup
 command first; local clones are left as they are.
 
 In the cards of a Docker environment the default backend and frontend run in a container, and
 Start, Stop, the dot and the “Logs” button act on the container (see “Docker environments”).
 
-Generic repositories start nothing: they only have **Code** and, if configured, their dev tunnel
-section. The environment start/stop on the environment card starts Kestrel and the dev servers of
-all the cards, in column order, but neither the app nor the hosts of the pool tunnels, which are
+A generic repository without `startCommand` starts nothing: it only has **Code** and, if
+configured, its dev tunnel section and accessory commands. With `startCommand` (the “Service” group
+of its setup) it has Start, Stop and the dot like the other types: it is how a service of any
+stack goes into a column (a Go or Node server, a Python script, a desktop app). The environment
+start/stop on the environment card starts Kestrel, the dev servers and the generic services of all
+the cards, in column order, but neither the app nor the hosts of the pool tunnels, which are
 shared with the other environments; stop also stops the app and Metro. In a Docker environment
 the environment start/stop starts and stops the containers and the web Compose Watch.
 
@@ -502,8 +512,12 @@ The state is derived from the machine's processes, not from the app's memory: Ke
 process configured in `apiProcess` (for example `Project.Api.exe`) under the backend folder, the
 dev server is the `node` under the frontend folder whose command line contains the text of
 `devServerProcessHint` (for example `webpack`), the app is any `node` under the app folder, the
-host is `devtunnel host` with the tunnel id. Every console opened by the app carries a marker in
+service of a generic repository is a process named as its `process` (for example `server.exe`)
+whose command line or executable lies under its folder or that descends from its console, or,
+without `process`, any process under its console other than another console (npm's `node`
+processes are found this way); the host is `devtunnel host` with the tunnel id. Every console opened by the app carries a marker in
 its title (`AMBIENTI kestrel-N`, `AMBIENTI frontend-N`, `AMBIENTI app-N`, `AMBIENTI metro-N`,
+`AMBIENTI service-N-<id>` for a generic repository's service,
 `AMBIENTI tunnel-pool-<Description>` for the host of a pool tunnel, `AMBIENTI
 watch-web-<key>` and `AMBIENTI log-<service>-<key>` in Docker environments) that makes it
 recognisable even after the app restarts.
@@ -534,10 +548,12 @@ button in the wrong card.
 
 **Reset** and **“Open in”** in the PR panel touch all the cards of the environment, generic ones
 included: every repository goes to the branch of the PR of its repository on the server, the
-others to `dev`, the main development branch (see “Development branch”). If even one card has
+others to their own development branch (see “Development branch”). The button names that branch
+when the repositories of the environment share it (“Reset to main”); otherwise it reads “Reset
+branches” and its tooltip lists the branch of each one. If even one card has
 local changes, a git operation half done or lacks the branch, nothing changes: this applies to a
-generic repository too, so a generic repository with work in progress or without `dev` blocks
-Reset and “Open in” for the environment it belongs to. A Reset that succeeds in full hides the
+generic repository too, so a generic repository with work in progress or without its development
+branch blocks Reset and “Open in” for the environment it belongs to. A Reset that succeeds in full hides the
 column, as the eye in its header does: the environment is free again. A partial or failed one
 leaves it in view.
 
@@ -568,7 +584,7 @@ When there is nothing to show, the choice between a text and the ornament follow
   (the line next to their title already says so).
 
 **Work on the environment.** A PR panel card shows in a blue tag (“Env 1”, “Env 1, 3”) the environments that sit exactly on
-its PRs' branches, the other repositories on `dev`: the state “Open in” leaves. The environment
+its PRs' branches, the other repositories on their development branch: the state “Open in” leaves. The environment
 card mirrors it: under the name, a blue info FlashCard for each work item (or PR without one) whose
 branches the environment sits on; a click opens the work item. The rule is one, `EnvironmentWork`
 in Presentation, shared with the MCP server; it is recomputed with no reads of its own, after every
@@ -578,8 +594,8 @@ separately: a work item without an open PR, or a colleague's PR you do not revie
 
 In the “Open in” menu each environment carries, under its name, a muted line with what it is on
 now, read at the click: “already on these PRs” (in blue), otherwise the other work item of the panel
-it sits on, otherwise its first branch off `dev` (“+N” for the others); then “running” if a service
-or its containers are on, or “busy” during an action. A free environment, all on `dev` and off, has
+it sits on, otherwise its first branch other than a development one (“+N” for the others); then “running” if a service
+or its containers are on, or “busy” during an action. A free environment, all on the development branches and off, has
 no line. The tooltip lists every repository's branch. It informs only: every item stays usable.
 Choosing an environment shows its column if it was hidden and lights its card's border green for a
 few seconds, as a notification does with the PR card.
@@ -763,7 +779,7 @@ it to. In the file only the lines of those variables change, and a file that doe
 not created. The dev server and the app bundle read the env only at startup, so after a rewrite
 the activity row says, for each frontend with written variables, “restart the dev server of <id>
 so it reads <names>”, adding “(and <accessory command> reads the new values)” if the frontend has
-an accessory command (`extraCommand`); for the app it says to restart Metro. A value changed by
+accessory commands; for the app it says to restart Metro. A value changed by
 hand after the app started stays until the app's next restart, which brings it back to the
 computed value if it is a managed value.
 
@@ -784,12 +800,14 @@ carries into the browser points to `localhost`, that is, to the colleague's mach
 
 A Docker environment is an environment N with `kind: docker`: the repositories are worktrees
 created from the source clones, the default backend and frontend run in the `api` and `web`
-containers of the backend repository's compose, and the database is a SQL Server in a `db`
-container, restored from the seed.
+containers of the backend repository's compose, and the database is a SQL Server or a PostgreSQL
+in a `db` container, restored from the seed of its backend (see “PostgreSQL, existing compose files and
+migrators” for what changes outside SQL Server, and “Stacks without a .NET backend” for an
+environment whose compose file, services and databases come from another repository).
 Its column has the “Docker” tag and, on the environment card, “Reset vars” and “Destroy”. A Docker environment is created from the “+” next to the environment numbers in the
 header, which opens the “New Docker environment” panel (number, branch per repository, “Tunnel”,
-“Create”), and destroyed with “Destroy” in its column. Seed, Docker disk space and the
-global log live in the setup's “Docker” tab; the number of dev migrations missing from the seed
+“Create”), and destroyed with “Destroy” in its column. The seeds, Docker disk space and the
+global log live in the setup's “Docker” tab; the number of migrations missing from the seeds
 appears on the “Setup” button.
 
 ### The first Docker environment
@@ -809,13 +827,15 @@ first environment needs these steps, all in the setup except the first and the l
    and by hand, in “Per-environment values”, the per-slot variables your project needs on top,
    each with one value for the worktree and one for the container.
 4. App card, if the environment includes it: “Source clone”, “Suggested values” in “Env”, and by
-   hand in “Local files from the template environment” the git-ignored files the build needs,
-   for example the local configuration of an SDK: the worktree does not have them because git
-   does not version them.
+   hand in “Required private files” the git-ignored files the build needs, for example the local
+   configuration of an SDK: the worktree does not have them because git does not version them.
 5. Section “4 · Docker environments”: worktree folder (empty = `<clones folder>\SoffrittoData\worktrees`),
-   database port base (14000) and template environment (empty = the first local environment).
-6. Save: creates the missing source clones (`git init --bare`, `remote add origin`, `fetch`).
+   database port base (14000).
+6. Save: creates the missing source clones (`git init --bare`, `remote add origin`, `fetch`), each
+   with its empty folder of private files, and stops before the restart to remind you of it.
    Then “Verify seed” on the backend card checks the seed.
+7. Put the secrets and the other files git does not have in the folder of private files of each
+   repository that needs them (“Private files of Docker environments”).
 7. “Docker” panel, “New Docker environment”: number, repositories with the branch of each,
    “Tunnel” if colleagues need the URLs, “Create”.
 
@@ -899,15 +919,17 @@ Creation rejects an environment with a port already listening on the machine.
 “New Docker environment” suggests the first free number above the local environments and one row
 per catalog repository: check box and branch, enabled only for repositories with a source clone.
 The drop-down lists the branches on origin, with those already checked out by a worktree marked;
-a new name is created from `origin/dev` (see “Development branch”), after a confirmation.
+a new name is created from the repository's development branch on origin (see “Development
+branch”), after a confirmation that names it.
 “Create” runs, in order:
 
 1. checks without side effects: Docker reachable, number free, configuration valid with the new
-   entry, source clones present, branches free, worktree folders absent, seed ready, ports free,
+   entry, source clones present, branches free and, for a new one, the development branch it starts
+   from present on origin, worktree folders absent, seed ready, ports free,
    no container or volume of the project;
 2. registration of the entry in `config.json` and a new column in the grid;
 3. worktrees from the source clones: an existing local branch is used, one only on origin becomes
-   a local branch that tracks it, a new one is created from `origin/dev` without an upstream;
+   a local branch that tracks it, a new one is created from the repository's development branch on origin, without an upstream;
 4. Docker files in the worktrees;
 5. pool ports for backend and frontend, with “Tunnel” (ticked by default);
    with the pool full “Create” stops with the error;
@@ -922,7 +944,7 @@ An error after the registration leaves the entry and the column, and you fix it 
 The “Open in” menu of the PR panel also has the “New Docker environment” entry, if the catalog has
 a backend with compose and a source clone: it creates an environment on the first free number
 above the local ones, with a worktree on the PR branch for every repository in the group and with
-backend and frontend without a PR on `dev`. It assigns pool ports to backend and frontend; with
+backend and frontend without a PR on their development branch. It assigns pool ports to backend and frontend; with
 the pool full the environment is created anyway, without pool ports. First it fetches the source
 clones of the repositories with a PR and rejects a branch that origin does not have; then it runs
 the same steps as “Create”, so it also rejects a branch already checked out by another worktree.
@@ -973,38 +995,49 @@ re-reads them when the database comes back.
 
 ### Destruction
 
-“Destroy” first checks, without changing anything, that no worktree has code to lose:
-modified or untracked files, a git operation half done, commits that are on no remote. Then it
-asks for confirmation with the summary and, in order, closes the watch, runs
+“Destroy” first checks, without changing anything, that no worktree has code to lose: modified
+or untracked files, a git operation half done, commits that are on no remote. A file that is
+still exactly as Soffritto wrote it, like an env file the branch versions, does not count:
+“Destroy” puts it back as git has it before removing the worktree. The same file with changes
+made by hand, before or after Soffritto wrote it, does count. Then it asks for confirmation with
+the summary; if there is work to lose, the confirmation lists it and the button becomes “Destroy
+anyway”, which removes the worktrees with `--force`. Then, in order, it closes the watch, runs
 `docker compose down -v --remove-orphans` for the environment's project only, removes the images
-built by its compose (`<project>-<service>`, that is api and web), removes the worktrees without
-`--force`, deletes the slot folder with the env_files, releases the pool ports and removes the
-entry from `config.json`, which closes the column, and finally deletes the environment note. The
-branches in the source clones remain.
+built by its compose (`<project>-<service>`, that is api and web), removes the worktrees
+(without `--force`, unless you chose “Destroy anyway”), deletes the slot folder with the
+env_files, releases the pool ports and removes the entry from `config.json`, which closes the
+column, and finally deletes the environment note. The branches in the source clones remain.
 
 ### Database seed
 
 A project's migrations may not be able to build an empty database from scratch, which is why a
 Docker environment always starts from the seed, a SQL Server backup configured on the backend card
 (“Database seed” group: a `.bak` file, or a `.7z` with a single `.bak`, SQL Server image,
-database, password, memory and service in the compose). The password protects only containers
+database, password, memory and service in the compose). Every backend of the catalog can have its
+own seed, whatever its position and whatever environments include it. A Docker environment starts
+from the seed of the backend it includes; if that backend has none, from the seed of the first backend
+of the catalog, for backends that share a database. The choice is recorded in the environment's entry
+(`seedBackend`), so changing the catalog later does not change the database of an environment that
+exists. Entries without it, written by versions before 2.0.285, keep the database they were created
+with: the one of the first backend. The password protects only containers
 bound to `127.0.0.1` with development data, and the configuration contains it. A `.7z` is
 extracted with `tar.exe` only once, into
 `<data folder>\docker\seed-cache\<SHA256 of the archive>\`.
 
-“Verify seed”, in the setup, restores the seed into a temporary SQL Server (container
-`soffritto-seed` on `127.0.0.1:14000`) and compares it with the migrations of `origin/dev` in the
-source clone, after a fetch, or of the template environment's backend if there is no source
-clone. The seed is compatible if it has no migrations the code does not know. The outcome is kept
+“Verify seed”, on the backend card and next to each seed in the setup's “Docker” tab, restores the seed into a temporary SQL Server (container
+`soffritto-seed` on `127.0.0.1:14000`) and compares it with the migrations of the backend's development branch in the
+source clone, after a fetch, or of the same backend in the first local environment that has it
+if there is no source clone. The seed is compatible if it has no migrations the code does not know. The outcome is kept
 in `<data folder>\docker\seed-info\<SHA256 of the file>.json`, and from there the app computes the
-`origin/dev` migrations missing from the seed: the number appears on the “Setup” button and in the
-setup's “Docker” tab, and it is recomputed at startup and every 30 minutes without a fetch, and
+migrations of that branch missing from the seed: the number appears next to the seed in the setup's
+“Docker” tab and, summed over all the seeds, on the “Setup” button, and it is recomputed at startup and every 30 minutes without a fetch, and
 with a fetch when the tab opens.
 
-“Align seed”, in the setup's “Docker” tab, takes effect immediately without Save and brings the
-seed to `origin/dev`: fetch of the source clone,
-seed worktree (the backend folder with `seed` in place of `{n}`, detached on `origin/dev`,
-rejected if it has changes), temporary container, restore, `dotnet restore` and migrations with
+The setup's “Docker” tab has one card per seed, two per row, with repository, engine, database and
+file name (its folder is in the tooltip). Its “Align seed” takes effect immediately without Save and brings that seed to the backend's development
+branch on origin: fetch of the source clone,
+seed worktree (the backend folder with `seed` in place of the number, detached on that branch,
+rejected if it has changes other than the files Soffritto wrote there), temporary container, restore, `dotnet restore` and migrations with
 `--connection` pointing to the container. Then it compacts the database files (recovery model
 `SIMPLE`, `CHECKPOINT`, `DBCC SHRINKFILE` per file) even when there are 0 missing migrations, and
 takes a compressed `BACKUP` into a new file next to the configured one,
@@ -1013,8 +1046,10 @@ databases that restore it. `seed.path` in `config.json` switches to the new file
 setup open, and the draft's “Seed file” box follows it if you had not changed it;
 the previous file stays: to go back, put the previous path back in the setup. A failed migration
 leaves the seed as it is and shows the build's error lines in the log: when `dotnet ef` says only
-“Build failed”, the app runs `dotnet build` again on the startup project to read them. “Check
+“Build failed”, the app runs `dotnet build` again on the startup project to read them. “Verify
 seed” and “Align seed” run one at a time per data folder, with `<data folder>\docker\seed.lock`.
+With several seeds, “Align all” aligns one after the other those that lack migrations or were never
+verified; if one fails, it goes on with the next.
 
 ### Database guards
 
@@ -1033,18 +1068,150 @@ A stopped operation names file, server and database, never the password. `--conn
 only for the seed migrations. A `docker compose up` launched by hand does not go through the
 guards; the VSIX opened on a worktree goes through the slot database guard like the app.
 
+### PostgreSQL, existing compose files and migrators
+
+Everything above holds for SQL Server and for compose files written for Soffritto; three
+extensions open Docker environments to other projects, without changing the existing ones.
+
+**PostgreSQL.** `seed.kind: postgreSql` makes the slot database a PostgreSQL: the slot publishes
+it on `127.0.0.1:<databasePortBase + N>` (container port 5432), the connections are
+`Host=127.0.0.1;Port=…;Database=…;Username=…;Password=…` from the host and
+`Host=<service>;Port=5432;…` from the containers, and `{hostConnection}` / `{containerConnection}`
+take that form. The guards read both syntaxes. The seed is a `pg_dump` file, `.dump` (custom
+format, restored with `pg_restore`) or `.sql` (plain, restored with `psql`); the restore recreates
+the database, and “Align seed” writes a `.dump` with `pg_dump -Fc`. `slot.env` also gets
+`POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`, the official image's variables, plus
+`DB_NAME` and `DB_USER` for every engine.
+
+**No seed file.** With `seed.path` empty the slot database starts empty (created if missing) and
+the migrations build it; “Verify seed” has nothing to check, and “Align seed” creates the first seed
+file in `<clones folder>\SoffrittoData\seeds`. The SQL Server engine accepts it too.
+
+**A compose file not written for Soffritto.** `docker.compose` takes several files separated by
+`;`, merged in order like `COMPOSE_FILE` (with `-f` compose no longer reads
+`docker-compose.override.yml` by itself: list it). When no service publishes its slot port, the
+generated override isolates the slot: a fixed `container_name` is reset (the project names the
+containers), an image it builds under a fixed `image` name is named after the project too (two
+environments never share it, and Destroy removes it), and each service publishes its slot ports on
+`127.0.0.1` instead of its own (`ports: !override`), or none if it has no slot port (`ports: !reset []`). One service on its slot
+port (`${API_HOST_PORT}` and the like) is enough to tell that the compose file was written for
+Soffritto: it gets only the label, and its other ports, addresses and names stay as it declares
+them. A fixed port there is the same in every environment, so two that publish it cannot run
+together. `<Dockerfile>.dockerignore` is
+optional: without it the build context's `.dockerignore` applies. The web's Compose Watch opens only
+if the compose file declares `develop.watch` for the web service. For a part of a monorepo the
+Docker paths (`dockerfile`, the fallback files) are relative to its `path` inside the clone.
+
+**Migrations: Soffritto or a migrator.** By default Soffritto applies the migrations with
+`dotnet ef`, as described above. With `docker.migrator` (the service of a console project that
+migrates and exits), creation runs it with `docker compose run --rm --build <migrator>` after the
+seed, once the guard has checked its `ConnectionStrings__<name>`; at every start compose runs it
+again when the api `depends_on` it. “Start” on that service (app or MCP) runs it on demand, and the
+backend card's database update with `dotnet ef` stays available.
+
+A .NET backend with an API, a migrator, a frontend in a subfolder and PostgreSQL, whose compose
+files publish fixed ports and names:
+
+```json
+{ "type": "backend", "id": "shop", "cloneUrl": "https://github.com/<owner>/shop.git", "folder": "shop-{n}",
+  "apiProject": "Shop.Api", "connectionStringName": "DefaultConnection",
+  "appSettings": ["Shop.Api\\appsettings.Development.json", "Shop.Api\\appsettings.json"],
+  "sourceClone": "C:\\Dev\\SoffrittoData\\bare-repos\\shop.git",
+  "docker": { "compose": "docker-compose.yml;docker-compose.override.yml", "dockerfile": "Shop.Api/Dockerfile",
+              "service": "shop.api", "publishedPorts": ["15000:8080"], "migrator": "shop.migrator" },
+  "env": { "adapter": "appSettings", "target": "Shop.Api\\appsettings.Development.json",
+           "slot": [ { "name": "ConnectionStrings:DefaultConnection", "local": "{hostConnection}", "container": "{containerConnection}" } ] },
+  "seed": { "kind": "postgreSql", "postgreSql": { "databaseName": "shop", "user": "shop", "password": "password", "service": "postgres" } } },
+{ "type": "frontend", "id": "backoffice", "partOf": "shop", "path": "Shop.Backoffice", "startCommand": "npm run dev",
+  "docker": { "service": "shop.backoffice", "publishedPorts": ["18000:80"] } }
+```
+
+### Stacks without a .NET backend
+
+An environment without the backend runs the compose file of another included repository, the
+one that names it in `docker.compose` (with the backend included, the backend's compose file
+wins, as always). Soffritto keeps what makes the environments parallel — a worktree per branch,
+a compose project per environment, the slot's ports, names and volumes, env files, start and
+stop, logs, tunnel, “Destroy” — and leaves the rest to the compose file:
+
+- **No database of Soffritto's.** The databases (MongoDB, PostgreSQL, a broker…) are plain
+  services of the compose file, with their named volumes, which are per project and so per
+  environment. No seed, no guards, no migrations by `dotnet ef`: they start empty and the
+  application, or `docker.migrator` if the repository names one, builds them. `slot.env` has no
+  `DB_*` variables.
+- **A generic repository in a container.** `docker.service` on a `generic` repository puts it in
+  that compose service (built from `docker.dockerfile`, if given), with its env_file and its card
+  showing the container instead of the local process. Without `docker.service` it stays local,
+  as before. Its `slot.env` variables follow the service name: `<SERVICE>_CONTEXT`,
+  `<SERVICE>_DOCKERFILE`, `<SERVICE>_ENV_FILE`, `<SERVICE>_HOST_PORT` (`my-api` → `MY_API_…`).
+- **The other services' ports.** `docker.publishedPorts` also takes `service=base:port`: the
+  compose service `service` publishes `base + N` on `127.0.0.1` for its container port, and the
+  variable `<SERVICE>_HOST_PORT` carries it. In a compose file not written for Soffritto a service
+  without a slot port publishes nothing on the PC: the other containers reach it by name on the
+  project's network. Readiness checks these services by opening a connection on their port, the
+  repository's own service by HTTP.
+
+A Go service with MongoDB (a replica set initialised by a one-shot service) and RabbitMQ, whose
+`compose.soffritto.yaml` lives in the fallback folder and builds the service from
+`ci/Dockerfile`; its configuration for the containers (hosts `mongo` and `rabbitmq`) is a
+git-ignored file, which goes into the repository's folder of private files:
+
+```json
+{ "type": "generic", "id": "chat", "cloneUrl": "https://github.com/<owner>/chat.git", "folder": "chat-{n}",
+  "startCommand": "go run .", "sourceClone": "C:\\Dev\\SoffrittoData\\bare-repos\\chat.git",
+  "docker": { "compose": "compose.soffritto.yaml", "dockerfile": "ci/Dockerfile", "service": "chat",
+              "filesFallback": "C:\\Dev\\docker-files\\chat",
+              "publishedPorts": ["16000:8080", "mongo=27100:27017", "rabbitmq=25600:15672"],
+              "localFiles": ["config/docker/config.yaml"] } }
+```
+
+With N = 12 the service answers on `http://127.0.0.1:16012`, MongoDB on `127.0.0.1:27112` and the
+RabbitMQ console on `127.0.0.1:25612`. A MongoDB replica set announces the hosts it was initialised
+with: a client on the PC that follows the set's discovery should connect with
+`directConnection=true`, or run in a container of the project.
+
+### Private files of Docker environments
+
+A Docker environment takes the code from the source clone and the files git does not have, like
+secrets and local configuration, from one folder per repository:
+`<clones folder>\SoffrittoData\private-files\<repository id>`, with each file at the same path as in
+the repository (a part of a monorepo has its own path inside its owner's folder). The source clone
+is bare, without a checkout, so the files cannot live in it. Nothing is read from the local clones:
+each of them keeps its own secrets, and a local environment is not required to have Docker ones.
+
+You put the files there by hand; “Open folder”, in the “Docker” group of the repository's card,
+opens the folder. At creation and with “Reset vars” every file in it is copied to the worktree,
+except the env file and the secrets file, which the “Env” group reads (see below). A copied file
+that git neither versions nor ignores goes into `info/exclude` of the source clone's common git
+folder, like the Docker files: a change made to the copy is lost with “Destroy”.
+
+Soffritto cannot guess which files a repository needs. When Save creates a source clone or a local
+clone it always reminds you of the secrets and stops before the restart; then it warns about the
+files the configuration names that neither git nor the folder has: the secrets file, the env file
+and those listed in `localFiles` (“Required private files” in the setup). The warning is in the
+setup, in the “New Docker environment” panel, in the creation log and on the environment's card.
+
+Before 2.0.286 these files were read from a local environment. The first run of a later version
+copies them once from there (`docker.templateEnvironment`, or the first local environment): the
+secrets file, the `localFiles` that git does not have or that were changed by hand, and the env
+file, whole if git does not have it, otherwise only the values changed by hand. It is done when
+the `private-files` folder exists: from then on nothing is copied from the local clones, and a
+secret changed there has to be changed in the folder too. The local clones are not touched. In a
+worktree created before, a `.bat` keeps calling the old secrets file until “Reset vars”.
+
 ### Env files of Docker environments
 
 Every repository has, in the “Env” group of its setup card, an adapter (“Env file format”), which
 reads and writes its env file
 (`.bat`, dotenv, `appsettings*.json` or manual, without a file), and three classes of variables:
 
-- constants, read from the same repository in the template environment (`constantsSource`, or the
-  target file) plus the manual variables from the setup; those starting with a `containerExclude`
-  prefix do not reach the container (for the backend `Kestrel:`, otherwise the template
-  environment's Kestrel endpoints would win over port 8080 of the Dockerfile);
-- secrets, read from the repository's secrets source: a file relative to the repository in the
-  template environment, or an absolute one;
+- constants, read from the env file (`constantsSource`, or the target file) as committed on the
+  worktree's branch, then from the same file in the folder of private files, whose values win, plus
+  the manual variables from the setup; those starting with a `containerExclude` prefix do not reach
+  the container (for the backend `Kestrel:`, otherwise the file's Kestrel endpoints would win over
+  port 8080 of the Dockerfile);
+- secrets, read from the repository's secrets source: a file relative to its folder of private
+  files, or an absolute one;
 - per-slot values, which win over the other two, with one value for the worktree and one for the
   container (empty = does not go to the container). The placeholders are `{n}`, `{hostPort}` and
   `{containerPort}` (the repository's container port), `{apiHostUrl}`
@@ -1055,14 +1222,14 @@ reads and writes its env file
 
 The worktree's env file is written only at creation and with “Reset vars”, never at a start:
 changes made by hand in the worktree stay until “Reset vars”. “Reset vars”, on the environment
-card, rewrites the worktrees' env files, the containers' env_files and the local files, then
-checks the backend worktree guard; a target file that no longer exists starts again from the
-template environment's constants. The container's env_file is
+card, rewrites the worktrees' env files, the containers' env_files and the copies of the private
+files, then checks the backend worktree guard; a target file that no longer exists starts again
+from the constants. The container's env_file is
 rewritten at every start, with `A:B` names becoming `A__B`. A per-slot value that cannot be
 computed, for example `{poolUrl:…}` without a pool port, removes the variable from the worktree
 and the container, including the constant with the same name: the worktree line stays as it is,
 even if written by hand. The exception is creation, when the target file does not exist yet and
-the line takes the template environment's constant. The column and the setup preview show the
+the line takes the constant. The column and the setup preview show the
 warning; for a `{poolUrl…}` variable the warning says which card to assign the pool port to.
 
 Soffritto writes no secrets into versioned files or logs, and the `.dockerignore` files keep them
@@ -1075,15 +1242,9 @@ receives it at the next start, the worktree with `@CALL` already reads it from t
 other worktrees with “Reset vars”. “Preview” in the setup shows the variables on a fictitious slot
 with names, classes and origins, never values.
 
-`localFiles` (in the setup “Local files from the template environment”) lists files relative to
-the repository root that, at creation and with “Reset vars”, are copied byte for byte from the
-same repository in the template environment to the worktree: they are for files git does not
-version, like the app files mentioned in “The first Docker environment”. A file the template does
-not have is a warning in the log.
-
 For the app, a per-slot variable with `{poolUrl:<backend id>}` takes the URL of the backend's pool
 port: without a backend port the file's value stays, with the warning. The app's other variables,
-which are not per-slot, keep the value copied from the template environment. For the frontend, a
+which are not per-slot, keep the value of the constant. For the frontend, a
 variable with `{apiHostUrl}` in the worktree and `{apiContainerUrl}` in the container is
 `http://127.0.0.1:<api port>` in the worktree and `http://api:8080` in the container; the dev
 server port variable (`devServerPortVariable`) is the web's host port in the worktree, which the
@@ -1157,7 +1318,7 @@ disabled because of the risk of data corruption (`wsl --manage <distro> --set-sp
 - Git checks out a branch in only one worktree: a branch already checked out by another worktree
   of the same source clone cannot be chosen.
 - Every start rebuilds the images (`up --build`).
-- A worktree is created without dependencies: Start, the bundler and the accessory command
+- A worktree is created without dependencies: Start, the bundler and the accessory commands
   install them on first use through the repository's setup command (see “Repository tools”).
 - An environment's note is tied to its number and goes away with the environment: an environment
   recreated with the number of a destroyed one starts without a note.
@@ -1208,6 +1369,34 @@ backend's pool port; the pool host counts only when the tunnel has been read.
 `environment_status` applies to local environments; for a Docker environment it points to
 `docker_environment_status`.
 
+Configuration tools:
+
+- `get_configuration` — the whole `config.json`, with its path, errors and warnings. The Azure
+  DevOps PAT is never returned. Read-only.
+- `check_configuration` — checks a file that should replace the configuration, without applying
+  it: errors, warnings, every value that changes (before and after) and the clones not on disk yet.
+  Without errors it returns the confirmation code. Read-only.
+- `import_configuration` — applies the file that was checked, with that code. The previous
+  configuration stays in `config.prima-import.json`, and importing that file goes back.
+
+They follow the rules of “Import json…” and Save in the setup (`ConfigurationImport`, in Core).
+The file holds the whole configuration: a repository or local environment it lacks leaves
+`config.json`, while its folders stay on disk. What belongs to this machine stays whatever the
+file says: the Docker environments, the pool tunnels (only their labels change) and the PAT, which
+is dropped only if the file changes the server address. The import refuses a file that removes the
+protection of a `protectedDatabase` environment, or that changes the values an existing Docker
+environment uses (the ones the setup locks). A key this version does not know gives a warning.
+
+The import clones nothing: the answer lists the missing folders, and Save in the setup clones them.
+The server uses the new configuration at once. An open app keeps the one it started with, and the
+setup, when opened, shows the new values and asks to restart; if the import arrives while the setup
+is open, Save refuses instead of undoing it.
+
+A client that is itself a packaged Windows app (MSIX) makes Windows redirect what the server
+writes in `%LOCALAPPDATA%` to the client's private copy. The server recognises it, by looking at
+where a temporary file really ends up, and refuses the import: import the file from the app, or
+register the server in a client outside that package. The other tools do not make this check.
+
 Docker environment tools:
 
 - `docker_environment_status` — worktree, branch and git of every repository; for database, api
@@ -1226,16 +1415,16 @@ Docker environment tools:
 
 Local environment tools:
 
-- `start_local_service`, `stop_local_service` — like Start and Stop on a card: Kestrel, dev server
-  or app (`bundler: true` for Metro), in consoles detached from the server with the usual markers
+- `start_local_service`, `stop_local_service` — like Start and Stop on a card: Kestrel, dev server,
+  app (`bundler: true` for Metro) or a generic repository's `startCommand`, in consoles detached from the server with the usual markers
   (`LocalServices`, shared with the app). The stop of an app also stops its bundler.
 - `start_local_environment`, `stop_local_environment` — like the play and stop of the column:
-  the start brings up Kestrel and the dev servers that are off (not the app) and the environment's
+  the start brings up Kestrel, the dev servers and the generic services that are off (not the app) and the environment's
   tunnel host if it dropped; the stop closes everything, app and bundler included.
 - `pull_repository` — `git pull --ff-only`, like the pull icon.
 - `switch_branch` — `git switch` to a branch among the local and remote ones, like the drop-down.
-- `checkout_local_environment` — like “Reset to dev” (no branches: every repository on the development
-  branch) and “Open in” (a branch per catalog id): it checks every repository first (fetch, local
+- `checkout_local_environment` — like “Reset” (no branches: every repository on its own development
+  branch, the `developmentBranch` of `list_environments`) and “Open in” (a branch per catalog id): it checks every repository first (fetch, local
   changes, git operation halfway through, detached HEAD, branch present, action in progress, with
   `CheckoutGuard` shared with the app); if one fails nothing changes and the services keep
   running; otherwise it stops the services, then switch and, if behind, pull.
@@ -1275,7 +1464,8 @@ Tools for every environment, local or Docker:
   app: claim a pool tunnel and give a pool port to every repository that exposes one, or release
   them all; the env variables that depend on the pool are rewritten. The services read them when
   they start again.
-- `run_extra_command` — the repository's extra command, like the accessory button on its card.
+- `run_extra_command` — one of the repository's extra commands, by name, like the accessory
+  commands on its card.
 - `set_environment_note` — writes the note of an environment; the app shows it right away.
 - `operation_status` — progress, log and outcome of an operation.
 
@@ -1536,7 +1726,8 @@ tunnel pool (`tunnelPool`). Every catalog entry is an object with `type` (`backe
 and the fields of its type, at the same level; `type` can be in any position in the object. Every
 environment has its `number` (from 1 to 99), the ids of the `repositories` it includes (the order
 in the column stays the catalog's), `kind` (`local` or `docker`) and, if needed, a `root` of its
-own in place of the clones folder. Entries with `kind: docker` are written and removed by creation
+own in place of the clones folder. A Docker entry also has `seedBackend`, the id of the backend whose
+seed its database comes from. Entries with `kind: docker` are written and removed by creation
 (the “+” in the header, the PR panel, the MCP server) and by “Destroy”.
 A local environment can have `protectedDatabase: true` (the “Protected DB” box in the setup): its
 backend's database is protected, for example because others use it too, so app and VSIX read its
@@ -1544,6 +1735,59 @@ migrations but offer no update, rollback or command copy, the column shows the �
 and the MCP server declares it in `list_environments` and `environment_status`
 (`protectedDatabase`, `protectedDatabaseReason`). Everything else in the environment works as
 usual. A Docker environment always has its own database and does not accept the field.
+
+`folder` is the name of the clone's folder. With several local environments that include the same
+repository it must contain `{n}`, the environment number, so that each has its own clone:
+`shop-{n}` becomes `shop-1`, `shop-2`… With a single local environment the plain name of an existing
+clone is enough. The worktrees of Docker environments are always numbered, and never touch the local
+clone: both `shop-{n}` and `shop` give `shop-2` in the worktree folder for environment 2.
+
+Catalog entry fields shared by every type, besides `id`, `cloneUrl` and `folder`:
+
+- `developmentBranch`: the branch the work starts from and comes back to, for example `main`;
+  absent = `dev`. See “Development branch”;
+- `extraCommands`: the card's accessory commands (and those of the MCP tool `run_extra_command`),
+  each with its `command` and an optional `name`, for example
+  `[{ "name": "Tests", "command": "npm test" }, { "command": "npm run codegen" }]`. Names are unique
+  within the repository; without one, a command is named after its last word;
+- `extraCommand`: the short form for a single command without a name, for example `dotnet test`;
+  with both, it comes before those of `extraCommands`;
+- `setup`: `command` and `marker`, see “Repository tools”.
+
+The fields of each type:
+
+- `backend` (.NET with EF Core): `solution`, `apiProject`, `apiProcess`, `launchProfile`,
+  `connectionStringName`, `appSettings`, `contexts`. The connection string may point to SQL Server
+  or to PostgreSQL: the provider is recognised from the string itself (`Host`, `Username` or `Port`
+  are PostgreSQL's keys), with nothing to configure;
+- `frontend` (a Node dev server: webpack, Vite, …): `startCommand`, `envFile`,
+  `devServerPortVariable`, `devServerDefaultPort`, `devServerProcessHint`;
+- `app` (React Native, Expo): `startCommand`, `bundlerCommand`;
+- `generic` (any stack, or no service at all: docs, firmware, CAD, configuration): optionally
+  `startCommand`, the service started from the card, and `process`, the name of its executable,
+  needed only when the service is not a descendant of its console that the snapshot can follow
+  (for example a desktop app started by `dotnet run`, recognised by its Debug exe in the clone).
+
+**One clone, several entries (a monorepo).** An entry with `partOf` lives inside another entry's
+clone: `partOf` is the id of the entry that owns the clone and `path` the subfolder the part works
+in. A part has no `cloneUrl`, `folder`, `sourceClone` or `developmentBranch` of its own: they are its
+owner's, which is not itself a part. Everything else of the part (commands, `setup` and its marker, `envFile`,
+`apiProject`, the service recognition) is relative to `path`, as for a repository of its own.
+
+```json
+{ "type": "backend", "id": "api", "cloneUrl": "https://github.com/<owner>/shop.git", "folder": "shop-{n}",
+  "apiProject": "src\\Api" },
+{ "type": "frontend", "id": "web", "partOf": "api", "path": "web", "startCommand": "npm run dev",
+  "setup": { "command": "npm ci", "marker": "node_modules" } }
+```
+
+The clone is cloned once, from the owner's `cloneUrl`. Git belongs to the clone: the owner's card
+shows branch, status, pull, fetch and branch cleanup for the whole repository, the part's card
+shows only its own tools and the line “part of <owner> · <path>”. A reset or “Open in” switches the
+clone once, with the branch asked for the owner or for any of its parts. An environment that
+includes a part includes its owner too. The owner may itself be a `generic` entry with no service,
+when the repository root is only the container of the parts. Two entries resolving to the same
+folder without `partOf` remain an error.
 
 Catalog entry fields related to tunnels and Docker:
 
@@ -1554,20 +1798,24 @@ Catalog entry fields related to tunnels and Docker:
   environments are created; without it, the repository does not go into a Docker environment;
 - `docker`: `compose` (backend only) and `dockerfile`, relative to the repository root;
   `service`, the service in the compose; `publishedPorts`, entries `base:container port`;
-  `filesFallback`, the folder of the fallback Docker files; `localFiles`, the files copied from the
-  template environment. Empty fields
+  `filesFallback`, the folder of the fallback Docker files; `localFiles`, the
+  private files the repository cannot do without (a warning if they are missing). Empty fields
   take the type's defaults: `compose.yaml`, `Dockerfile`, `api` and `15000:8080` for the backend,
   `Dockerfile`, `web` and `18000:8082` for the frontend;
 - `env`: `adapter` (`bat`, `dotenv`, `appSettings` or `manual`), `target`, `constantsSource`,
   `containerExclude`, `manual` (name and value), `secrets` (adapter and `source`) and `slot` (name,
   `local` and `container`), described in “Env files of Docker environments”;
-- `seed`, backend only: `kind` (`sqlServer`), `path` and `sqlServer` with `image`,
-  `databaseName`, `password`, `memoryLimitMb` and `service`.
+- `docker.migrator`, backend only: the compose service that applies the migrations; empty =
+  Soffritto applies them with `dotnet ef`;
+- `seed`, backend only: `kind` (`sqlServer` or `postgreSql`), `path` and the section of the kind:
+  `sqlServer` with `image`, `databaseName`, `password`, `memoryLimitMb` and `service`, or
+  `postgreSql` with `image`, `databaseName`, `user`, `password` and `service`. Only the section of
+  the chosen kind is written.
 
 The shared `docker` section has `worktreeRoot` (empty = `<root>\SoffrittoData\worktrees`),
 `databasePortBase` (14000) and
-`templateEnvironment`, the local environment from which constants, secrets and local files are
-read (empty = the first local environment). `tunnelPool.tunnels` lists the pool tunnels with
+`templateEnvironment`, no longer in the setup: the local environment the private files are copied
+from, once, after the update to 2.0.286 (empty = the first one). `tunnelPool.tunnels` lists the pool tunnels with
 `description` and `label`.
 
 ```json
@@ -1592,6 +1840,36 @@ read: app, VSIX, CLI and MCP server reject it with a message saying which `schem
 running version reads. An app or a VSIX of an earlier version does not read the current format:
 update them together.
 
+### Choosing a type
+
+| The repository | Type | Notes |
+|---|---|---|
+| ASP.NET Core API with EF Core (SQL Server or PostgreSQL) | `backend` | migrations, Kestrel, VS; Docker environments on either engine |
+| Web frontend with a Node dev server (webpack, Vite, Angular CLI) | `frontend` | `startCommand` e.g. `npm run dev`, `devServerProcessHint` e.g. `vite`, `devServerDefaultPort` e.g. `5173` |
+| React Native or Expo app | `app` | `startCommand` e.g. `npx expo start`; Expo needs no `bundlerCommand` |
+| Server of another stack (Go, Node, Python, Java) | `generic` with `startCommand` | `process` when the server is a built exe (e.g. `go build -o bin\server.exe . && bin\server.exe` with `server.exe`); Docker environments with `docker.service`, its own compose file and its databases as plain services (see “Stacks without a .NET backend”) |
+| Desktop app (WPF, WinForms, Electron) | `generic` with `startCommand` and `process` | the Debug exe in the clone is recognised, an installed copy elsewhere is not |
+| Static site, library, docs, firmware, CAD, configuration | `generic` | git, VS Code, `extraCommands` for the build and the tests |
+| Several of the above in one repository | one entry for the clone, one with `partOf` and `path` for each part | see “One clone, several entries” |
+
+**Developing Soffritto with Soffritto.** Soffritto is itself a generic repository with a service:
+the Debug build runs next to the installed app (see “Building and publishing”), and `process`
+tells the clone's `bin\Debug` exe apart from the installed one.
+
+```json
+{ "type": "generic", "id": "soffritto", "cloneUrl": "https://github.com/<owner>/Soffritto.git",
+  "folder": "soffritto-{n}", "developmentBranch": "main",
+  "startCommand": "dotnet run --project src\\Soffritto.Desktop",
+  "process": "Soffritto.exe",
+  "extraCommand": "dotnet build" }
+```
+
+Each environment then holds its own clone and Debug build; an agent works on one through the MCP
+server (`start_local_service`, `run_extra_command`, `environment_status`) while the installed app
+keeps showing them all. A Debug Soffritto reads the same configuration as the installed one:
+to try changes on isolated data, put `SOFFRITTO_DATA` in its start command
+(`set SOFFRITTO_DATA=C:\Data\Soffritto-test&& dotnet run --project src\Soffritto.Desktop`).
+
 ### Where it lives
 
 The working copy is `%LOCALAPPDATA%\Soffritto\config.json`: the setup writes it and app, VSIX and
@@ -1607,8 +1885,11 @@ copy the app copies it to `config.prima-import.json`, and the setup message says
 also replaces the Docker environment entries: a Docker environment that the imported file does
 not have loses its entry, while containers and worktrees stay on disk, and the message says so.
 
+The same file can be imported from the setup, with “Import json…” and then Save, or from an agent
+(see “Configuration tools” in “MCP server”): both keep the Docker environments.
+
 While the app is running, `config.json` is written by the setup's Save, by the creation and
-destruction of Docker environments and by “Align seed”. The writes go one at a time through a lock
+destruction of Docker environments, by “Align seed” and by the import of the MCP server. The writes go one at a time through a lock
 in the app process:
 each one re-reads the file, changes only its own part, validates and writes. The setup's Save
 keeps the Docker entries and a `seed.path` changed in the file while the setup was open, and the
@@ -1641,9 +1922,10 @@ up in `config.json` and in a provisioning `soffritto.json`. Every field has an �
 its label: on hover it shows the field description, on click it keeps it open until you click
 elsewhere. The tabs:
 
-- **Repositories**: the clones folder and the repository catalog, with the development branch
-  convention above it (see “Development branch”) and then one card per repository. At the top of
-  the card sit the type drop-down, the id, the clone URL and the folder; below, groups that open
+- **Repositories**: the clones folder and the repository catalog, with a reminder about
+  the development branches above it (see “Development branch”) and then one card per repository. At
+  the top of the card sit the type drop-down, the id, the development branch, the clone URL and the
+  folder; below, groups that open
   and close: the type's fields (“Backend”, “Frontend” or “App”), “Dev tunnel” with “Shareable” and
   the optional ports, “Docker” with “Source clone” and “Suggest”, “Env” with “Suggested values”
   and “Preview” and, for the backend, “Database seed” with “Verify seed”.
@@ -1651,9 +1933,9 @@ elsewhere. The tabs:
 - **Local environments**: the local environments, one per row with the number, the check boxes of
   the included repositories and the optional folder, with “Add environment”; Docker environments
   are not in the list and are created from the “+” in the header;
-- **Docker**: worktree and source clone folder, database port base and template environment;
-  then, with actions that take effect immediately without Save, the seed state with the missing
-  migrations and “Align seed”, Docker disk space with “Clean up now”, “Compact disk” and the
+- **Docker**: worktree and source clone folder, and database port base;
+  then, with actions that take effect immediately without Save, one card per database seed with the
+  missing migrations, “Align seed” and “Verify seed”, Docker disk space with “Clean up now”, “Compact disk” and the
   “Clean up when the app closes” preference, and the log of global Docker operations;
 - **Tunnels**: the tunnel pool (see “The pool in the setup's Tunnels tab”);
 - **DevOps**: the provider, today only Azure DevOps with collection, project, authentication and
@@ -1699,12 +1981,15 @@ first.
 
 ### Development branch
 
-`dev` is the main development branch, the same for every repository in the catalog
-(`src\Soffritto.Core\GitConventions.cs`): “Reset to dev” brings the repositories back there, the new
-branches of Docker environments are created from `origin/dev`, “Verify seed” and “Align seed”
-compare the seed with the migrations of `origin/dev`. Every repository in the catalog must have it
-on origin. The setup reminds you of this in a light blue note above the catalog, in the
-“Repositories” tab.
+Every repository of the catalog has a development branch, the one its work starts from:
+`developmentBranch` in the catalog entry, “Development branch” on its card in the setup, and `dev`
+when the entry names none (`src\Soffritto.Core\GitConventions.cs`). A part of a monorepo follows its
+owner's. Reset brings the repository back there, its new branches in Docker environments are created
+from there, and for the backend “Verify seed” and “Align seed” compare the seed with the migrations
+on it. It is written without `origin/`, and it must exist on origin: with a missing one, Reset and
+“Open in” change nothing and the creation of a new branch is rejected before it starts, naming the
+branch. The setup reminds you of this in a light blue note above the catalog, in the “Repositories”
+tab.
 
 ### Azure DevOps
 

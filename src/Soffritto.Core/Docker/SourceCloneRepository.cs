@@ -102,7 +102,7 @@ public static class SourceCloneRepository
     /// it creates the local branch tracking it; otherwise it creates it from origin/&lt;base&gt; without an upstream.
     /// </summary>
     public static async Task<ProcessOutcome> AddWorktreeAsync(
-        string bare, string path, string branch, string baseBranch = GitConventions.DevelopmentBranch, Action<string>? log = null, CancellationToken ct = default)
+        string bare, string path, string branch, string baseBranch, Action<string>? log = null, CancellationToken ct = default)
     {
         if (branch.Contains('"') || path.Contains('"'))
         {
@@ -145,7 +145,7 @@ public static class SourceCloneRepository
         }, ct).ConfigureAwait(false);
     }
 
-    /// <summary>A worktree detached on a commit or a ref (e.g. the seed worktree on origin/dev).</summary>
+    /// <summary>A worktree detached on a commit or a ref (e.g. the seed worktree on the development branch).</summary>
     public static async Task<ProcessOutcome> AddDetachedWorktreeAsync(string bare, string path, string commitish, Action<string>? log = null, CancellationToken ct = default)
         => await LockedAsync(bare, () => GitAsync(bare, $"worktree add --detach \"{path}\" \"{commitish}\"", 600, ct, log), ct).ConfigureAwait(false);
 
@@ -185,6 +185,27 @@ public static class SourceCloneRepository
         return tree.Success ? (Lines(tree.StandardOutput).ToList(), null) : ([], tree.GitError());
     }
 
+    /// <summary>Every file of a ref, relative to the repository root with '/', compared ignoring case as Windows does; null if git fails.</summary>
+    public static async Task<IReadOnlySet<string>?> TrackedFilesAsync(string repository, string reference, CancellationToken ct = default)
+    {
+        var tree = await GitAsync(repository, $"-c core.quotepath=false ls-tree -r --full-tree --name-only \"{reference}\"", 60, ct).ConfigureAwait(false);
+        return tree.Success ? Lines(tree.StandardOutput).ToHashSet(StringComparer.OrdinalIgnoreCase) : null;
+    }
+
+    /// <summary>A file's text at a ref, without checkout (path relative to the repository root); null if the ref does not have it.</summary>
+    public static async Task<string?> ReadFileAsync(string repository, string reference, string relativePath, CancellationToken ct = default)
+    {
+        var show = await GitAsync(repository, $"show \"{reference}:{relativePath.Replace('\\', '/')}\"", 30, ct).ConfigureAwait(false);
+        if (!show.Success
+            && await TrackedFilesAsync(repository, reference, ct).ConfigureAwait(false) is HashSet<string> tracked
+            && tracked.TryGetValue(relativePath.Replace('\\', '/'), out var name))
+        {
+            show = await GitAsync(repository, $"show \"{reference}:{name}\"", 30, ct).ConfigureAwait(false);
+        }
+
+        return show.Success ? show.StandardOutput : null;
+    }
+
     /// <summary>The full sha of a ref; null if it does not exist.</summary>
     public static async Task<string?> RevParseAsync(string repository, string reference, CancellationToken ct = default)
     {
@@ -204,6 +225,36 @@ public static class SourceCloneRepository
     {
         var check = await GitAsync(worktree, $"check-ignore -q -- \"{relativePath.Replace('\\', '/')}\"", 30, ct).ConfigureAwait(false);
         return check.StartError is null && !check.TimedOut && check.ExitCode is 0 or 1 ? check.ExitCode == 0 : null;
+    }
+
+    /// <summary>The status of a file git neither versions nor ignores.</summary>
+    public const string Untracked = "??";
+
+    /// <summary>The two letters of git status --porcelain for one file (path relative to the worktree root); empty if git has nothing to report, null if git fails.</summary>
+    public static async Task<string?> FileStatusAsync(string worktree, string relativePath, CancellationToken ct = default)
+    {
+        var status = await GitAsync(worktree, $"status --porcelain --untracked-files=all -- \":(top,literal){relativePath.Replace('\\', '/')}\"", 30, ct).ConfigureAwait(false);
+        return status.Success ? status.StandardOutput.Length >= 2 ? status.StandardOutput[..2] : string.Empty : null;
+    }
+
+    /// <summary>Puts one file back as HEAD has it, or deletes it if it is untracked; its content is lost. Error or null.</summary>
+    public static async Task<string?> RestoreFileAsync(string worktree, string relativePath, CancellationToken ct = default)
+    {
+        if (await FileStatusAsync(worktree, relativePath, ct).ConfigureAwait(false) == Untracked)
+        {
+            try
+            {
+                File.Delete(Path.Combine(worktree, relativePath));
+                return null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return ex.Message;
+            }
+        }
+
+        var checkout = await LockedAsync(worktree, () => GitAsync(worktree, $"checkout HEAD -- \":(top,literal){relativePath.Replace('\\', '/')}\"", 60, ct), ct).ConfigureAwait(false);
+        return checkout.Success ? null : checkout.GitError();
     }
 
     /// <summary>

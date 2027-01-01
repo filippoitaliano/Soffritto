@@ -81,6 +81,14 @@ public interface IClipboard
 /// (protected database), or null if the schema may be changed. Reading migrations stays
 /// allowed (null: no lock).
 /// </param>
+/// <param name="ReadsGit">
+/// False for a part of a monorepo: the git state belongs to the clone and is read once, by the
+/// session of the entry that owns it.
+/// </param>
+/// <param name="LockRoot">
+/// The folder whose repository lock the actions take, when it is not the root (a part locks the
+/// clone it lives in).
+/// </param>
 public sealed record RepoSessionOptions(
     ProbeOptions Probe,
     bool ReadsMigrations,
@@ -92,4 +100,6 @@ public sealed record RepoSessionOptions(
     Func<string, PoolAssignment?>? PoolAssignmentOf = null,
     Func<string, string?>? DatabaseGuard = null,
     Func<DatabaseOfflineState?>? DatabaseOffline = null,
-    Func<string, string?>? SchemaLock = null);
+    Func<string, string?>? SchemaLock = null,
+    bool ReadsGit = true,
+    string? LockRoot = null);

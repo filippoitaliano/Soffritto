@@ -5,7 +5,7 @@ using Soffritto.Core.Env;
 namespace Soffritto.Core.Docker.Seed;
 
 /// <summary>
-/// "Align seed": restores the configured seed into a temporary container, applies the origin/dev
+/// "Align seed": restores the configured seed into a temporary container, applies the development branch's
 /// migrations from the seed worktree, shrinks it and saves it as a new file next to the
 /// configured one, with the date in its name; seed.path moves to the new file, the previous one stays.
 /// </summary>
@@ -18,26 +18,27 @@ public static partial class SeedAligner
     /// &lt;seed folder&gt;\&lt;base name&gt;-&lt;yyyyMMdd-HHmmss&gt;.bak, with the base name stripped of its
     /// extension and of any existing date suffix.
     /// </summary>
-    public static string TargetPathOf(string seedPath, DateTime now)
+    public static string TargetPathOf(string seedPath, DateTime now, string extension = ".bak")
     {
         var name = DateSuffix().Replace(Path.GetFileNameWithoutExtension(seedPath), string.Empty);
-        return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(seedPath))!, $"{name}-{now:yyyyMMdd-HHmmss}.bak");
+        return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(seedPath))!, $"{name}-{now:yyyyMMdd-HHmmss}{extension}");
     }
 
     /// <summary>
-    /// Aligns the seed to origin/dev and calls <paramref name="onNewSeedPath"/> with the new file after
+    /// Aligns the seed of <paramref name="backendId"/> to its development branch and calls <paramref name="onNewSeedPath"/> with the new file after
     /// writing it to seed.path. A failed migration leaves the seed as it is. Error or null.
     /// </summary>
-    public static async Task<string?> AlignAsync(AppConfiguration c, Action<string> onNewSeedPath, Action<string> log, CancellationToken ct = default)
+    public static async Task<string?> AlignAsync(AppConfiguration c, string backendId, Action<string> onNewSeedPath, Action<string> log, CancellationToken ct = default)
     {
-        if (c.PrimarySeed() is not { Seed: { } seed } backend)
+        if (c.SeedBackend(backendId) is not { Seed: { } seed } backend)
         {
-            return "no backend has a seed configured";
+            return $"{backendId} has no seed configured";
         }
 
-        if (backend.SourceClone is not { Length: > 0 } bare || !SourceCloneRepository.IsBare(bare))
+        var clone = c.CloneEntryOf(backend);
+        if (clone.SourceClone is not { Length: > 0 } bare || !SourceCloneRepository.IsBare(bare))
         {
-            return $"{backend.Id} has no source clone: \"Align seed\" applies the migrations of {GitConventions.RemoteDevelopmentBranch}";
+            return $"{backend.Id} has no source clone: \"Align seed\" applies the migrations of its development branch";
         }
 
         var (seedLock, lockError) = SeedLock.Acquire();
@@ -55,9 +56,9 @@ public static partial class SeedAligner
                 return fetchError;
             }
 
-            var slot = DockerSlot.Seed(c);
+            var slot = DockerSlot.Seed(c, backend);
             var entry = slot.Backend!;
-            if (await PrepareWorktreeAsync(bare, entry.Path, log, ct).ConfigureAwait(false) is { } worktreeError)
+            if (await PrepareWorktreeAsync(bare, entry.ClonePath, clone.RemoteDevBranch, log, ct).ConfigureAwait(false) is { } worktreeError)
             {
                 return worktreeError;
             }
@@ -65,20 +66,30 @@ public static partial class SeedAligner
             // The seed worktree points to the temporary container: the same connection goes to
             // --connection and to ConnectionStrings__<name> of the dotnet ef process.
             var target = entry.Repository.Env is { Target.Length: > 0 } env ? Path.Combine(entry.Path, env.Target) : null;
-            var resolution = EnvResolver.Resolve(c, entry, slot, poolUrls: null, targetIsNew: target is null || !File.Exists(target));
+            if (await PrivateFiles.AdoptAsync(c, log, ct).ConfigureAwait(false) is { } adoptError)
+            {
+                return adoptError;
+            }
+
+            var resolution = await EnvResolver.ResolveAsync(c, entry, slot, poolUrls: null, targetIsNew: target is null || !File.Exists(target), ct: ct).ConfigureAwait(false);
             foreach (var line in await EnvResolver.WriteLocalAsync(c, entry, resolution, ct).ConfigureAwait(false))
             {
                 log(line);
             }
 
-            var (bak, prepareError) = await SeedArchive.PrepareAsync(seed.Path, log, ct).ConfigureAwait(false);
-            if (bak is null)
+            // Without a seed file the alignment builds the first one: empty database plus every migration.
+            string? bak = null;
+            if (seed.Path.Length > 0)
             {
-                return prepareError;
+                (bak, var prepareError) = await SeedArchive.PrepareAsync(seed.Path, log, ct).ConfigureAwait(false);
+                if (bak is null)
+                {
+                    return prepareError;
+                }
             }
 
             started = true;
-            if (await provider.StartTemporaryAsync(c, log, ct).ConfigureAwait(false) is { } startError)
+            if (await provider.StartTemporaryAsync(seed, slot.DatabasePort, log, ct).ConfigureAwait(false) is { } startError)
             {
                 return startError;
             }
@@ -88,7 +99,10 @@ public static partial class SeedAligner
                 return readyError;
             }
 
-            if (await provider.RestoreAsync(DockerNames.SeedContainer, bak, slot.HostConnectionString, slot.DatabaseName, log, ct).ConfigureAwait(false) is { } restoreError)
+            var loaded = bak is null
+                ? await provider.CreateEmptyAsync(DockerNames.SeedContainer, slot.HostConnectionString, slot.DatabaseName, log, ct).ConfigureAwait(false)
+                : await provider.RestoreAsync(DockerNames.SeedContainer, bak, slot.HostConnectionString, slot.DatabaseName, log, ct).ConfigureAwait(false);
+            if (loaded is { } restoreError)
             {
                 return restoreError;
             }
@@ -111,7 +125,7 @@ public static partial class SeedAligner
                     return guard;
                 }
 
-                log($"{context.Name} migrations from {GitConventions.RemoteDevelopmentBranch}");
+                log($"{context.Name} migrations from {clone.RemoteDevBranch}");
                 var update = await MigrationApplier.UpdateDatabaseAsync(entry.Path, context, null, log, ct, slot.HostConnectionString, backend.ConnectionStringName).ConfigureAwait(false);
                 if (!update.Success)
                 {
@@ -125,13 +139,18 @@ public static partial class SeedAligner
                 return $"history of the aligned seed: {history.Error}";
             }
 
-            var (dev, devError) = await SeedMigrations.DevMigrationsAsync(backend, ct).ConfigureAwait(false);
+            var (dev, devError) = await SeedMigrations.DevMigrationsAsync(c, backend, ct).ConfigureAwait(false);
             if (dev is null)
             {
                 return devError;
             }
 
-            var newSeed = TargetPathOf(seed.Path, DateTime.Now);
+            var extension = seed.Kind == SeedKind.PostgreSql ? ".dump" : ".bak";
+            var newSeed = TargetPathOf(
+                seed.Path.Length > 0 ? seed.Path : Path.Combine(DockerDefaults.SeedsFolder(c.Root), $"{slot.DatabaseName}{extension}"),
+                DateTime.Now,
+                extension);
+            Directory.CreateDirectory(Path.GetDirectoryName(newSeed)!);
             if (await provider.BackupAsync(DockerNames.SeedContainer, slot.HostConnectionString, slot.DatabaseName, newSeed, log, ct).ConfigureAwait(false) is { } backupError)
             {
                 return backupError;
@@ -144,10 +163,9 @@ public static partial class SeedAligner
                 .Where(p => p.Last is not null)
                 .ToDictionary(p => p.Key, p => p.Last!, StringComparer.Ordinal);
             var unknown = applied.Where(id => !allKnown.Contains(id)).Order(StringComparer.Ordinal).ToList();
-            var devCommit = await SourceCloneRepository.RevParseAsync(bare, SeedMigrations.DevReference, ct).ConfigureAwait(false);
-            SeedInfo.Write(new SeedInfo(newSeed, await SeedInfo.HashAsync(newSeed, ct).ConfigureAwait(false), DateTimeOffset.Now, GitConventions.RemoteDevelopmentBranch, devCommit, last, unknown));
+            var devCommit = await SourceCloneRepository.RevParseAsync(bare, GitConventions.RemoteReference(clone.DevBranch), ct).ConfigureAwait(false);
+            SeedInfo.Write(new SeedInfo(newSeed, await SeedInfo.HashAsync(newSeed, ct).ConfigureAwait(false), DateTimeOffset.Now, clone.RemoteDevBranch, devCommit, last, unknown));
 
-            var backendId = backend.Id;
             var pathError = ConfigurationFiles.Update(
                 configuration =>
                 {
@@ -180,14 +198,19 @@ public static partial class SeedAligner
         }
     }
 
-    // The seed worktree, detached on origin/dev: created if missing, stopped if it has changes.
-    private static async Task<string?> PrepareWorktreeAsync(string bare, string worktree, Action<string> log, CancellationToken ct)
+    // The seed worktree, detached on the development branch: created if missing, stopped if it has changes.
+    private static async Task<string?> PrepareWorktreeAsync(string bare, string worktree, string dev, Action<string> log, CancellationToken ct)
     {
-        const string dev = GitConventions.RemoteDevelopmentBranch;
         if (!GitDirectory.Exists(worktree))
         {
             var add = await SourceCloneRepository.AddDetachedWorktreeAsync(bare, worktree, dev, log, ct).ConfigureAwait(false);
             return add.Success ? null : $"seed worktree not created: {add.GitError()}";
+        }
+
+        // The previous alignment left its env file here: git reports it as a change when the file is versioned.
+        if (await WorktreeWrites.RestoreAsync(worktree, log, ct).ConfigureAwait(false) is { } restoreError)
+        {
+            return $"seed worktree: {restoreError}";
         }
 
         var status = await GitStatusReader.ReadAsync(worktree, fetch: false, ct).ConfigureAwait(false);

@@ -129,6 +129,8 @@ public sealed class DevToolsController
                 StartConsole(location.Path, ConsoleServices.Marker("setup", key), setup, $"{setup} (setup) started")));
         }
 
+        tool.ExtraCommands = ExtraCommands(location);
+
         // Container cards go through compose before the switch on type: they have no
         // local services, and the backend branch would start Kestrel on the machine.
         if (vm.Docker?.Slot is { } slot && ServiceOf(slot, location) is { } service)
@@ -139,6 +141,7 @@ public sealed class DevToolsController
 
         var local = LocalServices.Of(location.Entry);
         tools.Local = local;
+
         switch (location.Settings)
         {
             case BackendConfiguration backend:
@@ -147,19 +150,10 @@ public sealed class DevToolsController
                 tool.StopCommand = new AsyncCommand(() => Run(() => Report(local.Stop(lastScan))));
                 break;
 
-            case FrontendConfiguration frontend:
+            case FrontendConfiguration:
                 tool.OpenCommand = new AsyncCommand(() => Run(() => OpenVisualStudioCode(location)));
                 tool.StartCommand = new AsyncCommand(() => Run(() => Report(local.Start())));
                 tool.StopCommand = new AsyncCommand(() => Run(() => Report(local.Stop(lastScan))));
-
-                if (ExtraCommand.Of(frontend) is { } extra)
-                {
-                    var word = ExtraCommand.Name(extra);
-                    tool.ExtraText = LaneTags.Capitalize(word);
-                    tool.ExtraToolTip = $"{extra} in a console";
-                    tool.ExtraCommand = new AsyncCommand(() => Run(() =>
-                        StartConsole(location.Path, ConsoleServices.Marker(word, key), RepositorySetup.CommandLine(frontend, extra, EnvironmentKind.Local), $"{extra} started")));
-                }
 
                 if (card.Preview is { } preview)
                 {
@@ -193,6 +187,12 @@ public sealed class DevToolsController
 
             default:
                 tool.OpenCommand = new AsyncCommand(() => Run(() => OpenVisualStudioCode(location)));
+                if (local.HasService)
+                {
+                    tool.StartCommand = new AsyncCommand(() => Run(() => Report(local.Start())));
+                    tool.StopCommand = new AsyncCommand(() => Run(() => Report(local.Stop(lastScan))));
+                }
+
                 break;
         }
 
@@ -200,18 +200,11 @@ public sealed class DevToolsController
     }
 
     // The card's compose service: the api for the primary backend, the web for the primary
-    // frontend; null for cards that stay local (app, generic, other repositories).
+    // frontend, its own for a generic repository with docker.service; null for cards that stay local.
     private static string? ServiceOf(Soffritto.Core.Docker.DockerSlot slot, RepoLocation location)
-    {
-        if (slot.Backend is { } backend && string.Equals(backend.Id, location.Id, StringComparison.OrdinalIgnoreCase))
-        {
-            return slot.ApiService;
-        }
-
-        return slot.Frontend is { } frontend && string.Equals(frontend.Id, location.Id, StringComparison.OrdinalIgnoreCase)
-            ? slot.WebService
+        => slot.Containerized.FirstOrDefault(e => string.Equals(e.Id, location.Id, StringComparison.OrdinalIgnoreCase)) is { } entry
+            ? slot.ServiceOf(entry)
             : null;
-    }
 
     private void WireContainer(RepoCardViewModel card, CardTools tools, Soffritto.Core.Docker.DockerSlot slot, string service)
     {
@@ -251,21 +244,6 @@ public sealed class DevToolsController
                     .ContinueWith(_ => Interlocked.Exchange(ref following[0], 0), TaskScheduler.Default);
             }
         };
-
-        // Dependencies installed in the worktree on first use also serve VS Code (imports, ESLint).
-        if (location.Settings is FrontendConfiguration frontend && ExtraCommand.Of(frontend) is { } extra)
-        {
-            var word = ExtraCommand.Name(extra);
-            tool.ExtraText = LaneTags.Capitalize(word);
-            tool.ExtraToolTip = RepositorySetup.Of(frontend) is { } setup && frontend.SetupMarker.Length > 0
-                ? $"{extra} in a console; without {frontend.SetupMarker} in the worktree, {setup} first"
-                : $"{extra} in a console";
-            tool.ExtraCommand = new AsyncCommand(() => Run(() => StartConsole(
-                location.Path,
-                ConsoleServices.Marker(word, location.Key),
-                RepositorySetup.CommandLine(frontend, extra, EnvironmentKind.Docker),
-                $"{extra} started")));
-        }
 
         if (card.Preview is { } preview)
         {
@@ -464,6 +442,17 @@ public sealed class DevToolsController
                             : "The bundler is already running: the app's stop button stops it");
                     break;
                 }
+
+                case GenericRepoConfiguration when local.HasService:
+                {
+                    var state = local.State(scan);
+                    tool.SetState(state, "service");
+                    tool.SetActions(
+                        canStart: state == ServiceState.Stopped,
+                        canStop: state != ServiceState.Stopped,
+                        startToolTip: $"{local.StartCommand} in a console");
+                    break;
+                }
             }
         }
 
@@ -499,7 +488,7 @@ public sealed class DevToolsController
         if (vm.Docker?.Slot is { } slot && lastDocker is { IsReachable: true } docker)
         {
             var containersUp = cards.Where(t => t.IsContainer).Select(t => t.Service)
-                .Append(slot.DatabaseService)
+                .Concat(slot.Services().Where(s => s.Kind != Soffritto.Core.Docker.SlotServiceKind.Http).Select(s => s.Name))
                 .All(service => ContainerOf(docker, slot, service)?.RunState == Soffritto.Core.Docker.ContainerRunState.Running);
             var containerStarted = containersUp;
             if (!containersUp)
@@ -517,7 +506,7 @@ public sealed class DevToolsController
                 }));
             }
 
-            if (slot.HasContainerizedFrontend && (!containersUp || DockerWatchConsole.StateOf(scan, slot) != ServiceState.Running))
+            if (slot.HasWebWatch && (!containersUp || DockerWatchConsole.StateOf(scan, slot) != ServiceState.Running))
             {
                 starts.Add(("watch", () =>
                 {
@@ -643,7 +632,7 @@ public sealed class DevToolsController
         var container = ContainerOf(docker, slot, tools.Service);
         var state = StateOf(container);
         var name = $"container {tools.Service}";
-        if (tools.IsWeb && state == ServiceState.Running && DockerWatchConsole.StateOf(scan, slot) != ServiceState.Running)
+        if (tools.IsWeb && slot.HasWebWatch && state == ServiceState.Running && DockerWatchConsole.StateOf(scan, slot) != ServiceState.Running)
         {
             const string watchOff = "container running, watch off: worktree changes do not reach the container; Start reopens it";
             tool.SetDescribedState(ServiceState.WindowOnly, watchOff);
@@ -706,6 +695,27 @@ public sealed class DevToolsController
     {
         Launch($"rundll32.exe url.dll,FileProtocolHandler {url.AbsoluteUri}", System.IO.Path.GetTempPath());
         Report($"{url.AbsoluteUri} opened in the browser");
+    }
+
+    // Every type can have them, container cards included: they run in the checkout. In a Docker worktree the
+    // setup runs first if the checkout lacks it, and what it installs also serves VS Code (imports, ESLint).
+    private List<ExtraCommandItem> ExtraCommands(RepoLocation location)
+    {
+        var settings = location.Settings;
+        var kind = location.Entry.Environment.Kind;
+        var preparation = kind == EnvironmentKind.Docker && RepositorySetup.Of(settings) is { } setup && settings.SetupMarker.Length > 0
+            ? $"; without {settings.SetupMarker} in the worktree, {setup} first"
+            : string.Empty;
+        return ExtraCommand.Of(settings)
+            .Select(extra => new ExtraCommandItem(
+                LaneTags.Capitalize(extra.Name),
+                $"{extra.Line} in a console{preparation}",
+                new AsyncCommand(() => Run(() => StartConsole(
+                    location.Path,
+                    ConsoleServices.Marker(extra.Name, location.Key),
+                    RepositorySetup.CommandLine(settings, extra.Line, kind),
+                    $"{extra.Line} started")))))
+            .ToList();
     }
 
     private void StartConsole(string workingDirectory, string marker, string command, string notice)

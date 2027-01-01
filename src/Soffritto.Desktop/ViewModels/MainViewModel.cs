@@ -442,7 +442,7 @@ public sealed class MainViewModel : ObservableObject
                 new($"project {slot.Project}", "compose", "containers and database volume"),
                 new("api and web images", "images"),
             };
-            removed.AddRange(slot.Repositories.Select(r => new ConfirmationRow(r.Path, "worktree", force ? "with --force" : "without --force")));
+            removed.AddRange(slot.Repositories.Where(r => !r.IsPart).Select(r => new ConfirmationRow(r.Path, "worktree", force ? "with --force" : "without --force")));
             removed.Add(new(slot.ComposeFolder, "slot", "with the env_files"));
             removed.Add(new("environment ports released", "pool"));
             removed.Add(new("environment note", "note"));
@@ -638,7 +638,7 @@ public sealed class MainViewModel : ObservableObject
         {
             try
             {
-                var apiProcesses = ActiveConfiguration.Current.Repositories.OfType<Soffritto.Core.Configuration.BackendConfiguration>().Select(b => b.ApiProcess).ToList();
+                var apiProcesses = LocalServices.ApiProcesses(ActiveConfiguration.Current.Repositories);
                 var scan = await Task.Run(() => ProcessTable.Read(apiProcesses), cancellationToken).ConfigureAwait(false);
 
                 // The containers of Docker environments: a docker ps read filtered on the data folder

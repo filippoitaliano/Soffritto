@@ -10,6 +10,12 @@ public sealed record RepoLocation(EnvironmentRepository Entry)
 
     public string Path => Entry.Path;
 
+    /// <summary>The clone the folder lives in: the folder itself, or for a part the clone of its owner.</summary>
+    public string ClonePath => Entry.ClonePath;
+
+    /// <summary>A part of a monorepo: a subfolder of another entry's clone, without a git state of its own.</summary>
+    public bool IsPart => Entry.IsPart;
+
     public string Id => Entry.Id;
 
     public bool IsPrimary => Entry.IsPrimary;

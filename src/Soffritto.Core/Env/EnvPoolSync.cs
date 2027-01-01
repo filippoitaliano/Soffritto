@@ -71,13 +71,15 @@ public static class EnvPoolSync
         IReadOnlyDictionary<string, string>? poolUrls = null)
     {
         var items = await PlanItemsAsync(c, number, scope, repository, ct, poolUrls).ConfigureAwait(false);
+        var clones = c.Environment(number) is { } environment ? c.RepositoriesOf(environment) : [];
         foreach (var file in items.GroupBy(i => i.Change.File, StringComparer.OrdinalIgnoreCase))
         {
             var written = file.Where(i => i.Change.Outcome == Written).ToList();
             if (written.Count > 0)
             {
                 var set = new EnvSet(written.Select(i => new EnvVariable(i.Change.Name, i.Change.NewValue!, EnvClass.Slot, "pool")));
-                EnvAdapters.For(written[0].Adapter).Write(file.Key, set, new EnvWriteOptions());
+                var clone = clones.First(e => string.Equals(e.Id, written[0].Change.Repository, StringComparison.OrdinalIgnoreCase)).ClonePath;
+                await WorktreeWrites.RunAsync(clone, file.Key, () => EnvAdapters.For(written[0].Adapter).Write(file.Key, set, new EnvWriteOptions()), ct).ConfigureAwait(false);
             }
         }
 
@@ -95,13 +97,14 @@ public static class EnvPoolSync
         }
 
         // The dev server reads the env only at startup: every rewritten variable calls for a restart, and
-        // the frontend's extra command, if any, reads the same file.
+        // the frontend's extra commands, if any, read the same file.
         foreach (var frontend in items.Where(i => i.Type == RepositoryType.Frontend && i.Change.Outcome == Written).GroupBy(i => i.Change.Repository, StringComparer.OrdinalIgnoreCase))
         {
             var names = string.Join(", ", frontend.Select(i => i.Change.Name).Distinct(StringComparer.OrdinalIgnoreCase));
-            var extra = c.Repository(frontend.Key) is FrontendConfiguration { ExtraCommand.Length: > 0 } configured
-                ? $" (and {configured.ExtraCommand} reads the new values)"
-                : string.Empty;
+            var commands = c.Repository(frontend.Key) is FrontendConfiguration configured ? ExtraCommand.Of(configured) : [];
+            var extra = commands.Count == 0
+                ? string.Empty
+                : $" (and {string.Join(", ", commands.Select(e => e.Line))} {(commands.Count == 1 ? "reads" : "read")} the new values)";
             log($"restart the {frontend.Key} dev server so it reads {names}{extra}");
         }
 
@@ -172,7 +175,7 @@ public static class EnvPoolSync
             }
 
             var current = EnvAdapters.For(env.Adapter).Read(target);
-            var resolved = slot is null ? null : EnvResolver.Resolve(c, entry, slot, poolUrls, targetIsNew: false).Local;
+            var resolved = slot is null ? null : (await EnvResolver.ResolveAsync(c, entry, slot, poolUrls, targetIsNew: false, ct: ct).ConfigureAwait(false)).Local;
             foreach (var variable in chosen)
             {
                 var (value, missing) = resolved is not null

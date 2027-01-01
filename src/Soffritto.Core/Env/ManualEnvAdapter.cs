@@ -7,7 +7,7 @@ public sealed class ManualEnvAdapter : IEnvAdapter
 {
     public EnvAdapterKind Kind => EnvAdapterKind.Manual;
 
-    public EnvSet Read(string path) => new();
+    public EnvSet Parse(string text, string origin) => new();
 
     public void Write(string path, EnvSet set, EnvWriteOptions options)
     {

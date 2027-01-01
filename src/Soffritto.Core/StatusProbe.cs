@@ -128,14 +128,7 @@ public static class StatusProbe
     // Server and database from the connection string, without connecting: the card shows them anyway.
     private static HistoryReadResult OfflineHistory(string connectionString)
     {
-        try
-        {
-            var builder = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString);
-            return new HistoryReadResult([], builder.DataSource, builder.InitialCatalog, null);
-        }
-        catch (Exception)
-        {
-            return new HistoryReadResult([], null, null, null);
-        }
+        var (server, database) = MigrationsHistoryReader.Describe(connectionString);
+        return new HistoryReadResult([], server, database, null);
     }
 }

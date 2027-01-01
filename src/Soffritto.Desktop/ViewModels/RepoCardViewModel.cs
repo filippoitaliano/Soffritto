@@ -41,6 +41,13 @@ public sealed class RepoCardViewModel : ObservableObject
         Location = location;
         repoLine = location.FolderName;
         repoToolTip = location.Path;
+
+        // A part shares its owner's clone: branch, pull and fetch are on the owner's card.
+        if (location.IsPart)
+        {
+            gitActionsVisibility = "Collapsed";
+            repoDetail = $"part of {location.Settings.PartOf} · {location.Settings.PartPath}";
+        }
     }
 
     public RepoLocation Location { get; }
@@ -64,6 +71,8 @@ public sealed class RepoCardViewModel : ObservableObject
     public string Clone => Location.FolderName;
 
     public string Path => Location.Path;
+
+    public bool IsPart => Location.IsPart;
 
     public BranchPickerViewModel BranchPicker { get; } = new();
 
@@ -269,7 +278,7 @@ public sealed class RepoCardViewModel : ObservableObject
     }
 
     // From the lifecycle record alone, not from the folders: another process may be mid-step, and the
-    // record lists the folders whose step is over.
+    // record lists the folders whose step is over. A part follows the worktree it lives in.
     private string StageOf(Soffritto.Core.Docker.LifecycleView lifecycle)
     {
         var destroying = lifecycle.Phase == Soffritto.Core.Docker.LifecyclePhase.Destroying;
@@ -283,7 +292,7 @@ public sealed class RepoCardViewModel : ObservableObject
 
     private bool SamePath(string? other) => other is not null && string.Equals(
         System.IO.Path.TrimEndingDirectorySeparator(other),
-        System.IO.Path.TrimEndingDirectorySeparator(Path),
+        System.IO.Path.TrimEndingDirectorySeparator(Location.ClonePath),
         StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The git read failed on an existing folder (<paramref name="error"/>), or succeeded (null).</summary>

@@ -3,7 +3,7 @@ using Soffritto.Core.Configuration;
 
 namespace Soffritto.Core.Docker.Seed;
 
-/// <summary>The seed file ready for restore: a .bak as is, a .7z extracted once into a cache.</summary>
+/// <summary>The seed file ready for restore: a .bak, .dump or .sql as is, a .7z extracted once into a cache.</summary>
 public static class SeedArchive
 {
     public static string CacheFolder => Path.Combine(ConfigurationFiles.DataFolder, "docker", "seed-cache");
@@ -20,14 +20,14 @@ public static class SeedArchive
         }
 
         var extension = Path.GetExtension(path);
-        if (extension.Equals(".bak", StringComparison.OrdinalIgnoreCase))
+        if (extension is { } e && (e.Equals(".bak", StringComparison.OrdinalIgnoreCase) || e.Equals(".dump", StringComparison.OrdinalIgnoreCase) || e.Equals(".sql", StringComparison.OrdinalIgnoreCase)))
         {
             return (path, null);
         }
 
         if (!extension.Equals(".7z", StringComparison.OrdinalIgnoreCase))
         {
-            return (null, $"seed extension {extension} is not supported: use .bak or .7z");
+            return (null, $"seed extension {extension} is not supported: use .bak, .7z, .dump or .sql");
         }
 
         string sha;

@@ -12,16 +12,11 @@ public sealed class AppSettingsEnvAdapter : IEnvAdapter
 {
     public EnvAdapterKind Kind => EnvAdapterKind.AppSettings;
 
-    public EnvSet Read(string path)
+    public EnvSet Parse(string text, string origin)
     {
         var set = new EnvSet();
-        if (!File.Exists(path))
-        {
-            return set;
-        }
-
-        using var document = JsonDocument.Parse(File.ReadAllText(path), JsonSettingsFiles.Options);
-        Flatten(document.RootElement, string.Empty, set, path);
+        using var document = JsonDocument.Parse(text.TrimStart('\uFEFF'), JsonSettingsFiles.Options);
+        Flatten(document.RootElement, string.Empty, set, origin);
         return set;
     }
 

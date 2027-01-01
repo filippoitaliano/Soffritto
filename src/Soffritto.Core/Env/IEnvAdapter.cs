@@ -10,8 +10,11 @@ public interface IEnvAdapter
 {
     EnvAdapterKind Kind { get; }
 
+    /// <summary>The variables of a text in this format, as constants with <paramref name="origin"/> as their source.</summary>
+    EnvSet Parse(string text, string origin);
+
     /// <summary>The file's variables as constants with the file as their source; empty if the file does not exist.</summary>
-    EnvSet Read(string path);
+    EnvSet Read(string path) => File.Exists(path) ? Parse(File.ReadAllText(path), path) : new EnvSet();
 
     /// <summary>Writes the set's variables: lines and keys of other variables stay as they are.</summary>
     void Write(string path, EnvSet set, EnvWriteOptions options);

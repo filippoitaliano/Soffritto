@@ -101,6 +101,30 @@ public static class ConsoleServices
     public static bool Under(string text, string folder)
         => text.Contains(folder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// The processes that descend from the consoles marked <paramref name="marker"/>, following the
+    /// parents through the snapshot (consoles and node are always in it, and so are the configured
+    /// executables): a parent missing from the snapshot ends the chain.
+    /// </summary>
+    public static HashSet<int> UnderConsole(IReadOnlyList<ProcessRow> scan, string marker)
+    {
+        var children = scan.Where(p => p.ParentProcessId > 0).ToLookup(p => p.ParentProcessId);
+        var result = new HashSet<int>();
+        var pending = new Queue<int>(scan.Where(p => IsConsole(p, marker)).Select(p => p.ProcessId));
+        while (pending.TryDequeue(out var parent))
+        {
+            foreach (var child in children[parent])
+            {
+                if (result.Add(child.ProcessId))
+                {
+                    pending.Enqueue(child.ProcessId);
+                }
+            }
+        }
+
+        return result;
+    }
+
     private static bool IsConsole(ProcessRow p, string marker)
         => Is(p, "cmd.exe") && p.CommandLine.Contains(marker + " ", StringComparison.OrdinalIgnoreCase);
 }

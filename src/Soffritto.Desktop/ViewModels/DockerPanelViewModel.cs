@@ -5,27 +5,35 @@ using Soffritto.Core;
 using Soffritto.Core.Configuration;
 using Soffritto.Core.Docker;
 using Soffritto.Core.Docker.Seed;
+using Soffritto.Core.Env;
 using Soffritto.Desktop.Infrastructure;
 using Soffritto.Presentation;
 
 namespace Soffritto.Desktop.ViewModels;
 
 /// <summary>
-/// The global Docker actions: creating an environment (the “+” panel in the header), the seed
-/// and the dev migrations it lacks, “Align seed”, Docker disk space and the log (the setup's
+/// The global Docker actions: creating an environment (the “+” panel in the header), the seed of
+/// every backend and the migrations it lacks, “Align seed”, Docker disk space and the log (the setup's
 /// “Docker” tab), the tunnel pool (the setup's “Tunnels” tab).
 /// </summary>
 public sealed class DockerPanelViewModel : ObservableObject
 {
     private const int MaxLogLines = 300;
-    private const string BackendRequired = "a backend with a compose file is required: api, web and database start from the backend repository's compose";
+    private const string BackendRequired = "a compose file is required: include the backend, or a repository with its own compose file (docker.compose)";
+
+    // Included by default: backend and frontend, and the repositories that bring their own compose file or container.
+    internal static bool DockerByDefault(RepositoryConfiguration repository)
+        => repository.Type is RepositoryType.Backend or RepositoryType.Frontend
+            || AppConfiguration.IsGenericService(repository)
+            || repository.Docker?.Compose is { Length: > 0 };
+
+    internal static bool HasComposeOf(RepositoryConfiguration repository)
+        => (repository.Type == RepositoryType.Backend && repository.DockerCompose.Length > 0) || repository.Docker?.Compose is { Length: > 0 };
     private static readonly TimeSpan MissingInterval = TimeSpan.FromMinutes(30);
 
     private readonly CancellationToken lifetime;
     private readonly List<string> logLines = [];
     private bool isWorking;
-    private string seedText = "seed: not read";
-    private string missingText = string.Empty;
     private string missingBadge = string.Empty;
     private string poolText = string.Empty;
 
@@ -44,7 +52,7 @@ public sealed class DockerPanelViewModel : ObservableObject
         this.lifetime = lifetime;
         this.addColumn = addColumn;
         this.refreshColumn = refreshColumn;
-        AlignCommand = new AsyncCommand(AlignAsync);
+        AlignAllCommand = new AsyncCommand(AlignAllAsync);
         RefreshCommand = new AsyncCommand(RefreshMaintenanceAsync);
         RefreshCreateCommand = new AsyncCommand(OpenCreateAsync);
         CreateCommand = new AsyncCommand(CreateAsync);
@@ -223,6 +231,11 @@ public sealed class DockerPanelViewModel : ObservableObject
     /// <summary>Why “Create” is disabled; empty when creation is possible.</summary>
     public string CreateBlockReason => BlockReason() ?? string.Empty;
 
+    /// <summary>The private files the ticked repositories lack: the environment is created all the same, but it may not work.</summary>
+    public string CreateWarning => string.Join(Environment.NewLine, CreateRows.Where(r => r.Include && r.MissingFilesText.Length > 0).Select(r => r.MissingFilesText));
+
+    public string CreateWarningVisibility => CreateWarning.Length == 0 ? "Collapsed" : "Visible";
+
     public bool CanCreate => BlockReason() is null && IsIdle;
 
     public ICommand CreateCommand { get; }
@@ -243,11 +256,14 @@ public sealed class DockerPanelViewModel : ObservableObject
 
     public bool IsIdle => !isWorking;
 
-    public string SeedText { get => seedText; private set => SetProperty(ref seedText, value); }
+    /// <summary>One row per backend with a seed, in catalog order.</summary>
+    public ObservableCollection<SeedRowViewModel> Seeds { get; } = [];
 
-    public string MissingText { get => missingText; private set => SetProperty(ref missingText, value); }
+    public string NoSeedsVisibility => Seeds.Count == 0 ? "Visible" : "Collapsed";
 
-    /// <summary>The number of dev migrations the seed lacks, for the “Setup” button badge; empty when zero.</summary>
+    public string AlignAllVisibility => Seeds.Count > 1 ? "Visible" : "Collapsed";
+
+    /// <summary>The migrations of the development branches the seeds lack, all seeds together, for the “Setup” button badge; empty when zero.</summary>
     public string MissingBadge { get => missingBadge; private set => SetProperty(ref missingBadge, value); }
 
     public string Log => string.Join(Environment.NewLine, logLines);
@@ -256,9 +272,10 @@ public sealed class DockerPanelViewModel : ObservableObject
 
     public ObservableCollection<PoolTunnelRowViewModel> PoolTunnels { get; } = [];
 
-    public ICommand AlignCommand { get; }
+    /// <summary>“Align all”: one after the other, the seeds that lack migrations or were never verified.</summary>
+    public ICommand AlignAllCommand { get; }
 
-    /// <summary>Reads the seed (with fetch) and Docker disk space again: the button of the setup's “Docker” tab.</summary>
+    /// <summary>Reads the seeds (with fetch) and Docker disk space again: the button of the setup's “Docker” tab.</summary>
     public ICommand RefreshCommand { get; }
 
     /// <summary>Reads the suggested number and branches of the creation panel again.</summary>
@@ -273,8 +290,24 @@ public sealed class DockerPanelViewModel : ObservableObject
     /// <summary>The badge at startup and every 30 minutes, without fetch: fetching happens when the setup's “Docker” tab opens.</summary>
     public void Start()
     {
+        _ = AdoptPrivateFilesAsync();
         _ = RefreshMissingPeriodicallyAsync();
         _ = RenewPoolAsync();
+    }
+
+    // Right after the update that introduced the folders, before anyone changes the local clones it copies from.
+    private async Task AdoptPrivateFilesAsync()
+    {
+        try
+        {
+            if (await Task.Run(() => PrivateFiles.AdoptAsync(ActiveConfiguration.Current, AppendLog, lifetime), lifetime).ConfigureAwait(false) is { } error)
+            {
+                AppendLog(error);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     /// <summary>When the creation panel opens: suggested number and source clone branches.</summary>
@@ -412,6 +445,8 @@ public sealed class DockerPanelViewModel : ObservableObject
 
     private void OnCreateChanged()
     {
+        OnPropertyChanged(nameof(CreateWarning));
+        OnPropertyChanged(nameof(CreateWarningVisibility));
         OnPropertyChanged(nameof(CreateBlockReason));
         OnPropertyChanged(nameof(CanCreate));
     }
@@ -429,12 +464,12 @@ public sealed class DockerPanelViewModel : ObservableObject
         }
 
         var included = CreateRows.Where(r => r.Include).ToList();
-        if (!included.Any(r => r.Type == RepositoryType.Backend && r.HasCompose))
+        if (!included.Any(r => r.HasCompose))
         {
             return BackendRequired;
         }
 
-        return included.FirstOrDefault(r => r.BranchName.Length == 0) is { } empty
+        return included.FirstOrDefault(r => !r.IsPart && r.BranchName.Length == 0) is { } empty
             ? $"branch missing for {empty.Id}"
             : null;
     }
@@ -449,20 +484,23 @@ public sealed class DockerPanelViewModel : ObservableObject
             var rows = new List<CreateRepositoryRowViewModel>();
             foreach (var repository in configuration.Repositories)
             {
-                var sourceClone = repository.SourceClone is { Length: > 0 } clone && Directory.Exists(clone) ? clone : null;
+                // A part lives in its owner's worktree: it can join when the owner can, without a branch of its own.
+                var cloneOwner = configuration.OwnerOf(repository) ?? repository;
+                var sourceClone = cloneOwner.SourceClone is { Length: > 0 } clone && Directory.Exists(clone) ? clone : null;
                 var branches = new List<string>();
-                if (sourceClone is not null)
+                if (sourceClone is not null && !repository.IsPart)
                 {
                     var remote = await SourceCloneRepository.RemoteBranchesAsync(sourceClone, lifetime).ConfigureAwait(false) ?? [];
                     var held = await SourceCloneRepository.WorktreeBranchesAsync(sourceClone, lifetime).ConfigureAwait(false) ?? new Dictionary<string, string>();
                     branches = remote
-                        .OrderBy(b => b == GitConventions.DevelopmentBranch ? 0 : 1)
+                        .OrderBy(b => b == repository.DevBranch ? 0 : 1)
                         .ThenBy(b => b, StringComparer.OrdinalIgnoreCase)
                         .Select(b => held.TryGetValue(b, out var path) ? $"{b} ({HolderOf(configuration, path)})" : b)
                         .ToList();
                 }
 
-                rows.Add(new CreateRepositoryRowViewModel(repository, sourceClone is not null, branches, remote: branches.Select(CreateRepositoryRowViewModel.NameOf).ToHashSet(StringComparer.Ordinal), OnCreateChanged));
+                var warning = PrivateFiles.Warning(configuration, repository, await PrivateFiles.MissingAsync(configuration, repository, lifetime).ConfigureAwait(false)) ?? string.Empty;
+                rows.Add(new CreateRepositoryRowViewModel(repository, sourceClone is not null, warning, branches, remote: branches.Select(CreateRepositoryRowViewModel.NameOf).ToHashSet(StringComparer.Ordinal), OnCreateChanged));
             }
 
             var used = configuration.Environments.Select(e => e.Number).ToHashSet();
@@ -526,11 +564,11 @@ public sealed class DockerPanelViewModel : ObservableObject
         }
 
         var included = CreateRows.Where(r => r.Include).ToList();
-        var missing = included.Where(r => !r.BranchExists).Select(r => new ConfirmationRow(r.BranchName, r.Id)).ToList();
+        var missing = included.Where(r => !r.IsPart && !r.BranchExists).Select(r => new ConfirmationRow(r.BranchName, r.Id, $"from {r.BaseBranch}")).ToList();
         if (missing.Count > 0 && !await prompt.ConfirmAsync(
                 new Confirmation(
                     $"Create environment {number} with new branches",
-                    $"These branches do not exist on origin: they are created from {GitConventions.RemoteDevelopmentBranch} when the environment is created.",
+                    "These branches do not exist on origin: each one is created from its repository's development branch when the environment is created.",
                     [new("New branches", missing)],
                     "Create environment"),
                 lifetime).ConfigureAwait(true))
@@ -541,7 +579,7 @@ public sealed class DockerPanelViewModel : ObservableObject
         var request = new DockerCreateRequest(
             number,
             included.ToDictionary(r => r.Id, r => r.BranchName, StringComparer.OrdinalIgnoreCase),
-            AssignPool ? included.Where(r => r.Type is RepositoryType.Backend or RepositoryType.Frontend).Select(r => r.Id).ToList() : null,
+            AssignPool ? included.Where(r => r.Type is RepositoryType.Backend or RepositoryType.Frontend || r.IsGenericService).Select(r => r.Id).ToList() : null,
             RestartPoolHost);
 
         IsWorking = true;
@@ -563,7 +601,7 @@ public sealed class DockerPanelViewModel : ObservableObject
     /// <summary>
     /// “Open in → New Docker environment” from the PR panel: creates an environment on the first free number
     /// with the <paramref name="targets"/> repositories (by name on the server) on their branches, plus
-    /// backend and frontend without a target on <see cref="GitConventions.DevelopmentBranch"/>, with
+    /// backend and frontend without a target on their development branch, with
     /// backend and frontend pool ports if the pool has a free tunnel. It first fetches the targets' source clones: a branch that origin does not
     /// have is rejected instead of being created from the development branch. Returns the outcome to show.
     /// </summary>
@@ -583,7 +621,7 @@ public sealed class DockerPanelViewModel : ObservableObject
 
         var branches = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var requested = new List<RepositoryConfiguration>();
-        foreach (var repository in configuration.Repositories)
+        foreach (var repository in configuration.Repositories.Where(r => !r.IsPart))
         {
             var hasSourceClone = repository.SourceClone is { Length: > 0 } clone && Directory.Exists(clone);
             var branch = targets
@@ -600,19 +638,28 @@ public sealed class DockerPanelViewModel : ObservableObject
                 branches[repository.Id] = branch;
                 requested.Add(repository);
             }
-            else if (hasSourceClone && repository.Type is RepositoryType.Backend or RepositoryType.Frontend)
+            else if (hasSourceClone && DockerByDefault(repository))
             {
-                branches[repository.Id] = GitConventions.DevelopmentBranch;
+                branches[repository.Id] = repository.DevBranch;
             }
         }
 
-        if (!configuration.Repositories.Any(r => branches.ContainsKey(r.Id) && r.Type == RepositoryType.Backend && r.DockerCompose.Length > 0))
+        // The backend and frontend parts of an included clone come along: they live in its worktree.
+        foreach (var part in configuration.Repositories.Where(r => r.IsPart && DockerByDefault(r)))
+        {
+            if (configuration.OwnerOf(part) is { } owner && branches.ContainsKey(owner.Id))
+            {
+                branches[part.Id] = string.Empty;
+            }
+        }
+
+        if (!configuration.Repositories.Any(r => branches.ContainsKey(r.Id) && HasComposeOf(r)))
         {
             return ActionOutcome.Failed($"{subject}: {BackendRequired}");
         }
 
         var pool = configuration.Repositories
-            .Where(r => branches.ContainsKey(r.Id) && r.Type is RepositoryType.Backend or RepositoryType.Frontend)
+            .Where(r => branches.ContainsKey(r.Id) && (r.Type is RepositoryType.Backend or RepositoryType.Frontend || AppConfiguration.IsPublishedGenericService(r)))
             .Select(r => r.Id)
             .ToList();
 
@@ -763,53 +810,113 @@ public sealed class DockerPanelViewModel : ObservableObject
 
     private async Task RefreshSeedAsync(bool fetch)
     {
-        try
+        var configuration = ActiveConfiguration.Current;
+        var backends = configuration.SeedBackends();
+        UiThread.Run(() => ShowSeeds(backends));
+        foreach (var backend in backends)
         {
-            var configuration = ActiveConfiguration.Current;
-            var seed = configuration.PrimarySeed()?.Seed;
-            var seedLine = seed is null || seed.Path.Length == 0 ? "seed: not configured in the backend card" : $"seed: {seed.Path}";
-            var (missing, error) = await SeedMigrations.MissingOnDevAsync(configuration, fetch, lifetime).ConfigureAwait(false);
-            var total = missing?.Values.Sum(m => m.Count) ?? 0;
-            var detail = missing is null
-                ? error ?? "missing migrations not read"
-                : total == 0
-                    ? $"0 migrations missing compared to {GitConventions.RemoteDevelopmentBranch}"
-                    : $"{total} migrations missing compared to {GitConventions.RemoteDevelopmentBranch}: {string.Join(", ", missing.Where(m => m.Value.Count > 0).Select(m => $"{m.Key} {m.Value.Count}"))}";
+            int? count = null;
+            string detail;
+            if (configuration.CloneEntryOf(backend).SourceClone is { Length: > 0 } bare && !SourceCloneRepository.IsBare(bare))
+            {
+                UiThread.Run(() => SeedRow(backend.Id)?.Show(backend, null, "No source clone yet: Save creates it"));
+                continue;
+            }
+
+            try
+            {
+                var (missing, error) = await SeedMigrations.MissingOnDevAsync(configuration, backend, fetch, lifetime).ConfigureAwait(false);
+                count = missing?.Values.Sum(m => m.Count);
+                var branch = configuration.CloneEntryOf(backend).RemoteDevBranch;
+                detail = count switch
+                {
+                    null => error ?? "Missing migrations not read",
+                    0 => $"Up to date with {branch}",
+                    _ => $"{count} migrations missing compared to {branch}: {string.Join(", ", missing!.Where(m => m.Value.Count > 0).Select(m => $"{m.Key} {m.Value.Count}"))}",
+                };
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                detail = $"Missing migrations not read: {ex.Message}";
+            }
+
             UiThread.Run(() =>
             {
-                SeedText = seedLine;
-                MissingText = detail;
-                MissingBadge = total > 0 ? total.ToString() : string.Empty;
+                if (SeedRow(backend.Id) is { } row)
+                {
+                    row.Show(backend, count, detail);
+                    var total = Seeds.Sum(s => s.Missing ?? 0);
+                    MissingBadge = total > 0 ? total.ToString() : string.Empty;
+                }
             });
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            UiThread.Run(() => MissingText = $"missing migrations not read: {ex.Message}");
         }
     }
 
-    private async Task AlignAsync()
+    // Rows stay the same objects while the catalog has the same seeds: the outcome of a verification stays on screen.
+    private void ShowSeeds(IReadOnlyList<BackendConfiguration> backends)
     {
-        if (IsWorking)
+        if (!Seeds.Select(s => s.Id).SequenceEqual(backends.Select(b => b.Id), StringComparer.OrdinalIgnoreCase))
+        {
+            Seeds.Clear();
+            foreach (var backend in backends)
+            {
+                var id = backend.Id;
+                Seeds.Add(new SeedRowViewModel(backend, new AsyncCommand(() => AlignAsync([id])), new AsyncCommand(() => VerifyAsync(id))));
+            }
+
+            OnPropertyChanged(nameof(NoSeedsVisibility));
+            OnPropertyChanged(nameof(AlignAllVisibility));
+        }
+
+        if (Seeds.Count == 0)
+        {
+            MissingBadge = string.Empty;
+        }
+    }
+
+    private SeedRowViewModel? SeedRow(string id) => Seeds.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase));
+
+    private Task AlignAllAsync()
+    {
+        var ids = Seeds.Where(s => s.Missing != 0).Select(s => s.Id).ToList();
+        if (ids.Count == 0)
+        {
+            AppendLog("Align all: no seed lacks migrations");
+        }
+
+        return AlignAsync(ids);
+    }
+
+    // One at a time: every alignment uses the same temporary container. A failure does not stop the next seed.
+    private async Task AlignAsync(IReadOnlyList<string> ids)
+    {
+        if (IsWorking || ids.Count == 0)
         {
             return;
         }
 
         UiThread.Run(() => IsWorking = true);
-        AppendLog("Align seed: starting");
         try
         {
-            var error = await Task.Run(
-                () => SeedAligner.AlignAsync(ActiveConfiguration.Current, OnNewSeedPath, AppendLog, lifetime),
-                lifetime).ConfigureAwait(false);
-            AppendLog(error is null ? "Align seed: done" : $"Align seed failed: {error}");
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            AppendLog($"Align seed failed: {ex.Message}");
+            foreach (var id in ids)
+            {
+                AppendLog($"Align seed of {id}: starting");
+                try
+                {
+                    var error = await Task.Run(
+                        () => SeedAligner.AlignAsync(ActiveConfiguration.Current, id, path => OnNewSeedPath(id, path), AppendLog, lifetime),
+                        lifetime).ConfigureAwait(false);
+                    AppendLog(error is null ? $"Align seed of {id}: done" : $"Align seed of {id} failed: {error}");
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    AppendLog($"Align seed of {id} failed: {ex.Message}");
+                }
+            }
         }
         finally
         {
@@ -819,11 +926,41 @@ public sealed class DockerPanelViewModel : ObservableObject
         await RefreshSeedAsync(fetch: true).ConfigureAwait(false);
     }
 
+    // The saved configuration, unlike the button of the backend card, which works on the fields shown there.
+    private async Task VerifyAsync(string id)
+    {
+        if (IsWorking)
+        {
+            return;
+        }
+
+        void Say(string text) => UiThread.Run(() => SeedRow(id)?.VerifyText = text);
+        UiThread.Run(() => IsWorking = true);
+        Say("Verify seed: starting…");
+        try
+        {
+            var result = await Task.Run(
+                () => SeedVerifier.VerifyAsync(ActiveConfiguration.Current, id, line => Say($"Verify seed: {line}"), lifetime),
+                lifetime).ConfigureAwait(false);
+            Say(SetupViewModel.Describe(result));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Say($"Seed verification failed: {ex.Message}");
+        }
+        finally
+        {
+            UiThread.Run(() => IsWorking = false);
+        }
+
+        await RefreshSeedAsync(fetch: false).ConfigureAwait(false);
+    }
+
     // The aligner has already written seed.path to config.json: the in-memory configuration follows it,
     // so environments created afterwards restore the new seed without a restart.
-    private void OnNewSeedPath(string path) => UiThread.Run(() =>
+    private void OnNewSeedPath(string id, string path) => UiThread.Run(() =>
     {
-        if (ActiveConfiguration.Current.PrimarySeed() is { Seed: { } seed } backend)
+        if (ActiveConfiguration.Current.SeedBackend(id) is { Seed: { } seed } backend)
         {
             seed.Path = path;
             SeedPathChanged?.Invoke(backend.Id, path);
@@ -1009,21 +1146,35 @@ public sealed class CreateRepositoryRowViewModel : ObservableObject
     private bool include;
     private string branch;
 
-    public CreateRepositoryRowViewModel(RepositoryConfiguration repository, bool hasSourceClone, IReadOnlyList<string> branches, IReadOnlySet<string> remote, Action changed)
+    public CreateRepositoryRowViewModel(RepositoryConfiguration repository, bool hasSourceClone, string missingFilesText, IReadOnlyList<string> branches, IReadOnlySet<string> remote, Action changed)
     {
         Id = repository.Id;
         Type = repository.Type;
+        IsPart = repository.IsPart;
         IsEnabled = hasSourceClone;
-        HasCompose = repository.Type == RepositoryType.Backend && repository.DockerCompose.Length > 0;
+        MissingFilesText = missingFilesText;
+        HasCompose = DockerPanelViewModel.HasComposeOf(repository);
+        IsGenericService = AppConfiguration.IsPublishedGenericService(repository);
         Branches = branches;
         this.remote = remote;
         this.changed = changed;
-        include = hasSourceClone && repository.Type is RepositoryType.Backend or RepositoryType.Frontend;
-        branch = hasSourceClone ? GitConventions.DevelopmentBranch : string.Empty;
-        ToolTip = hasSourceClone
-            ? $"{Id}: worktree from the source clone {repository.SourceClone}"
-            : $"{Id}: without a source clone in the setup it cannot join a Docker environment";
+        include = hasSourceClone && DockerPanelViewModel.DockerByDefault(repository);
+        branch = hasSourceClone && !IsPart ? repository.DevBranch : string.Empty;
+        BaseBranch = repository.RemoteDevBranch;
+        ToolTip = IsPart
+            ? hasSourceClone
+                ? $"{Id}: part of {repository.PartOf}, in its worktree, on its branch"
+                : $"{Id}: part of {repository.PartOf}, which has no source clone in the setup"
+            : hasSourceClone
+                ? $"{Id}: worktree from the source clone {repository.SourceClone}"
+                : $"{Id}: without a source clone in the setup it cannot join a Docker environment";
     }
+
+    /// <summary>A part of another entry's clone: it has no branch of its own.</summary>
+    public bool IsPart { get; }
+
+    /// <summary>The branch drop-down: for an included repository that has its own worktree.</summary>
+    public bool BranchEnabled => Include && !IsPart;
 
     public string Id { get; }
 
@@ -1032,6 +1183,11 @@ public sealed class CreateRepositoryRowViewModel : ObservableObject
     public bool IsEnabled { get; }
 
     public bool HasCompose { get; }
+
+    /// <summary>The declared files that neither git nor the repository's folder of private files has; empty if none.</summary>
+    public string MissingFilesText { get; }
+
+    public bool IsGenericService { get; }
 
     public string ToolTip { get; }
 
@@ -1045,12 +1201,13 @@ public sealed class CreateRepositoryRowViewModel : ObservableObject
         {
             if (SetProperty(ref include, value && IsEnabled))
             {
+                OnPropertyChanged(nameof(BranchEnabled));
                 changed();
             }
         }
     }
 
-    /// <summary>The drop-down text, possibly typed by hand (a new branch is created from origin/dev).</summary>
+    /// <summary>The drop-down text, possibly typed by hand (a new branch is created from <see cref="BaseBranch"/>).</summary>
     public string Branch
     {
         get => branch;
@@ -1064,6 +1221,9 @@ public sealed class CreateRepositoryRowViewModel : ObservableObject
     }
 
     public string BranchName => NameOf(branch);
+
+    /// <summary>Where a branch that is not on origin starts from: the repository's development branch.</summary>
+    public string BaseBranch { get; }
 
     public bool BranchExists => remote.Contains(BranchName);
 

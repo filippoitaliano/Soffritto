@@ -29,6 +29,10 @@ public sealed partial class SetupViewModel : ObservableObject
     // The seed.path values of config.json that the fields started from: the opening ones, those of every
     // Save and those "Align seed" put in an untouched field. They tell whether the user changed a path.
     private readonly Dictionary<string, string> openedSeedPaths = new(StringComparer.OrdinalIgnoreCase);
+
+    // What config.json held when the setup last read or wrote it: if it is different at Save, another
+    // program changed it meanwhile (an import from the MCP server), and the draft would undo that.
+    private string? openedSettings;
     private AppConfiguration draft;
 
     // config.json as it is on disk, in the shape the fields return it from Collect (a null list read from
@@ -52,19 +56,24 @@ public sealed partial class SetupViewModel : ObservableObject
     private string newPat = string.Empty;
     private string errorsText = string.Empty;
     private string warningsText = string.Empty;
+    private IReadOnlyList<string> missingPrivateFiles = [];
     private string azureStatus = string.Empty;
     private string notice;
     private bool isWorking;
 
     /// <param name="restart">Asks the app to restart: null if it started, otherwise why it is postponed.</param>
-    public SetupViewModel(AppConfiguration current, string? notice, Func<string?> restart)
+    /// <param name="restartNeeded"><paramref name="current"/> is already in config.json, but the app still runs with the previous one.</param>
+    public SetupViewModel(AppConfiguration current, string? notice, Func<string?> restart, bool restartNeeded = false)
     {
+        restartPending = restartNeeded;
         this.restart = restart;
         this.notice = notice ?? string.Empty;
         draft = Clone(current);
         saved = Clone(current);
         baseline = SectionsOf(saved);
-        RememberSeedPaths(ConfigurationFiles.TryLoad(out _));
+        var file = ConfigurationFiles.TryLoad(out _);
+        RememberSeedPaths(file);
+        openedSettings = file is null ? null : ConfigurationFiles.SettingsOf(file);
 
         SaveCommand = new AsyncCommand(SaveAsync);
         TestAzureCommand = new AsyncCommand(TestAzureAsync);
@@ -98,18 +107,6 @@ public sealed partial class SetupViewModel : ObservableObject
     public bool IsDockerGlobalEditable => !HasDockerEnvironments;
 
     public string? DockerGlobalToolTip => HasDockerEnvironments ? DockerLockToolTip : null;
-
-    /// <summary>The template of Docker environments as text: empty = the first local environment.</summary>
-    public string TemplateEnvironmentText
-    {
-        get => draft.Docker.TemplateEnvironment?.ToString() ?? string.Empty;
-        set
-        {
-            var text = value?.Trim() ?? string.Empty;
-            draft.Docker.TemplateEnvironment = int.TryParse(text, out var number) ? number : text.Length == 0 ? null : 0;
-            Revalidate();
-        }
-    }
 
     public string WorktreeRootHint => $"Empty = {DockerDefaults.WorktreeRoot(root.Length > 0 ? root : "<clones folder>")}";
 
@@ -458,8 +455,66 @@ public sealed partial class SetupViewModel : ObservableObject
     {
         var configuration = Collect();
         ErrorsText = string.Join(Environment.NewLine, configuration.Validate().Select(e => $"• {e}"));
-        WarningsText = string.Join(Environment.NewLine, configuration.Warnings().Select(w => $"• {w}"));
+        WarningsText = string.Join(Environment.NewLine, configuration.Warnings().Concat(missingPrivateFiles).Select(w => $"• {w}"));
         TrackChanges(configuration);
+    }
+
+    // What the Docker environments need and neither git nor the folder of private files has. It reads git, so
+    // it runs when the setup opens, after a Save and on request, not at every key.
+    private async Task CheckPrivateFilesAsync()
+    {
+        var configuration = Clone(Collect());
+        var warnings = new List<string>();
+        foreach (var editor in Repositories.ToList())
+        {
+            if (configuration.Repository(editor.Id) is not { } repository)
+            {
+                continue;
+            }
+
+            var folder = Soffritto.Core.Env.PrivateFiles.FolderOf(configuration, repository);
+            string status;
+            try
+            {
+                var missing = await Task.Run(() => Soffritto.Core.Env.PrivateFiles.MissingAsync(configuration, repository));
+                var count = Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Count() : 0;
+                status = missing.Count > 0 ? $"Missing: {string.Join(", ", missing)}"
+                    : count > 0 ? $"{count} {(count == 1 ? "file" : "files")} in the folder"
+                    : "The folder is empty: fine if git has everything the repository needs";
+                if (Soffritto.Core.Env.PrivateFiles.Warning(configuration, repository, missing) is { } warning)
+                {
+                    warnings.Add($"Docker: {warning}");
+                }
+            }
+            catch (Exception ex)
+            {
+                status = $"Not checked: {ex.Message}";
+            }
+
+            editor.ShowPrivateFiles(folder, status);
+        }
+
+        missingPrivateFiles = warnings;
+        Revalidate();
+    }
+
+    private async Task OpenPrivateFilesAsync(RepositoryCardEditor editor)
+    {
+        var configuration = Clone(Collect());
+        if (configuration.Repository(editor.Id) is not { } repository || !Path.IsPathFullyQualified(configuration.Root))
+        {
+            Notice = "Fix the clones folder and the repository id first: the folder of private files depends on them.";
+            return;
+        }
+
+        if (await Task.Run(() => Soffritto.Core.Env.PrivateFiles.CreateFolderAsync(configuration, repository)) is { } error)
+        {
+            Notice = error;
+            return;
+        }
+
+        Browser.OpenFolder(Soffritto.Core.Env.PrivateFiles.FolderOf(configuration, repository));
+        await CheckPrivateFilesAsync();
     }
 
     // What the fields hold against what config.json holds, one comparison per section of the setup. The
@@ -511,7 +566,10 @@ public sealed partial class SetupViewModel : ObservableObject
         var catalog = System.Text.Json.JsonSerializer.Deserialize<List<RepositoryConfiguration>>(Json(repositories), ConfigurationFiles.Json) ?? [];
         foreach (var repository in catalog)
         {
+            repository.DevelopmentBranch = repository.IsPart ? repository.DevelopmentBranch : repository.DevBranch;
             repository.Setup = new SetupConfiguration { Command = repository.SetupCommand, Marker = repository.SetupMarker };
+            repository.ExtraCommands = [.. ExtraCommand.Entries(repository)];
+            repository.ExtraCommand = null;
             repository.Docker = new DockerServiceConfiguration
             {
                 Compose = repository.DockerCompose,
@@ -520,7 +578,14 @@ public sealed partial class SetupViewModel : ObservableObject
                 PublishedPorts = [.. repository.DockerPublishedPorts],
                 FilesFallback = repository.Docker?.FilesFallback ?? string.Empty,
                 LocalFiles = repository.Docker?.LocalFiles ?? [],
+                Migrator = repository.Docker?.Migrator,
             };
+
+            // The other engine's section stays in the draft after a change of type and back: the fields do not show it.
+            if (repository.Seed is { Kind: SeedKind.SqlServer } seed)
+            {
+                seed.PostgreSql = null;
+            }
 
             if (repository.DevTunnel is { Ports.Count: 0 } tunnel)
             {
@@ -581,13 +646,14 @@ public sealed partial class SetupViewModel : ObservableObject
         {
             nameof(Root), nameof(NewPat), nameof(PatHint), nameof(UsesPat), nameof(UsesWindows), nameof(PatVisibility),
             nameof(DockerWorktreeRoot), nameof(DockerDatabasePortBase), nameof(AzureEnabled), nameof(AzureCollectionUrl), nameof(AzureProject),
-            nameof(HasDockerEnvironments), nameof(IsDockerGlobalEditable), nameof(DockerGlobalToolTip), nameof(TemplateEnvironmentText), nameof(WorktreeRootHint),
+            nameof(HasDockerEnvironments), nameof(IsDockerGlobalEditable), nameof(DockerGlobalToolTip), nameof(WorktreeRootHint),
         })
         {
             OnPropertyChanged(name);
         }
 
         Refresh();
+        _ = CheckPrivateFilesAsync();
     }
 
     // A repository included in a Docker environment has its folder, source clone and compose
@@ -600,12 +666,14 @@ public sealed partial class SetupViewModel : ObservableObject
             draft.DockerEnvironments.Any(e => e.Repositories.Contains(repository.Id, StringComparer.OrdinalIgnoreCase)),
             () => draft.Root,
             VerifySeedAsync,
-            PreviewEnv);
+            PreviewEnvAsync,
+            OpenPrivateFilesAsync,
+            CheckPrivateFilesAsync);
 
     // The preview resolves the repository's env on a dummy Docker slot (the highest free number,
-    // without pool ports) with the draft's template environment. It shows names, classes and origins
-    // but not values, because the template's constants may contain connection strings with passwords.
-    private string PreviewEnv(RepositoryCardEditor editor)
+    // without pool ports), with the files of the source clone's development branch. It shows names, classes and
+    // origins but not values, because the constants may contain connection strings with passwords.
+    private async Task<string> PreviewEnvAsync(RepositoryCardEditor editor)
     {
         try
         {
@@ -620,6 +688,12 @@ public sealed partial class SetupViewModel : ObservableObject
                 return "No env: choose an adapter or press “Suggested values”.";
             }
 
+            var clone = configuration.CloneEntryOf(repository);
+            if (clone.SourceClone is not { Length: > 0 } bare || !Soffritto.Core.Docker.SourceCloneRepository.IsBare(bare))
+            {
+                return $"Preview not available yet: {clone.Id} has no source clone. Set it in the Docker group and press Save, which creates it.";
+            }
+
             var number = Enumerable.Range(1, AppConfiguration.MaxEnvironmentNumber).Reverse().First(n => configuration.Environment(n) is null);
             var ids = new[] { configuration.Primary(RepositoryType.Backend)?.Id, configuration.Primary(RepositoryType.Frontend)?.Id, repository.Id }
                 .OfType<string>()
@@ -629,9 +703,10 @@ public sealed partial class SetupViewModel : ObservableObject
             configuration.Environments.Add(environment);
             var slot = Soffritto.Core.Docker.DockerSlot.Of(configuration, environment);
             var entry = slot.Repositories.First(r => string.Equals(r.Id, repository.Id, StringComparison.OrdinalIgnoreCase));
-            var resolution = Soffritto.Core.Env.EnvResolver.Resolve(configuration, entry, slot, new Dictionary<string, string>(), targetIsNew: false);
+            var resolution = await Task.Run(() => Soffritto.Core.Env.EnvResolver.ResolveAsync(
+                configuration, entry, slot, new Dictionary<string, string>(), targetIsNew: false, (bare, GitConventions.RemoteReference(clone.DevBranch))));
 
-            var lines = new List<string> { $"Dummy slot {number}, template environment {configuration.TemplateNumber()?.ToString() ?? "none"}, without pool ports." };
+            var lines = new List<string> { $"Dummy slot {number}, on {clone.RemoteDevBranch}, without pool ports." };
             lines.Add($"Worktree ({resolution.Local.Count}):");
             lines.AddRange(resolution.Local.Select(Line));
             lines.Add($"Container ({resolution.Container.Count}):");
@@ -653,7 +728,7 @@ public sealed partial class SetupViewModel : ObservableObject
         };
     }
 
-    // "Verify seed" on the draft, even unsaved: a temporary SQL Server restores the seed and
+    // "Verify seed" on the draft, even unsaved: a temporary container restores the seed and
     // compares it with the code's migrations. It does not start while fields need fixing.
     private async Task VerifySeedAsync(RepositoryCardEditor editor)
     {
@@ -670,12 +745,6 @@ public sealed partial class SetupViewModel : ObservableObject
             return;
         }
 
-        if (!ReferenceEquals(configuration.PrimarySeed(), editor.Current))
-        {
-            editor.SeedVerifyText = "Verification not started: it applies to the default backend's seed.";
-            return;
-        }
-
         if (!File.Exists(seed.Path))
         {
             editor.SeedVerifyText = $"the seed file does not exist: {seed.Path}";
@@ -689,6 +758,7 @@ public sealed partial class SetupViewModel : ObservableObject
         {
             var result = await Task.Run(() => Soffritto.Core.Docker.Seed.SeedVerifier.VerifyAsync(
                 copy,
+                editor.Id,
                 line => UiThread.Run(() => editor.SeedVerifyText = $"Verify seed: {line}")));
             editor.SeedVerifyText = Describe(result);
         }
@@ -702,7 +772,7 @@ public sealed partial class SetupViewModel : ObservableObject
         }
     }
 
-    private static string Describe(Soffritto.Core.Docker.Seed.SeedVerification result)
+    internal static string Describe(Soffritto.Core.Docker.Seed.SeedVerification result)
     {
         if (result.Error is { } error)
         {
@@ -710,7 +780,7 @@ public sealed partial class SetupViewModel : ObservableObject
         }
 
         var unknown = result.Contexts.SelectMany(c => c.Unknown).Distinct(StringComparer.Ordinal).ToList();
-        var contexts = result.Contexts.Select(c => $"{c.Context}: last {c.LastApplied ?? "none"}, {c.MissingOnDev} dev migrations missing");
+        var contexts = result.Contexts.Select(c => $"{c.Context}: last {c.LastApplied ?? "none"}, {c.MissingOnDev} migrations missing");
         return $"{(result.Compatible ? "compatible" : "not compatible")}. {string.Join("; ", contexts)}."
             + (unknown.Count > 0 ? $" Seed migrations the code does not know: {string.Join(", ", unknown)}." : string.Empty);
     }
@@ -789,7 +859,7 @@ public sealed partial class SetupViewModel : ObservableObject
                 Preview.Add(new FolderPreviewRow(
                     environment.Number,
                     configuration.RepositoriesOf(environment)
-                        .Where(r => r.Repository.Folder.Length > 0 && r.Repository.Folder.IndexOfAny(Path.GetInvalidPathChars()) < 0)
+                        .Where(r => !r.IsPart && r.Repository.Folder.Length > 0 && r.Repository.Folder.IndexOfAny(Path.GetInvalidPathChars()) < 0)
                         .Select(FolderPreview.Of)
                         .ToList()));
             }
@@ -881,7 +951,9 @@ public sealed partial class SetupViewModel : ObservableObject
             var fileReadable = ConfigurationFiles.TryLoad(out _) is not null;
             AppConfiguration? written = null;
             var updateError = await Task.Run(() => ConfigurationFiles.Update(
-                file => (written = Merge(file, saved, fileReadable, log)) is null ? "configuration not composed" : null,
+                file => fileReadable && openedSettings != ConfigurationFiles.SettingsOf(file)
+                    ? "another program changed config.json while the setup was open. Close the setup and open it again to start from the new values"
+                    : (written = Merge(file, saved, fileReadable, log)) is null ? "configuration not composed" : null,
                 ConfigurationFileFallback.Replace,
                 log.Add));
             if (updateError is not null)
@@ -894,6 +966,7 @@ public sealed partial class SetupViewModel : ObservableObject
             // The setup stays open if the restart is postponed: it restarts from what was written,
             // including the file's Docker entries and seed.path values.
             RememberSeedPaths(written);
+            openedSettings = ConfigurationFiles.SettingsOf(written!);
             restartPending = true;
             Draft = Clone(written!);
             LoadDraft();
@@ -906,7 +979,9 @@ public sealed partial class SetupViewModel : ObservableObject
             Notice = string.Join(Environment.NewLine, log);
 
             var failed = false;
-            foreach (var row in Preview.SelectMany(r => r.Folders).Where(f => f.WillClone).ToList())
+            var newClones = new List<string>();
+            var newSourceClones = new List<string>();
+            foreach (var row in Preview.SelectMany(r => r.Folders).Where(f => f.WillClone).DistinctBy(f => System.IO.Path.GetFullPath(f.Path), StringComparer.OrdinalIgnoreCase).ToList())
             {
                 log.Add($"git clone {row.CloneUrl} → {row.Path}…");
                 Notice = string.Join(Environment.NewLine, log);
@@ -922,9 +997,20 @@ public sealed partial class SetupViewModel : ObservableObject
                     : $"✗ {row.FolderName}: {outcome.Tail(2)}";
                 Notice = string.Join(Environment.NewLine, log);
                 failed |= !outcome.Success;
+                if (outcome.Success)
+                {
+                    newClones.Add(row.FolderName);
+                }
             }
 
-            failed |= await CreateMissingSourceClonesAsync(configuration, log);
+            failed |= await CreateMissingSourceClonesAsync(configuration, log, newSourceClones);
+            var hasNewClones = newClones.Count + newSourceClones.Count > 0;
+            if (hasNewClones)
+            {
+                await CheckPrivateFilesAsync();
+                log.InsertRange(1, PrivateFilesNotes(configuration, newClones, newSourceClones));
+                Notice = string.Join(Environment.NewLine, log);
+            }
 
             if (failed)
             {
@@ -935,12 +1021,19 @@ public sealed partial class SetupViewModel : ObservableObject
             }
 
             var (createdPoolTunnels, tunnelsFailed) = await CreateMissingPoolTunnelsAsync(configuration, log);
-            if (createdPoolTunnels || tunnelsFailed)
+            if (createdPoolTunnels || tunnelsFailed || hasNewClones)
             {
+                // The restart would take the notes off the screen before anyone reads them.
                 Refresh();
-                log.Add(tunnelsFailed
-                    ? "Some tunnels were not created: the configuration is saved, fix the problem and press Save again (it creates only what is missing)."
-                    : "Configuration saved. Press Save again to restart.");
+                if (tunnelsFailed)
+                {
+                    log.Add("Some tunnels were not created: the configuration is saved, fix the problem and press Save again (it creates only what is missing).");
+                }
+                else
+                {
+                    log[0] = "Configuration saved. Press Save again to restart.";
+                }
+
                 Notice = string.Join(Environment.NewLine, log);
                 return;
             }
@@ -1029,8 +1122,9 @@ public sealed partial class SetupViewModel : ObservableObject
     }
 
     // A configured source clone that is missing is created bare with a fetch of origin: the Docker
-    // environments' worktrees start from it. One that exists is left alone.
-    private async Task<bool> CreateMissingSourceClonesAsync(AppConfiguration configuration, List<string> log)
+    // environments' worktrees start from it. One that exists is left alone. Its folder of private files comes
+    // with it, empty: only a person knows which files are missing, so a note asks for them.
+    private async Task<bool> CreateMissingSourceClonesAsync(AppConfiguration configuration, List<string> log, List<string> created)
     {
         var failed = false;
         foreach (var repository in configuration.Repositories.Where(r => r.SourceClone is { Length: > 0 } source && !Directory.Exists(source)))
@@ -1046,12 +1140,31 @@ public sealed partial class SetupViewModel : ObservableObject
             Notice = string.Join(Environment.NewLine, log);
 
             var error = await Task.Run(() => Soffritto.Core.Docker.SourceCloneRepository.InitAsync(repository.SourceClone!, repository.CloneUrl));
+            error ??= await Task.Run(() => Soffritto.Core.Env.PrivateFiles.CreateFolderAsync(configuration, repository));
             log[^1] = error is null ? $"✓ {repository.Id} source clone created" : $"✗ {repository.Id}: {error}";
             Notice = string.Join(Environment.NewLine, log);
             failed |= error is not null;
+            if (error is null)
+            {
+                created.Add(repository.Id);
+            }
         }
 
         return failed;
+    }
+
+    private static IEnumerable<string> PrivateFilesNotes(AppConfiguration configuration, List<string> clones, List<string> sourceClones)
+    {
+        yield return "New clones have only the files in git. If these repositories need secrets or local configuration, put them there by hand:";
+        if (sourceClones.Count > 0)
+        {
+            yield return $"• Docker environments of {string.Join(", ", sourceClones)}: in {Path.Combine(DockerDefaults.PrivateFilesFolder(configuration.Root), sourceClones.Count == 1 ? sourceClones[0] : "<id>")}, at the same path as in the repository";
+        }
+
+        if (clones.Count > 0)
+        {
+            yield return $"• Local environments: in the clone itself ({string.Join(", ", clones)})";
+        }
     }
 
     // The pool tunnels the account does not have are created here, "Owner only" and without ports: the
@@ -1113,7 +1226,10 @@ public sealed class RepositoryCardEditor : ObservableObject
     private readonly Dictionary<RepositoryType, RepositoryConfiguration> cache = [];
     private readonly Func<string> root;
     private string portsText;
+    private string? developmentBranchText;
     private string appSettingsText = string.Empty;
+    private string privateFilesFolder = string.Empty;
+    private string privateFilesStatus = string.Empty;
 
     /// <param name="isDockerLocked">The repository is in a Docker environment: folder, source clone, compose, service and ports are read-only.</param>
     /// <param name="root">The draft's clones folder, used to suggest the source clone and the seeds folder.</param>
@@ -1124,7 +1240,9 @@ public sealed class RepositoryCardEditor : ObservableObject
         bool isDockerLocked = false,
         Func<string>? root = null,
         Func<RepositoryCardEditor, Task>? verifySeed = null,
-        Func<RepositoryCardEditor, string>? previewEnv = null)
+        Func<RepositoryCardEditor, Task<string>>? previewEnv = null,
+        Func<RepositoryCardEditor, Task>? openPrivateFiles = null,
+        Func<Task>? checkPrivateFiles = null)
     {
         this.changed = changed;
         this.isPrimary = isPrimary;
@@ -1135,7 +1253,20 @@ public sealed class RepositoryCardEditor : ObservableObject
         portsText = FormatPorts(repository.DevTunnel?.Ports);
         LoadBackendViews();
         LoadEnvViews();
+        LoadExtraCommands();
 
+        AddExtraCommandCommand = new RelayCommand(_ =>
+        {
+            ExtraCommandRows.Add(new ExtraCommandRowEditor(null, string.Empty, StoreExtraCommands));
+            StoreExtraCommands();
+        });
+        RemoveExtraCommandCommand = new RelayCommand(item =>
+        {
+            if (item is ExtraCommandRowEditor row && ExtraCommandRows.Remove(row))
+            {
+                StoreExtraCommands();
+            }
+        });
         AddManualCommand = new RelayCommand(_ => EditEnv(_ => EnvManualRows.Add(new EnvManualVariable())));
         RemoveManualCommand = new RelayCommand(item =>
         {
@@ -1153,7 +1284,9 @@ public sealed class RepositoryCardEditor : ObservableObject
             }
         });
         ProposeEnvCommand = new RelayCommand(_ => ProposeEnv());
-        PreviewEnvCommand = new RelayCommand(_ => EnvPreviewText = previewEnv?.Invoke(this) ?? string.Empty);
+        PreviewEnvCommand = new AsyncCommand(async () => EnvPreviewText = previewEnv is null ? string.Empty : await previewEnv(this));
+        OpenPrivateFilesCommand = new AsyncCommand(() => openPrivateFiles?.Invoke(this) ?? Task.CompletedTask);
+        CheckPrivateFilesCommand = new AsyncCommand(() => checkPrivateFiles?.Invoke() ?? Task.CompletedTask);
 
         VerifySeedCommand = new AsyncCommand(() => verifySeed is null || isVerifyingSeed ? Task.CompletedTask : verifySeed(this));
 
@@ -1199,9 +1332,14 @@ public sealed class RepositoryCardEditor : ObservableObject
             next.Id = previous.Id;
             next.CloneUrl = previous.CloneUrl;
             next.Folder = previous.Folder;
+            next.DevelopmentBranch = previous.DevelopmentBranch;
             next.DevTunnel = previous.DevTunnel;
             next.SourceClone = previous.SourceClone;
             next.Docker = previous.Docker;
+            next.ExtraCommand = previous.ExtraCommand;
+            next.ExtraCommands = previous.ExtraCommands;
+            next.PartOf = previous.PartOf;
+            next.PartPath = previous.PartPath;
             cache[value] = next;
             Current = next;
             LoadBackendViews();
@@ -1234,6 +1372,42 @@ public sealed class RepositoryCardEditor : ObservableObject
         }
     }
 
+    /// <summary>The id of the entry whose clone this one lives in (a monorepo); empty = a clone of its own.</summary>
+    public string PartOf
+    {
+        get => Current.PartOf ?? string.Empty;
+        set
+        {
+            var wasPart = Current.IsPart;
+            Current.PartOf = value?.Trim();
+            OnPropertyChanged();
+            if (wasPart != Current.IsPart)
+            {
+                OnPropertyChanged(nameof(PartVisibility));
+                OnPropertyChanged(nameof(CloneVisibility));
+            }
+
+            changed();
+        }
+    }
+
+    /// <summary>The part's subfolder inside the owner's clone.</summary>
+    public string PartPath
+    {
+        get => Current.PartPath ?? string.Empty;
+        set
+        {
+            Current.PartPath = value?.Trim();
+            OnPropertyChanged();
+            changed();
+        }
+    }
+
+    public string PartVisibility => Current.IsPart ? "Visible" : "Collapsed";
+
+    /// <summary>A part has no clone URL, folder or source clone of its own: they are its owner's.</summary>
+    public string CloneVisibility => Current.IsPart ? "Collapsed" : "Visible";
+
     public string Folder
     {
         get => Current.Folder;
@@ -1241,6 +1415,21 @@ public sealed class RepositoryCardEditor : ObservableObject
         {
             Current.Folder = value?.Trim() ?? string.Empty;
             OnPropertyChanged();
+            changed();
+        }
+    }
+
+    /// <summary>
+    /// Opens on the branch in force, the default one when the entry names none. The typed text is kept as it is:
+    /// showing the default again as soon as the field is emptied would put it in the way of the name being typed.
+    /// </summary>
+    public string DevelopmentBranch
+    {
+        get => developmentBranchText ?? Current.DevBranch;
+        set
+        {
+            developmentBranchText = value ?? string.Empty;
+            Current.DevelopmentBranch = value;
             changed();
         }
     }
@@ -1302,7 +1491,8 @@ public sealed class RepositoryCardEditor : ObservableObject
 
     public ICommand ProposeSourceCloneCommand { get; }
 
-    public string ComposeVisibility => Type == RepositoryType.Backend ? "Visible" : "Collapsed";
+    // The backend's compose file, or a generic repository's own (a stack without a .NET backend).
+    public string ComposeVisibility => Type is RepositoryType.Backend or RepositoryType.Generic || Current.Docker?.Compose is { Length: > 0 } ? "Visible" : "Collapsed";
 
     // Like the Docker fields, they show the effective value and write only when changed; unlike
     // them an emptied field is written as empty, which turns the type's default off.
@@ -1361,23 +1551,82 @@ public sealed class RepositoryCardEditor : ObservableObject
         set => EditDocker(d => d.PublishedPorts = SplitList(value, [',', ';']));
     }
 
-    /// <summary>The files copied from the template environment to the worktree, one per line.</summary>
+    /// <summary>The folder with the files git does not have, for the Docker environments of this repository.</summary>
+    public string PrivateFilesFolder { get => privateFilesFolder; private set => SetProperty(ref privateFilesFolder, value); }
+
+    /// <summary>What the folder lacks or holds, as of the last check.</summary>
+    public string PrivateFilesStatus { get => privateFilesStatus; private set => SetProperty(ref privateFilesStatus, value); }
+
+    public ICommand OpenPrivateFilesCommand { get; }
+
+    public ICommand CheckPrivateFilesCommand { get; }
+
+    public void ShowPrivateFiles(string folder, string status)
+    {
+        PrivateFilesFolder = folder;
+        PrivateFilesStatus = status;
+    }
+
+    /// <summary>The files without which there is a warning, one per line.</summary>
     public string DockerLocalFilesText
     {
         get => string.Join(Environment.NewLine, Current.Docker?.LocalFiles ?? []);
         set => EditDocker(d => d.LocalFiles = SplitList(value, ['\r', '\n']));
     }
 
-    /// <summary>The seed persistence systems: currently only SQL Server.</summary>
-    public static IReadOnlyList<SeedKindOption> SeedKindOptions { get; } = [new(SeedKind.SqlServer, "SQL Server")];
+    /// <summary>The seed persistence systems: the database engine of the Docker environments.</summary>
+    public static IReadOnlyList<SeedKindOption> SeedKindOptions { get; } = [new(SeedKind.SqlServer, "SQL Server"), new(SeedKind.PostgreSql, "PostgreSQL")];
 
     // Without a seed the fields show the values of a new seed; the first field changed creates it.
     private SqlServerSeedConfiguration ShownSqlServer => Current.Seed?.SqlServer ?? new SqlServerSeedConfiguration();
 
+    private PostgreSqlSeedConfiguration ShownPostgreSql => Current.Seed?.PostgreSql ?? new PostgreSqlSeedConfiguration();
+
+    private bool IsPostgreSql => SeedKind == SeedKind.PostgreSql;
+
     public SeedKind SeedKind
     {
         get => Current.Seed?.Kind ?? SeedKind.SqlServer;
-        set => EditSeed(s => s.Kind = value);
+        set
+        {
+            if (value == SeedKind)
+            {
+                return;
+            }
+
+            EditSeed(s =>
+            {
+                s.Kind = value;
+                if (value == SeedKind.PostgreSql && s.PostgreSql!.Password.Length == 0)
+                {
+                    s.PostgreSql.Password = SqlServerSeedConfiguration.ProposedPassword;
+                }
+            });
+            foreach (var name in new[] { nameof(SeedImage), nameof(SeedDatabaseName), nameof(SeedPassword), nameof(SeedService), nameof(SeedUser), nameof(SeedEngine), nameof(SqlServerVisibility), nameof(PostgreSqlVisibility) })
+            {
+                OnPropertyChanged(name);
+            }
+        }
+    }
+
+    /// <summary>The engine's name for the field labels: SQL Server or PostgreSQL.</summary>
+    public string SeedEngine => IsPostgreSql ? "PostgreSQL" : "SQL Server";
+
+    public string SqlServerVisibility => IsPostgreSql ? "Collapsed" : "Visible";
+
+    public string PostgreSqlVisibility => IsPostgreSql ? "Visible" : "Collapsed";
+
+    public string SeedUser
+    {
+        get => ShownPostgreSql.User;
+        set => EditSeed(s => s.PostgreSql!.User = value?.Trim() ?? string.Empty);
+    }
+
+    /// <summary>The compose service that applies the migrations; empty = Soffritto applies them with dotnet ef.</summary>
+    public string DockerMigrator
+    {
+        get => Current.Docker?.Migrator ?? string.Empty;
+        set => EditDocker(d => d.Migrator = value);
     }
 
     /// <summary>The suggested folder for seed files; empty without a clones folder.</summary>
@@ -1395,21 +1644,51 @@ public sealed class RepositoryCardEditor : ObservableObject
 
     public string SeedImage
     {
-        get => ShownSqlServer.Image;
-        set => EditSeed(s => s.SqlServer.Image = value?.Trim() ?? string.Empty);
+        get => IsPostgreSql ? ShownPostgreSql.Image : ShownSqlServer.Image;
+        set => EditSeed(s =>
+        {
+            if (s.Kind == SeedKind.PostgreSql)
+            {
+                s.PostgreSql!.Image = value?.Trim() ?? string.Empty;
+            }
+            else
+            {
+                s.SqlServer.Image = value?.Trim() ?? string.Empty;
+            }
+        });
     }
 
     public string SeedDatabaseName
     {
-        get => ShownSqlServer.DatabaseName;
-        set => EditSeed(s => s.SqlServer.DatabaseName = value?.Trim() ?? string.Empty);
+        get => IsPostgreSql ? ShownPostgreSql.DatabaseName : ShownSqlServer.DatabaseName;
+        set => EditSeed(s =>
+        {
+            if (s.Kind == SeedKind.PostgreSql)
+            {
+                s.PostgreSql!.DatabaseName = value?.Trim() ?? string.Empty;
+            }
+            else
+            {
+                s.SqlServer.DatabaseName = value?.Trim() ?? string.Empty;
+            }
+        });
     }
 
-    /// <summary>The containers' SQL Server password: not a secret, it only protects containers on 127.0.0.1.</summary>
+    /// <summary>The containers' database password: not a secret, it only protects containers on 127.0.0.1.</summary>
     public string SeedPassword
     {
-        get => ShownSqlServer.Password;
-        set => EditSeed(s => s.SqlServer.Password = value ?? string.Empty);
+        get => IsPostgreSql ? ShownPostgreSql.Password : ShownSqlServer.Password;
+        set => EditSeed(s =>
+        {
+            if (s.Kind == SeedKind.PostgreSql)
+            {
+                s.PostgreSql!.Password = value ?? string.Empty;
+            }
+            else
+            {
+                s.SqlServer.Password = value ?? string.Empty;
+            }
+        });
     }
 
     /// <summary>SQL Server memory in MB, as text: an unreadable value becomes 0 and validation flags it.</summary>
@@ -1421,8 +1700,18 @@ public sealed class RepositoryCardEditor : ObservableObject
 
     public string SeedService
     {
-        get => ShownSqlServer.Service;
-        set => EditSeed(s => s.SqlServer.Service = value?.Trim() ?? string.Empty);
+        get => IsPostgreSql ? ShownPostgreSql.Service : ShownSqlServer.Service;
+        set => EditSeed(s =>
+        {
+            if (s.Kind == SeedKind.PostgreSql)
+            {
+                s.PostgreSql!.Service = value?.Trim() ?? string.Empty;
+            }
+            else
+            {
+                s.SqlServer.Service = value?.Trim() ?? string.Empty;
+            }
+        });
     }
 
     public ICommand VerifySeedCommand { get; }
@@ -1469,11 +1758,45 @@ public sealed class RepositoryCardEditor : ObservableObject
 
     public AppRepoConfiguration? App => Current as AppRepoConfiguration;
 
+    public GenericRepoConfiguration? Generic => Current as GenericRepoConfiguration;
+
     public string BackendVisibility => Backend is null ? "Collapsed" : "Visible";
 
     public string FrontendVisibility => Frontend is null ? "Collapsed" : "Visible";
 
     public string AppVisibility => App is null ? "Collapsed" : "Visible";
+
+    public string GenericVisibility => Generic is null ? "Collapsed" : "Visible";
+
+    /// <summary>The card's accessory commands, for every type; none = no button.</summary>
+    public ObservableCollection<ExtraCommandRowEditor> ExtraCommandRows { get; } = [];
+
+    public ICommand AddExtraCommandCommand { get; }
+
+    public ICommand RemoveExtraCommandCommand { get; }
+
+    public string ExtraCommandHeaderVisibility => ExtraCommandRows.Count > 0 ? "Visible" : "Collapsed";
+
+    private void LoadExtraCommands()
+    {
+        ExtraCommandRows.Clear();
+        foreach (var entry in ExtraCommand.Entries(Current))
+        {
+            ExtraCommandRows.Add(new ExtraCommandRowEditor(entry.Name, entry.Command, StoreExtraCommands));
+        }
+    }
+
+    // A single command without a name keeps the short form, which earlier versions read too. A row
+    // still empty is not written: it is one just added.
+    private void StoreExtraCommands()
+    {
+        var entries = ExtraCommandRows.Where(r => !r.IsEmpty).Select(r => r.ToConfiguration()).ToList();
+        var isShort = entries is [{ Name: null }];
+        Current.ExtraCommand = isShort ? entries[0].Command : null;
+        Current.ExtraCommands = isShort || entries.Count == 0 ? null : entries;
+        OnPropertyChanged(nameof(ExtraCommandHeaderVisibility));
+        changed();
+    }
 
     /// <summary>The appsettings files to read the connection string from, one per line.</summary>
     public string AppSettingsText
@@ -1852,6 +2175,42 @@ public sealed class EnvSlotRowEditor(EnvSlotVariable variable, bool isLocked, Ac
             changed();
         }
     }
+}
+
+/// <summary>An accessory command in the setup; the name is optional.</summary>
+public sealed class ExtraCommandRowEditor(string? name, string command, Action changed) : ObservableObject
+{
+    private string name = name ?? string.Empty;
+    private string command = command;
+
+    public string Name
+    {
+        get => name;
+        set
+        {
+            name = value ?? string.Empty;
+            changed();
+        }
+    }
+
+    public string Command
+    {
+        get => command;
+        set
+        {
+            command = value ?? string.Empty;
+            OnPropertyChanged(nameof(NameToolTip));
+            changed();
+        }
+    }
+
+    public bool IsEmpty => string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(command);
+
+    public string NameToolTip => ExtraCommand.NameOf(command) is { Length: > 0 } word
+        ? $"What the button says. Empty = the last word of the command: {word}"
+        : "What the button says. Empty = the last word of the command";
+
+    public ExtraCommandConfiguration ToConfiguration() => new() { Name = name, Command = command.Trim() };
 }
 
 /// <summary>An entry of the seed type dropdown.</summary>

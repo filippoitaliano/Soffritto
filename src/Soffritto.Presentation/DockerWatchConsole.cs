@@ -21,6 +21,11 @@ public static class DockerWatchConsole
     /// </summary>
     public static string Start(IReadOnlyList<ProcessRow> scan, DockerSlot slot)
     {
+        if (!slot.HasWebWatch)
+        {
+            return slot.HasContainerizedFrontend ? "the web service declares no Compose Watch: no watch console" : "no web in a container: no watch console";
+        }
+
         switch (StateOf(scan, slot))
         {
             case ServiceState.Running:
