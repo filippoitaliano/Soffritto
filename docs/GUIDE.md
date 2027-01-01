@@ -1089,11 +1089,14 @@ file in `<clones folder>\SoffrittoData\seeds`. The SQL Server engine accepts it 
 
 **A compose file not written for Soffritto.** `docker.compose` takes several files separated by
 `;`, merged in order like `COMPOSE_FILE` (with `-f` compose no longer reads
-`docker-compose.override.yml` by itself: list it). The generated override isolates the slot when
-the compose file does not: a fixed `container_name` is reset (the project names the containers),
-and a service that does not publish exactly the slot's ports on `127.0.0.1` gets them instead
-(`ports: !override`), or none if it has no slot port (`ports: !reset []`). A compose file that
-already follows the contract gets only the label, as before. `<Dockerfile>.dockerignore` is
+`docker-compose.override.yml` by itself: list it). When no service publishes its slot port, the
+generated override isolates the slot: a fixed `container_name` is reset (the project names the
+containers), and each service publishes its slot ports on `127.0.0.1` instead of its own
+(`ports: !override`), or none if it has no slot port (`ports: !reset []`). One service on its slot
+port (`${API_HOST_PORT}` and the like) is enough to tell that the compose file was written for
+Soffritto: it gets only the label, and its other ports, addresses and names stay as it declares
+them. A fixed port there is the same in every environment, so two that publish it cannot run
+together. `<Dockerfile>.dockerignore` is
 optional: without it the build context's `.dockerignore` applies. The web's Compose Watch opens only
 if the compose file declares `develop.watch` for the web service. For a part of a monorepo the
 Docker paths (`dockerfile`, the fallback files) are relative to its `path` inside the clone.
@@ -1142,9 +1145,10 @@ stop, logs, tunnel, “Destroy” — and leaves the rest to the compose file:
   `<SERVICE>_DOCKERFILE`, `<SERVICE>_ENV_FILE`, `<SERVICE>_HOST_PORT` (`my-api` → `MY_API_…`).
 - **The other services' ports.** `docker.publishedPorts` also takes `service=base:port`: the
   compose service `service` publishes `base + N` on `127.0.0.1` for its container port, and the
-  variable `<SERVICE>_HOST_PORT` carries it. A service without a slot port publishes nothing on
-  the PC: the other containers reach it by name on the project's network. Readiness checks
-  these services by opening a connection on their port, the repository's own service by HTTP.
+  variable `<SERVICE>_HOST_PORT` carries it. In a compose file not written for Soffritto a service
+  without a slot port publishes nothing on the PC: the other containers reach it by name on the
+  project's network. Readiness checks these services by opening a connection on their port, the
+  repository's own service by HTTP.
 
 A Go service with MongoDB (a replica set initialised by a one-shot service) and RabbitMQ, whose
 `compose.soffritto.yaml` lives in the fallback folder and builds the service from
