@@ -7,10 +7,9 @@ namespace Soffritto.Desktop;
 public static class FrontendDevServer
 {
     public static int ReadPort(RepoLocation frontend)
-        => frontend.Settings is FrontendConfiguration settings ? ReadPort(frontend, settings) : new FrontendConfiguration().DevServerDefaultPort;
-
-    public static int ReadPort(RepoLocation frontend, FrontendConfiguration settings)
-        => FrontendEnv.ReadDevServerPort(frontend.Path, settings);
+        => frontend.Settings is FrontendConfiguration settings
+            ? FrontendEnv.ReadPort(frontend.Entry, settings, ActiveConfiguration.Current)
+            : new FrontendConfiguration().DevServerDefaultPort;
 
     public static Uri UrlOf(int port) => new($"http://localhost:{port}/");
 }

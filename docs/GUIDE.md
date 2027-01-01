@@ -1091,8 +1091,9 @@ file in `<clones folder>\SoffrittoData\seeds`. The SQL Server engine accepts it 
 `;`, merged in order like `COMPOSE_FILE` (with `-f` compose no longer reads
 `docker-compose.override.yml` by itself: list it). When no service publishes its slot port, the
 generated override isolates the slot: a fixed `container_name` is reset (the project names the
-containers), and each service publishes its slot ports on `127.0.0.1` instead of its own
-(`ports: !override`), or none if it has no slot port (`ports: !reset []`). One service on its slot
+containers), an image it builds under a fixed `image` name is named after the project too (two
+environments never share it, and Destroy removes it), and each service publishes its slot ports on
+`127.0.0.1` instead of its own (`ports: !override`), or none if it has no slot port (`ports: !reset []`). One service on its slot
 port (`${API_HOST_PORT}` and the like) is enough to tell that the compose file was written for
 Soffritto: it gets only the label, and its other ports, addresses and names stay as it declares
 them. A fixed port there is the same in every environment, so two that publish it cannot run

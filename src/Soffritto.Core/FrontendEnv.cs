@@ -38,6 +38,15 @@ public static class FrontendEnv
         return settings.DevServerDefaultPort;
     }
 
+    /// <summary>
+    /// The port the frontend of an environment answers on: in a container the slot's host port, whatever
+    /// the env file says (it may have no port at all); otherwise the dev server's.
+    /// </summary>
+    public static int ReadPort(EnvironmentRepository entry, FrontendConfiguration settings, AppConfiguration configuration)
+        => entry.Environment.Kind == EnvironmentKind.Docker && Docker.DockerSlot.Of(configuration, entry.Environment).PortOf(entry) is { } port
+            ? port.Host
+            : ReadDevServerPort(entry.Path, settings);
+
     /// <summary>All the variables of the env file, in the order they appear; empty if the file does not exist.</summary>
     public static IReadOnlyDictionary<string, string> ReadVariables(string frontendPath, FrontendConfiguration settings)
     {
