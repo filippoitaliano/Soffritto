@@ -276,7 +276,8 @@ public sealed class SqlServerSeedProvider : ISeedProvider
             return $"container {name} exists but does not belong to this data folder (label {DockerNames.LabelKey} {(string.IsNullOrEmpty(label) ? "missing" : label)}): leaving it alone";
         }
 
-        var remove = await DockerCli.RunAsync($"rm -f {name}", timeoutSeconds: 60, ct: ct).ConfigureAwait(false);
+        // -v: a forced removal skips the cleanup of --rm and would leave the image's anonymous data volume behind.
+        var remove = await DockerCli.RunAsync($"rm -f -v {name}", timeoutSeconds: 60, ct: ct).ConfigureAwait(false);
         if (!remove.Success)
         {
             return $"container {name} not removed: {remove.Tail(2)}";
