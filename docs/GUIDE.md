@@ -1369,6 +1369,34 @@ backend's pool port; the pool host counts only when the tunnel has been read.
 `environment_status` applies to local environments; for a Docker environment it points to
 `docker_environment_status`.
 
+Configuration tools:
+
+- `get_configuration` — the whole `config.json`, with its path, errors and warnings. The Azure
+  DevOps PAT is never returned. Read-only.
+- `check_configuration` — checks a file that should replace the configuration, without applying
+  it: errors, warnings, every value that changes (before and after) and the clones not on disk yet.
+  Without errors it returns the confirmation code. Read-only.
+- `import_configuration` — applies the file that was checked, with that code. The previous
+  configuration stays in `config.prima-import.json`, and importing that file goes back.
+
+They follow the rules of “Import json…” and Save in the setup (`ConfigurationImport`, in Core).
+The file holds the whole configuration: a repository or local environment it lacks leaves
+`config.json`, while its folders stay on disk. What belongs to this machine stays whatever the
+file says: the Docker environments, the pool tunnels (only their labels change) and the PAT, which
+is dropped only if the file changes the server address. The import refuses a file that removes the
+protection of a `protectedDatabase` environment, or that changes the values an existing Docker
+environment uses (the ones the setup locks). A key this version does not know gives a warning.
+
+The import clones nothing: the answer lists the missing folders, and Save in the setup clones them.
+The server uses the new configuration at once. An open app keeps the one it started with, and the
+setup, when opened, shows the new values and asks to restart; if the import arrives while the setup
+is open, Save refuses instead of undoing it.
+
+A client that is itself a packaged Windows app (MSIX) makes Windows redirect what the server
+writes in `%LOCALAPPDATA%` to the client's private copy. The server recognises it, by looking at
+where a temporary file really ends up, and refuses the import: import the file from the app, or
+register the server in a client outside that package. The other tools do not make this check.
+
 Docker environment tools:
 
 - `docker_environment_status` — worktree, branch and git of every repository; for database, api
@@ -1857,8 +1885,11 @@ copy the app copies it to `config.prima-import.json`, and the setup message says
 also replaces the Docker environment entries: a Docker environment that the imported file does
 not have loses its entry, while containers and worktrees stay on disk, and the message says so.
 
+The same file can be imported from the setup, with “Import json…” and then Save, or from an agent
+(see “Configuration tools” in “MCP server”): both keep the Docker environments.
+
 While the app is running, `config.json` is written by the setup's Save, by the creation and
-destruction of Docker environments and by “Align seed”. The writes go one at a time through a lock
+destruction of Docker environments, by “Align seed” and by the import of the MCP server. The writes go one at a time through a lock
 in the app process:
 each one re-reads the file, changes only its own part, validates and writes. The setup's Save
 keeps the Docker entries and a `seed.path` changed in the file while the setup was open, and the

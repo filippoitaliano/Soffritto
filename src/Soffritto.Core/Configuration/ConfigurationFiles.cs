@@ -102,6 +102,25 @@ public static class ConfigurationFiles
         return JsonSerializer.Serialize(configuration, Json);
     }
 
+    public static AppConfiguration Copy(AppConfiguration configuration) => Parse(Serialize(configuration));
+
+    /// <summary>
+    /// The configuration as text, without what an open app and the MCP server write on their own (Docker
+    /// environments, seed files, pool tunnels): two different texts mean that someone changed the rest.
+    /// </summary>
+    public static string SettingsOf(AppConfiguration configuration)
+    {
+        var copy = Copy(configuration);
+        copy.Environments = [.. copy.LocalEnvironments];
+        copy.TunnelPool.Tunnels = [];
+        foreach (var seed in copy.Repositories.Select(r => r.Seed).OfType<SeedConfiguration>())
+        {
+            seed.Path = string.Empty;
+        }
+
+        return Serialize(copy);
+    }
+
     private static readonly SemaphoreSlim updateLock = new(1, 1);
 
     public static string UnreadableCopyPath => Path.Combine(DataFolder, "config.illeggibile.json");

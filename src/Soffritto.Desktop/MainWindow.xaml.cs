@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Soffritto.Core.Configuration;
 using Soffritto.Desktop.Infrastructure;
 using Soffritto.Desktop.ViewModels;
 
@@ -308,10 +309,18 @@ public partial class MainWindow : Window
         Appear(Setup, opacity);
     }
 
-    // Every opening starts again from the active configuration: anything unsaved is lost.
+    // Every opening starts again from the active configuration, or from config.json if it has changed since
+    // the app read it (an import from the MCP server, a Save whose restart was postponed): anything unsaved is lost.
     private void ShowSetup(string? notice)
     {
-        Setup.DataContext = new SetupViewModel(ActiveConfiguration.Current, notice, () =>
+        var saved = settings.IsDemo ? null : ConfigurationFiles.TryLoad(out _);
+        var restartNeeded = saved is not null && ConfigurationFiles.SettingsOf(saved) != ConfigurationFiles.SettingsOf(ActiveConfiguration.Current);
+        if (restartNeeded)
+        {
+            notice ??= "config.json has changed since the app started: these are its values. Save restarts the app with them.";
+        }
+
+        Setup.DataContext = new SetupViewModel(restartNeeded ? saved! : ActiveConfiguration.Current, notice, () =>
         {
             // A restart halfway through “Align seed” or a creation would leave containers and worktrees half done.
             if (viewModel.Docker.IsWorking)
@@ -321,7 +330,7 @@ public partial class MainWindow : Window
 
             RestartRequested?.Invoke();
             return null;
-        })
+        }, restartNeeded)
         {
             Pool = viewModel.Docker,
         };

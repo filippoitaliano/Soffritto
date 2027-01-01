@@ -29,6 +29,10 @@ public sealed partial class SetupViewModel : ObservableObject
     // The seed.path values of config.json that the fields started from: the opening ones, those of every
     // Save and those "Align seed" put in an untouched field. They tell whether the user changed a path.
     private readonly Dictionary<string, string> openedSeedPaths = new(StringComparer.OrdinalIgnoreCase);
+
+    // What config.json held when the setup last read or wrote it: if it is different at Save, another
+    // program changed it meanwhile (an import from the MCP server), and the draft would undo that.
+    private string? openedSettings;
     private AppConfiguration draft;
 
     // config.json as it is on disk, in the shape the fields return it from Collect (a null list read from
@@ -58,14 +62,18 @@ public sealed partial class SetupViewModel : ObservableObject
     private bool isWorking;
 
     /// <param name="restart">Asks the app to restart: null if it started, otherwise why it is postponed.</param>
-    public SetupViewModel(AppConfiguration current, string? notice, Func<string?> restart)
+    /// <param name="restartNeeded"><paramref name="current"/> is already in config.json, but the app still runs with the previous one.</param>
+    public SetupViewModel(AppConfiguration current, string? notice, Func<string?> restart, bool restartNeeded = false)
     {
+        restartPending = restartNeeded;
         this.restart = restart;
         this.notice = notice ?? string.Empty;
         draft = Clone(current);
         saved = Clone(current);
         baseline = SectionsOf(saved);
-        RememberSeedPaths(ConfigurationFiles.TryLoad(out _));
+        var file = ConfigurationFiles.TryLoad(out _);
+        RememberSeedPaths(file);
+        openedSettings = file is null ? null : ConfigurationFiles.SettingsOf(file);
 
         SaveCommand = new AsyncCommand(SaveAsync);
         TestAzureCommand = new AsyncCommand(TestAzureAsync);
@@ -943,7 +951,9 @@ public sealed partial class SetupViewModel : ObservableObject
             var fileReadable = ConfigurationFiles.TryLoad(out _) is not null;
             AppConfiguration? written = null;
             var updateError = await Task.Run(() => ConfigurationFiles.Update(
-                file => (written = Merge(file, saved, fileReadable, log)) is null ? "configuration not composed" : null,
+                file => fileReadable && openedSettings != ConfigurationFiles.SettingsOf(file)
+                    ? "another program changed config.json while the setup was open. Close the setup and open it again to start from the new values"
+                    : (written = Merge(file, saved, fileReadable, log)) is null ? "configuration not composed" : null,
                 ConfigurationFileFallback.Replace,
                 log.Add));
             if (updateError is not null)
@@ -956,6 +966,7 @@ public sealed partial class SetupViewModel : ObservableObject
             // The setup stays open if the restart is postponed: it restarts from what was written,
             // including the file's Docker entries and seed.path values.
             RememberSeedPaths(written);
+            openedSettings = ConfigurationFiles.SettingsOf(written!);
             restartPending = true;
             Draft = Clone(written!);
             LoadDraft();
